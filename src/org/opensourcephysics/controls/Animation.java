@@ -23,6 +23,10 @@ public interface Animation {
    */
   public void setControl(Control control);
 
+  default public boolean canStartAnimation() {
+	  return true;
+  }
+  
   /**
    * Starts the animation thread.
    */
