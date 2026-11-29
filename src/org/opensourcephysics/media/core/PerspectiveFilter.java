@@ -779,7 +779,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 							+ "\n  " + MediaRes.getString("PerspectiveFilter.Help.Message7") //$NON-NLS-1$ //$NON-NLS-2$
 							+ "\n  " + MediaRes.getString("PerspectiveFilter.Help.Message8") //$NON-NLS-1$ //$NON-NLS-2$
 							+ "\n      " + MediaRes.getString("PerspectiveFilter.Help.Message9"); //$NON-NLS-1$ //$NON-NLS-2$
-					JOptionPane.showMessageDialog(JOptionPane.getFrameForComponent(vidPanel), s,
+					JOptionPane.showMessageDialog(GUIUtils.getFrameForComponent(vidPanel), s,
 							MediaRes.getString("PerspectiveFilter.Help.Title"), //$NON-NLS-1$
 							JOptionPane.INFORMATION_MESSAGE);
 				}

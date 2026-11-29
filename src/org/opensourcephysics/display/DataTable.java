@@ -1957,7 +1957,7 @@ public class DataTable extends JTable {
 		JScrollPane columnScroller;
 
 		private NumberFormatDialog() {
-			super(JOptionPane.getFrameForComponent(DataTable.this), true);
+			super(GUIUtils.getFrameForComponent(DataTable.this), true);
 			setLayout(new BorderLayout());
 			setTitle(DisplayRes.getString("DataTable.NumberFormat.Dialog.Title")); //$NON-NLS-1$
 			// create sample format

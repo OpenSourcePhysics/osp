@@ -12,7 +12,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -68,7 +68,7 @@ public class JarTreeDialog extends JDialog {
 	 * @param owner the owner frame
 	 * @param root  the root directory
 	 */
-	public JarTreeDialog(Frame owner, File root) {
+	public JarTreeDialog(JFrame owner, File root) {
 		super(owner, true);
 		rootFile = root;
 		createGUI();

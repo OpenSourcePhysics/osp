@@ -25,6 +25,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import org.opensourcephysics.display.DrawingPanel;
+import org.opensourcephysics.display.GUIUtils;
 import org.opensourcephysics.media.core.DecimalField;
 import org.opensourcephysics.media.core.NumberField;
 
@@ -52,7 +53,7 @@ public class ScaleInspector extends JDialog {
    */
   public ScaleInspector(DrawingPanel panel) {
     // modal if panel has a frame
-    super(JOptionPane.getFrameForComponent(panel), JOptionPane.getFrameForComponent(panel)!=null);
+    super(GUIUtils.getFrameForComponent(panel));
     drawingPanel = panel;
     setTitle(DialogsRes.SCALE_SCALE);
     setResizable(false);

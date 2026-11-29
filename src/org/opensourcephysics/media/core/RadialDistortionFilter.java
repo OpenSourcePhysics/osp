@@ -651,7 +651,7 @@ public class RadialDistortionFilter extends Filter {
 							+ "\n    " + MediaRes.getString("RadialDistortionFilter.Help.Message10") //$NON-NLS-1$ //$NON-NLS-2$
 							+ "\n    " + MediaRes.getString("RadialDistortionFilter.Help.Message11"); //$NON-NLS-1$ //$NON-NLS-2$
 
-					JOptionPane.showMessageDialog(JOptionPane.getFrameForComponent(vidPanel), s,
+					JOptionPane.showMessageDialog(GUIUtils.getFrameForComponent(vidPanel), s,
 							MediaRes.getString("RadialDistortionFilter.Help.Title"), //$NON-NLS-1$
 							JOptionPane.INFORMATION_MESSAGE);
 				}

@@ -32,9 +32,9 @@ import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JToolBar;
@@ -184,11 +184,11 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 
 	
 	/**
-	 * Constructs a tool for the specified component (may be null)
+	 * Constructs a tool for the specified component (must not be null)
 	 *
 	 * @param comp Component used to get Frame owner of this Dialog
 	 */
-	public FunctionTool(Component comp) {
+	public FunctionTool(JFrame comp) {
 		this(comp, false, false);
 	}
 	
@@ -198,12 +198,12 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 	 * @param isFitBuilder
 	 * @param lazyGUI
 	 */
-	public FunctionTool(Component comp, boolean isFitBuilder, boolean lazyGUI) {
+	public FunctionTool(JFrame comp, boolean isFitBuilder, boolean lazyGUI) {
 
 		
 		
 		// modal if no owner (ie if comp is null)
-		super(JOptionPane.getFrameForComponent(comp), comp == null);
+		super(comp);
 		this.isFitBuilder = isFitBuilder;
 		addForbiddenNames(parserNames);
 		addForbiddenNames(UserFunction.dummyVars);

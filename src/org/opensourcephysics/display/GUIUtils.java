@@ -11,7 +11,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
-import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.HeadlessException;
@@ -32,6 +31,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
@@ -345,7 +346,7 @@ public class GUIUtils {
 	 * to show frames that have been closed.
 	 */
 	public static void showDrawingAndTableFrames() {
-		Frame[] frames = Frame.getFrames();
+		JFrame[] frames = getFrames();
 		for (int i = 0; i < frames.length; i++) {
 			if (!frames[i].isDisplayable()) {
 				continue;
@@ -374,7 +375,7 @@ public class GUIUtils {
 	 * Usually invoked by an animation thread after every animation step.
 	 */
 	public static void renderAnimatedFrames() {
-		Frame[] frames = Frame.getFrames();
+		JFrame[] frames = getFrames();
 		for (int i = 0; i < frames.length; i++) {
 			if (!frames[i].isDisplayable() || !OSPFrame.class.isInstance(frames[i])) {
 				continue;
@@ -394,7 +395,7 @@ public class GUIUtils {
 	 * Usually invoked by a control's single-step button.
 	 */
 	public static void repaintAnimatedFrames() {
-		Frame[] frames = Frame.getFrames();
+		JFrame[] frames = getFrames();
 		for (int i = 0; i < frames.length; i++) {
 			if (!frames[i].isDisplayable() || !OSPFrame.class.isInstance(frames[i])) {
 				continue;
@@ -410,7 +411,7 @@ public class GUIUtils {
 	 * Repaints all OSPFrames.
 	 */
 	public static void repaintOSPFrames() {
-		Frame[] frames = Frame.getFrames();
+		JFrame[] frames = getFrames();
 		for (int i = 0; i < frames.length; i++) {
 			if (!frames[i].isVisible() || !frames[i].isDisplayable() || !OSPFrame.class.isInstance(frames[i])) {
 				continue;
@@ -428,7 +429,7 @@ public class GUIUtils {
 	 * @param clearAll clears all frames if true
 	 */
 	public static void clearDrawingFrameData(boolean clearAll) {
-		Frame[] frames = Frame.getFrames();
+		JFrame[] frames = getFrames();
 		for (int i = 0; i < frames.length; i++) {
 			if (!frames[i].isDisplayable()) {
 				continue;
@@ -448,7 +449,7 @@ public class GUIUtils {
 	 * @param ignoreRepaint boolean
 	 */
 	public static void setAnimatedFrameIgnoreRepaint(boolean ignoreRepaint) {
-		Frame[] frames = Frame.getFrames();
+		JFrame[] frames = getFrames();
 		for (int i = 0; i < frames.length; i++) {
 			if (!frames[i].isDisplayable() || !DrawingFrame.class.isInstance(frames[i])) {
 				continue;
@@ -469,7 +470,7 @@ public class GUIUtils {
 	 * times.
 	 */
 	public static void enableMenubars(boolean enable) {
-		Frame[] frames = Frame.getFrames();
+		JFrame[] frames = getFrames();
 		for (int i = 0; i < frames.length; i++) {
 			if (!frames[i].isDisplayable()) {
 				continue;
@@ -500,8 +501,8 @@ public class GUIUtils {
 	 *
 	 * @param frame will not be disposed
 	 */
-	public static void closeAndDisposeOSPFrames(Frame frame) {
-		Frame[] frames = Frame.getFrames();
+	public static void closeAndDisposeOSPFrames(JFrame frame) {
+		JFrame[] frames = getFrames();
 		for (int i = 0; i < frames.length; i++) {
 			if (frames[i] == frame) {
 				continue;
@@ -1049,6 +1050,20 @@ public class GUIUtils {
 			return;
 		// note that we can change these styles to anything we want
 	    OSPRuntime.jsutil.setFrameResizer(frame, MIN_WIDTH, MIN_HEIGHT, resizerNodeStyles, rubberBandStyles);
+	}
+
+	public static JFrame[] getFrames() {
+		java.awt.Frame[] frames = java.awt.Frame.getFrames();
+		List<JFrame> list = new ArrayList<>();
+		for (int i = frames.length; --i >= 0;) {
+			if (frames[i] instanceof JFrame)
+				list.add((JFrame) frames[i]);
+		}
+		return list.toArray(new JFrame[list.size()]);
+	}
+
+	public static JFrame getFrameForComponent(JComponent c) {
+		return (JFrame) JOptionPane.getFrameForComponent(c);
 	}
 
 }

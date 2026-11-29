@@ -9,7 +9,6 @@ package org.opensourcephysics.controls;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -27,9 +26,9 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
@@ -76,8 +75,8 @@ public class ListChooser extends JDialog {
 	 * @param text  the label text
 	 * @param owner the component that owns the dialog (may be null)
 	 */
-	public ListChooser(String title, String text, Component owner, ActionListener listener) {
-		super(JOptionPane.getFrameForComponent(owner), true);
+	public ListChooser(String title, String text, JFrame owner, ActionListener listener) {
+		super(owner, true);
 		init(title, text, listener);
 	}
 
