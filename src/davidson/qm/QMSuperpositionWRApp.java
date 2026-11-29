@@ -116,7 +116,8 @@ void customize() {
    * Starts the program and loads an optional arg[0] XML file.
    * @param args String[]
    */
-  public static void main(String[] args) {
+  @SuppressWarnings("unused")
+public static void main(String[] args) {
 	  int val = 1;
 	  if (args.length == 0) {
 		  // BH 2020.03.04 "_dav" here to indicate to use davison, not org.opersourcephysics.davidson

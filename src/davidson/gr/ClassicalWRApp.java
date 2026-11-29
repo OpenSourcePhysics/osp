@@ -150,7 +150,8 @@ public void calculationDone(String message) {
     * Starts the Java application.
     * @param args  command line parameters
     */
-   public static void main(String[] args) {
+   @SuppressWarnings("unused")
+public static void main(String[] args) {
       new ClassicalWRApp(new ClassicalApp(), args);
    }
 }

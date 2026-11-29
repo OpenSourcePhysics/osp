@@ -85,6 +85,7 @@ public void initialize(double[] newState) {
   System.arraycopy(newState,0,stateInitial, 0, newState.length);
   x = state[0]*Math.cos(state[2]);
   y = state[0]*Math.sin(state[2]);
+  System.err.println("ClassTraj " + x + " " + y);
   trail.clear();        // clears the old trail
   trail.moveToPoint(x, y); // add first point to trail
 }

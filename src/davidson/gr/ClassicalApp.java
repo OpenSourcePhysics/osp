@@ -11,6 +11,9 @@ import java.awt.Color;
 import org.opensourcephysics.display.axes.PolarAxes;
 import org.opensourcephysics.numerics.DoubleArray;
 import java.awt.event.WindowEvent;
+
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import javax.swing.event.SwingPropertyChangeSupport;
 import java.beans.PropertyChangeSupport;
 
@@ -24,12 +27,17 @@ import java.beans.PropertyChangeSupport;
  */
 public class ClassicalApp extends AbstractSimulation implements InteractiveMouseHandler, PropertyChangeListener {
 
+	  static {
+		    OSPConfig.setDontCheckConnected();
+			OSPRuntime.loadDataTool = false;
+	  }
+	  
 	static String PHIRATE = TeXParser.parseTeX("d$\\phi$/dt");
 	static String PHI = TeXParser.parseTeX("$\\phi$");
 	PropertyChangeSupport support = new SwingPropertyChangeSupport(this);
 	DoubleArray scale = new DoubleArray("{-4,4,-4,4}");
-	PlottingPanel plottingPanel = PlottingPanelFactory.createPolarType2("Newtonian Orbits", 1.0);
-	DrawingFrame drawingFrame = new DrawingFrame("Particle Trajectories", plottingPanel);
+	PlottingPanel plottingPanel;
+	DrawingFrame drawingFrame;
 	ArrayList<ClassicalTrajectory> trajectories = new ArrayList<>();
 	ArrayList<ShellParticle> markers = new ArrayList<>();
 	ClassicalTrajectory defaultTrajectory;
@@ -37,16 +45,22 @@ public class ClassicalApp extends AbstractSimulation implements InteractiveMouse
 	boolean enableInspector = true;
 	double dt = 0.1, time = 0;
 	double maxTime = 1.0e5;
+	private boolean haveParticle;
 
 	/**
 	 * Constructs ClassicalApp and initializes the drawing.
 	 */
 	public ClassicalApp() {
+		plottingPanel = PlottingPanelFactory.createPolarType2("Newtonian Orbits", 1.0);
+		drawingFrame = new DrawingFrame("Particle Trajectories", plottingPanel);
+
 		plottingPanel.setAntialiasShapeOn(true);
 		// plottingPanel.setAntialiasTextOn(true);
 		plottingPanel.getCoordinateStringBuilder().setCoordinateLabels("r=", " $\\phi$=");
 		drawingFrame.setSize(450, 450);
 		drawingFrame.setAnimated(true);
+		drawingFrame.pack();
+		drawingFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 		plottingPanel.setInteractiveMouseHandler(this);
 	}
 
@@ -77,6 +91,15 @@ public class ClassicalApp extends AbstractSimulation implements InteractiveMouse
 		}
 	}
 
+	@Override
+	public boolean canStartAnimation() {
+		if (haveParticle)
+			return true;
+
+		JOptionPane.showMessageDialog((JFrame) control, "First create a particle");
+		return false;
+	}
+	
 	/**
 	 * Does an animation step.
 	 */
@@ -90,6 +113,8 @@ public class ClassicalApp extends AbstractSimulation implements InteractiveMouse
 		}
 		time += dt;
 		plottingPanel.setMessage("t=" + ControlUtils.f2(time));
+		plottingPanel.repaint();
+		
 		if (defaultTrajectory != null) {
 			if (inspector != null) {
 				inspector.updateData(defaultTrajectory);
@@ -235,6 +260,7 @@ public class ClassicalApp extends AbstractSimulation implements InteractiveMouse
 	 * Adds a particle to the plot.
 	 */
 	public void createParticle() {
+		haveParticle = true;
 		final ClassicalTrajectory particle = new ClassicalTrajectory();
 		particle.setStepSize(dt);
 		particle.M = control.getDouble("M");
@@ -276,17 +302,6 @@ public class ClassicalApp extends AbstractSimulation implements InteractiveMouse
 	 */
 	public static XML.ObjectLoader getLoader() {
 		return new ClassicalLoader();
-	}
-
-	/**
-	 * Starts the Java application.
-	 * 
-	 * @param args command line parameters
-	 */
-	public static void main(String[] args) {
-		OSPControl c = SimulationControl.createApp(new ClassicalApp(), args);
-		c.addButton("createParticle", "Particle", "Adds a particle after the program has been initialized.");
-		c.addButton("createMarker", "Marker", "Adds a shell marker after the program has been initialized.");
 	}
 
 	static class ClassicalLoader implements XML.ObjectLoader {
@@ -350,4 +365,18 @@ public class ClassicalApp extends AbstractSimulation implements InteractiveMouse
 			return obj;
 		}
 	}
+
+	/**
+	 * Starts the Java application.
+	 * 
+	 * @param args command line parameters
+	 */
+	public static void main(String[] args) {
+		OSPControl c = SimulationControl.createApp(new ClassicalApp(), args);
+		c.setVisible(false); // otherwise we get resizing flashes
+		c.addButton("createParticle", "Particle", "Adds a particle after the program has been initialized.");
+		c.addButton("createMarker", "Marker", "Adds a shell marker after the program has been initialized.");
+		c.setVisible(true);
+	}
+
 }

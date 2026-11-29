@@ -14,11 +14,13 @@ import org.opensourcephysics.display.OSPRuntime;
  * @author W. Christian
  */
 public class QMSuperpositionWignerApp extends QMSuperpositionApp {
-   WignerISW        wigner = new WignerISW();
+   WignerISW        wigner;
 
   public QMSuperpositionWignerApp() {
     super();
+    wigner = new WignerISW();
     wigner.wignerFrame.setTitle("Wigner Function");
+    wigner.wignerFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
   }
 
   @Override
