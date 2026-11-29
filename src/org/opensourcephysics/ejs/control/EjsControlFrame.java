@@ -78,7 +78,7 @@ import javajs.async.AsyncFileChooser;
 
 /**
  * EjsControlFrame defines an Easy Java Simulations control that is guaranteed
- * to have a parent frame.
+ * to have a parent frame, though it is not a JFrame itself
  *
  * @author Wolfgang Christian
  * @version 1.0
@@ -1001,7 +1001,11 @@ public class EjsControlFrame extends ParsedEjsControl implements RootPaneContain
 	public void loadXML(String[] args) {
 		if (args != null) {
 			for (int i = 0; i < args.length; i++) {
+				if (new File(args[i]).exists()) {
 				loadXML(args[i]);
+				} else {
+					System.err.println("File " + args[i] + " does not exist");
+				}
 			}
 		}
 	}
