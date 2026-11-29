@@ -510,7 +510,7 @@ public class CartesianInteractive extends CartesianType1 implements Selectable {
 //		private int loc;
 		private String constraint;
 		private Dimension size;
-		private boolean paintDisabled;
+//		private boolean paintDisabled;
 
 		ScientificField scaleField = new ScientificField(6, 3) {
 			@Override
@@ -722,7 +722,6 @@ public class CartesianInteractive extends CartesianType1 implements Selectable {
 		
 		@Override
 		public void setVisible(boolean b) {
-			paintDisabled = false;
 			if (b)
 				updateValues();
 			super.setVisible(b);
