@@ -604,11 +604,14 @@ public class OSPRuntime {
 	}
 
 	static {
-		/**@j2sNative
-		 * window.addEventListener("online", function(){alert("Internet reconnected.")});
-		 * window.addEventListener("offline", function(){alert("Internet Disconnected.")})
-		 *  
-		 */
+		if (OSPConfig.checkConnected) {
+			/**
+			 * @j2sNative window.addEventListener("online", function(){alert("Internet
+			 *            reconnected.")}); window.addEventListener("offline",
+			 *            function(){alert("Internet Disconnected.")})
+			 * 
+			 */
+		}
 	}
 	
 	static {
@@ -2639,6 +2642,10 @@ public class OSPRuntime {
 
 	public static boolean jsIsOnLine() {
 		return (/**@j2sNative window.navigator.onLine + */"").equalsIgnoreCase("true");
+	}
+
+	public static boolean assumeConnected() {
+		return isJS || !OSPConfig.checkConnected;
 	}
 
 }

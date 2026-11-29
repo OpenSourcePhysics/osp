@@ -172,7 +172,12 @@ public class ResourceLoader {
 //		 *  
 //		 */ 		
 		{
-		  new Thread(()->{webConnected = OSPRuntime.isJS? true: isWebConnected();}, "ResourceLoader.isWebConnected").start();
+		  if (OSPRuntime.assumeConnected()) {
+		      webConnected = true;
+		  } else {			  
+			  new Thread(()->{isWebConnected();}, "ResourceLoader.isWebConnected").start();
+		  }
+			  
 		}
 	}
 	/**
