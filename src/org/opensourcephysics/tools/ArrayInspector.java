@@ -9,7 +9,7 @@ package org.opensourcephysics.tools;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 
@@ -252,7 +252,7 @@ public class ArrayInspector extends JDialog implements PropertyChangeListener {
 
 	// _____________________________private constructors___________________________
 	private ArrayInspector() {
-		super((Frame) null, true); // modal dialog
+		super((JFrame) null, true); // modal dialog
 		addWindowListener(new java.awt.event.WindowAdapter() {
 			@Override
 			public void windowClosing(java.awt.event.WindowEvent e) {

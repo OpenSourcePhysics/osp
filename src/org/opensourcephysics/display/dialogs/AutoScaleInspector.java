@@ -9,7 +9,7 @@ package org.opensourcephysics.display.dialogs;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -42,7 +42,7 @@ public class AutoScaleInspector extends JDialog {
    * @param panel the track plotting panel
    */
   public AutoScaleInspector(DrawingPanel panel) {
-    super((Frame) null, true); // modal dialog with no owner
+    super((JFrame) null, true); // modal dialog with no owner
     plotPanel = panel;
     setTitle(DialogsRes.AUTOSCALE_AUTOSCALE);
     setResizable(false);

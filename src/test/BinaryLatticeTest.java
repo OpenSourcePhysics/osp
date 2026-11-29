@@ -47,6 +47,7 @@ public class BinaryLatticeTest {
 	
 
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		new BinaryLatticeTest();
 	}

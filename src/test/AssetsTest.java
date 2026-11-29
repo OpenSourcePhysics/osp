@@ -143,6 +143,7 @@ public class AssetsTest extends Test_ {
 		}
 	}
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		new AssetsTest();
 	}

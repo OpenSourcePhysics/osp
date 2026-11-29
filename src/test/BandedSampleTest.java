@@ -46,6 +46,7 @@ public class BandedSampleTest {
 	}
 
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		new BandedSampleTest();
 	}

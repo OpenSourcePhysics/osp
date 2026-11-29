@@ -33,7 +33,7 @@ package org.opensourcephysics.media.core;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Font;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.event.ActionEvent;
@@ -80,7 +80,7 @@ public class ClipInspector extends JDialog {
  * @param videoClip the video clip
  * @param control the clip control
    */
-  public ClipInspector(Frame frame, VideoClip videoClip, ClipControl control) {
+  public ClipInspector(JFrame frame, VideoClip videoClip, ClipControl control) {
     super(frame, false); // non-modal dialog
     setResizable(false);
     clip = videoClip;
