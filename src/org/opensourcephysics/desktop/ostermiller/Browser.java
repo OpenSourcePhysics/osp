@@ -161,7 +161,8 @@ public class Browser {
    *
    * @since ostermillerutils 1.00.00
    */
-  public static void displayURL(String url) throws IOException {
+  @SuppressWarnings("unused")
+public static void displayURL(String url) throws IOException {
     if((exec==null)||(exec.length==0)) {
       if(System.getProperty("os.name").startsWith("Mac")) {                                             //$NON-NLS-1$ //$NON-NLS-2$
         boolean success = false;
