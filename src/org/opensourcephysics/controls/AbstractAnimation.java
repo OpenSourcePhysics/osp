@@ -7,7 +7,6 @@
 
 package org.opensourcephysics.controls;
 import java.awt.Dimension;
-import java.awt.Frame;
 import java.text.DecimalFormat;
 import java.util.Collection;
 
@@ -56,8 +55,8 @@ public void setControl(Control control) {
       control.setLockValues(true);
       resetAnimation(); // sets the control's default values
       control.setLockValues(false);
-      if(control instanceof Frame) {
-        ((Frame) control).pack();
+      if(control instanceof JFrame) {
+        ((JFrame) control).pack();
       }
     }
   }

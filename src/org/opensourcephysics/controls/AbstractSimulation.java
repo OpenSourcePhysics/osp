@@ -23,8 +23,9 @@
  */
 
 package org.opensourcephysics.controls;
-import java.awt.Frame;
 import java.util.Collection;
+
+import javax.swing.JFrame;
 
 import org.opensourcephysics.display.GUIUtils;
 
@@ -77,8 +78,9 @@ abstract public class AbstractSimulation extends AbstractAnimation implements Si
 			control.setLockValues(true);
 			resetAnimation();
 			control.setLockValues(false);
-			if (control instanceof Frame) {
-				((Frame) control).pack();
+			if (control instanceof JFrame) {
+				((JFrame) control).pack();
+				((JFrame) control).setVisible(true);
 			}
 		}
 	}
