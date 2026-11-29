@@ -586,25 +586,25 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	 * @return the data builder
 	 */
 	public FunctionTool getDataBuilder() {
-		if (dataTool != null) {
+//		if (dataTool != null) {
 			return dataTool.getDataBuilder();
-		}
-		if (dataBuilder == null) { // create new tool if none exists
-			dataBuilder = new FunctionTool(this) {
-
-				@Override
-				protected void setTitles() {
-					dropdownTipText = (ToolsRes.getString("DataTool.DataBuilder.Dropdown.Tooltip")); //$NON-NLS-1$
-					titleText = (ToolsRes.getString("DataTool.DataBuilder.Title")); //$NON-NLS-1$
-				}
-
-			};
-			dataBuilder.setFontLevel(FontSizer.getLevel());
-			dataBuilder.setHelpPath("data_builder_help.html"); //$NON-NLS-1$
-			dataBuilder.addPropertyChangeListener(FunctionTool.PROPERTY_FUNCTIONTOOL_FUNCTION, this); // $NON-NLS-1$
-		}
-		refreshDataBuilder();
-		return dataBuilder;
+//		}
+//		if (dataBuilder == null) { // create new tool if none exists
+//			dataBuilder = new FunctionTool(this) {
+//
+//				@Override
+//				protected void setTitles() {
+//					dropdownTipText = (ToolsRes.getString("DataTool.DataBuilder.Dropdown.Tooltip")); //$NON-NLS-1$
+//					titleText = (ToolsRes.getString("DataTool.DataBuilder.Title")); //$NON-NLS-1$
+//				}
+//
+//			};
+//			dataBuilder.setFontLevel(FontSizer.getLevel());
+//			dataBuilder.setHelpPath("data_builder_help.html"); //$NON-NLS-1$
+//			dataBuilder.addPropertyChangeListener(FunctionTool.PROPERTY_FUNCTIONTOOL_FUNCTION, this); // $NON-NLS-1$
+//		}
+//		refreshDataBuilder();
+//		return dataBuilder;
 	}
 
 	/**
