@@ -6,14 +6,11 @@
  */
 
 package demoJS;
-import org.opensourcephysics.display.*;
-
-import java.awt.BorderLayout;
-import java.awt.FlowLayout;
-
-import javax.swing.JButton;
 import javax.swing.JFrame;
-import javax.swing.JPanel;
+
+import org.opensourcephysics.display.DrawingFrame;
+import org.opensourcephysics.display.InteractiveShape;
+import org.opensourcephysics.display.PlottingPanel;
 
 /**
  * InteractiveShapeApp tests the InteractiveShape class by creating a rectangle and an arrow.

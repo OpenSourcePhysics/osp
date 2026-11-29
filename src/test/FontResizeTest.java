@@ -63,6 +63,7 @@ public class FontResizeTest {
 		frame.setVisible(true);
 	}
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		new FontResizeTest();
 

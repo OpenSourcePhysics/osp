@@ -8,7 +8,6 @@
 package org.opensourcephysics.ejs;
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Frame;
 import java.lang.reflect.Constructor;
 import java.net.URL;
 
@@ -17,6 +16,7 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.RootPaneContainer;
 import javax.swing.WindowConstants;
+
 import org.opensourcephysics.display.DrawingFrame;
 
 /**
@@ -151,11 +151,11 @@ public String[][] getParameterInfo() {
     return pinfo;
   }
 
-  private java.awt.Frame getParentFrame() {
-    java.awt.Container parent = getParent();
+  private JFrame getParentFrame() {
+    Container parent = getParent();
     while(parent!=null) {
-      if(parent instanceof java.awt.Frame) {
-        return(java.awt.Frame) parent;
+      if(parent instanceof JFrame) {
+        return(JFrame) parent;
       }
       parent = parent.getParent();
     }
@@ -163,7 +163,7 @@ public String[][] getParameterInfo() {
   }
 
 	// ------ Common stuff
-	static Model createModel(String simClass, String _ownerName, Frame _ownerFrame, URL _codebase) {
+	static Model createModel(String simClass, String _ownerName, JFrame _ownerFrame, URL _codebase) {
 		Model aModel = null;
 		if (_ownerName != null || _codebase != null) {
 			try { // Instantiate a model with the given name and three parameters

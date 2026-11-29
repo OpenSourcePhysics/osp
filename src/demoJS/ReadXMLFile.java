@@ -60,6 +60,7 @@ public class ReadXMLFile {
 		frame.revalidate();
 	}
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		new ReadXMLFile();
 	}

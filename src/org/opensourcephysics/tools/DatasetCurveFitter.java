@@ -14,7 +14,6 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.Frame;
 import java.awt.Point;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
@@ -49,10 +48,10 @@ import javax.swing.JColorChooser;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
@@ -83,6 +82,7 @@ import org.opensourcephysics.display.CellBorder;
 import org.opensourcephysics.display.ColorIcon;
 import org.opensourcephysics.display.Dataset;
 import org.opensourcephysics.display.FunctionDrawer;
+import org.opensourcephysics.display.GUIUtils;
 import org.opensourcephysics.display.MessageDrawable;
 import org.opensourcephysics.display.OSPRuntime;
 import org.opensourcephysics.display.TeXParser;
@@ -1837,7 +1837,7 @@ public class DatasetCurveFitter extends JPanel {
 	protected JDialog getColorDialog() {
 		if (colorDialog == null) {
 			// create color dialog
-			final Frame frame = JOptionPane.getFrameForComponent(this);
+			final JFrame frame = GUIUtils.getFrameForComponent(this);
 			final JColorChooser cc = new JColorChooser();
 			cc.getSelectionModel().addChangeListener(new ChangeListener() {
 				@Override

@@ -8,7 +8,7 @@
 package org.opensourcephysics.ejs.control.swing;
 
 import javax.swing.JRadioButton;
-import org.opensourcephysics.ejs.control.ControlElement;
+
 import org.opensourcephysics.ejs.control.value.BooleanValue;
 import org.opensourcephysics.ejs.control.value.Value;
 

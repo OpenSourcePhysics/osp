@@ -8,7 +8,7 @@
 package org.opensourcephysics.display.dialogs;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.event.ActionEvent;
 import java.text.DecimalFormat;
 import java.util.List;
@@ -66,7 +66,7 @@ public class DrawingPanelInspector extends JDialog {
    * @param title
    * @param modal
    */
-  public DrawingPanelInspector(Frame frame, String title, boolean modal) {
+  public DrawingPanelInspector(JFrame frame, String title, boolean modal) {
     super(frame, title, modal);
     try {
       jbInit();

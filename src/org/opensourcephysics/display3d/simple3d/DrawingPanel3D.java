@@ -13,7 +13,7 @@ import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.LayoutManager;
@@ -401,8 +401,8 @@ public BufferedImage render() {
    */
   private boolean isIconified() {
     Component c = getTopLevelAncestor();
-    if(c instanceof Frame) {
-      return(((Frame) c).getExtendedState()&Frame.ICONIFIED)==1;
+    if(c instanceof JFrame) {
+      return(((JFrame) c).getExtendedState()&JFrame.ICONIFIED)==1;
     }
     return false;
   }

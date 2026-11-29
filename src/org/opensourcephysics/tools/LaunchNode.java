@@ -9,7 +9,7 @@ package org.opensourcephysics.tools;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowListener;
@@ -85,7 +85,7 @@ public class LaunchNode extends DefaultMutableTreeNode {
 	ArrayList<DisplayTab> tabData = new ArrayList<DisplayTab>(); // list of display tabs
 	private String fileName; // xml file name relative to tabset base
 	Collection<Process> processes = new HashSet<Process>(); // processes launched by this node
-	Collection<Frame> frames = new HashSet<Frame>(); // frames launched by this node
+	Collection<JFrame> frames = new HashSet<JFrame>(); // frames launched by this node
 	Collection<Action> actions = new HashSet<Action>(); // terminateActions to be performed by this node
 	Map<Runnable, Thread> threads = new HashMap<Runnable, Thread>();
 	int launchCount = 0;
@@ -1285,8 +1285,8 @@ public class LaunchNode extends DefaultMutableTreeNode {
 			Process proc = it.next();
 			proc.destroy();
 		}
-		for (Iterator<Frame> it = frames.iterator(); it.hasNext();) {
-			Frame frame = it.next();
+		for (Iterator<JFrame> it = frames.iterator(); it.hasNext();) {
+			JFrame frame = it.next();
 			WindowListener[] listeners = frame.getWindowListeners();
 			for (int j = 0; j < listeners.length; j++) {
 				if (listeners[j] instanceof Launcher.FrameCloser) {

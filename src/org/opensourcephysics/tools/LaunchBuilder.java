@@ -12,7 +12,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.Point;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
@@ -1717,7 +1717,7 @@ public class LaunchBuilder extends Launcher {
 		showModelArgsButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				Point p0 = new Frame().getLocation();
+				Point p0 = new JFrame().getLocation();
 				if (modelArgsDialog.getLocation().x == p0.x)
 					modelArgsDialog.setLocationRelativeTo(showModelArgsButton);
 				modelArgsDialog.setVisible(true);

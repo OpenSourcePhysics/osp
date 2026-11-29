@@ -2671,8 +2671,9 @@ public class LibraryBrowser extends JPanel {
 		worker.loadSearchPathMap();
 		boolean firstTime = searchTargetChooser == null;
 		if (firstTime) {
-			searchTargetChooser = new ListChooser(ToolsRes.getString("LibraryManager.Title.Search"),
-					ToolsRes.getString("LibraryBrowser.Dialog.SearchTargets.Text") + ":", null, (e) -> {
+			searchTargetChooser = new ListChooser(
+					ToolsRes.getString("LibraryManager.Title.Search"),
+					ToolsRes.getString("LibraryBrowser.Dialog.SearchTargets.Text") + ":", (JFrame) null, (e) -> {
 						Set<String> set = 
 						library.getNoSearchSet();
 						set.clear();
@@ -2682,7 +2683,8 @@ public class LibraryBrowser extends JPanel {
 								set.add(path);
 							}
 						}
-					});
+					}
+					);
 			searchTargetChooser.includeCancelButton(false);
 			searchTargetChooser.setIconImage(((ImageIcon) searchTargetIcon.getBaseIcon()).getImage());
 		}

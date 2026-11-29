@@ -32,7 +32,6 @@
 package org.opensourcephysics.media.core;
 
 import java.awt.Dimension;
-import java.awt.Frame;
 import java.awt.Graphics2D;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
@@ -49,11 +48,11 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
-import javax.swing.JOptionPane;
 
 import org.opensourcephysics.controls.OSPLog;
 import org.opensourcephysics.controls.XMLControl;
 import org.opensourcephysics.controls.XMLControlElement;
+import org.opensourcephysics.display.GUIUtils;
 import org.opensourcephysics.display.OSPRuntime;
 import org.opensourcephysics.tools.FontSizer;
 
@@ -235,11 +234,11 @@ public abstract class Filter extends OSPRuntime.Supported {
 	 * @return the JFrame, if any
 	 */
 	public JFrame getFrame() {
-		if (vidPanel ==null)
+		if (vidPanel == null)
 			return null;
 		if (frame == null) {
-			Frame test = JOptionPane.getFrameForComponent(vidPanel);
-			if (test != null && test instanceof JFrame) {
+			JFrame test = GUIUtils.getFrameForComponent(vidPanel);
+			if (test != null) {
 				frame = (JFrame) test;
 			}
 		}

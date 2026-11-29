@@ -6,9 +6,9 @@
  */
 
 package org.opensourcephysics.display.dialogs;
-import java.awt.Toolkit;
 import java.text.NumberFormat;
 import java.text.ParseException;
+
 import javax.swing.JTextField;
 
 import org.opensourcephysics.display.OSPRuntime;

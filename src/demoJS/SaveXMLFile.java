@@ -70,6 +70,7 @@ public class SaveXMLFile {
 
 }
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		XMLControlElement control= new XMLControlElement();
 		String myName="myName";

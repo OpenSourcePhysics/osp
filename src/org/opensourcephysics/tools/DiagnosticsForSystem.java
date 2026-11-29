@@ -1,6 +1,6 @@
 package org.opensourcephysics.tools;
 
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.util.Enumeration;
 
 import javax.swing.JDialog;
@@ -17,7 +17,7 @@ import org.opensourcephysics.display.DataPanel;
 @SuppressWarnings("serial")
 public class DiagnosticsForSystem extends DataPanel {
 
-	public static void aboutSystem(Frame owner) {
+	public static void aboutSystem(JFrame owner) {
 		JDialog dialog = new JDialog(owner, "System Properties"); //$NON-NLS-1$
 		DiagnosticsForSystem viewer = new DiagnosticsForSystem();
 		dialog.setContentPane(viewer);

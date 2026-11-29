@@ -30,8 +30,6 @@
  * please see <http://www.opensourcephysics.org/>.
  */
 package org.opensourcephysics.media.core;
-import java.awt.Toolkit;
-
 import org.opensourcephysics.display.OSPRuntime;
 
 /**

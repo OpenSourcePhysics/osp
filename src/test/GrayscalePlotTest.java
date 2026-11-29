@@ -1,6 +1,5 @@
 package test;
 
-import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
 
@@ -9,7 +8,6 @@ import javax.swing.JTextField;
 import org.opensourcephysics.display.DrawingFrame;
 import org.opensourcephysics.display.DrawingPanel;
 import org.opensourcephysics.display.PlottingPanel;
-import org.opensourcephysics.display.OSPRuntime.TextLayout;
 import org.opensourcephysics.display2d.ArrayData;
 import org.opensourcephysics.display2d.GrayscalePlot;
 
@@ -62,6 +60,7 @@ public class GrayscalePlotTest {
 	
 
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		new GrayscalePlotTest();
 	}

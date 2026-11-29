@@ -416,7 +416,7 @@ public interface HTML5Video extends DOMNode {
 	 * @param result array to load
 	 * @return
 	 */
-	@SuppressWarnings("unused")
+	@SuppressWarnings({ "unused", "null" })
 	public static int requestVideoFrameCallback(HTML5Video jsvideo, Consumer<Object> callback) {
 		Object[] f = null;
 		/**

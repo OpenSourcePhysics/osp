@@ -10,7 +10,6 @@ package org.opensourcephysics.tools;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Frame;
 import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Toolkit;
@@ -1539,7 +1538,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		if (useChooser) {
 			// get user-selected Data XMLControls from an xml tree chooser
 			XMLTreeChooser chooser = new XMLTreeChooser(ToolsRes.getString("Chooser.Title"), //$NON-NLS-1$
-					ToolsRes.getString("Chooser.Label"), null); //$NON-NLS-1$
+					ToolsRes.getString("Chooser.Label")); //$NON-NLS-1$
 			chooser.chooseAsync(control, Data.class, new Runnable() {
 
 				@Override
@@ -2199,7 +2198,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	public FitBuilder getFitBuilder() {
 		if (fitBuilder == null) {
 			// BH for now we set lazyGUI false; room for improvement!
-			fitBuilder = new FitBuilder(this, false);
+			fitBuilder = new FitBuilder(this);
 			fitBuilder.setFontLevel(FontSizer.getLevel());
 			fitBuilder.setHelpPath("fit_builder_help.html"); //$NON-NLS-1$
 			fitBuilder.autoloadFits();
@@ -3145,7 +3144,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		logItem.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				Point p0 = new Frame().getLocation();
+				Point p0 = new JFrame().getLocation();
 				JFrame frame = OSPLog.getFrame();
 				if ((frame.getLocation().x == p0.x) && (frame.getLocation().y == p0.y)) {
 					Point p = getLocation();
@@ -3636,7 +3635,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		private int undoCount = 0;
 
 		protected EditDataDialog() {
-			super(JOptionPane.getFrameForComponent(DataTool.this), true);
+			super(DataTool.this, true);
 			setLayout(new BorderLayout());
 			setTitle(ToolsRes.getString("DataToolTab.Button.EditData.Text")); //$NON-NLS-1$
 			// create buttons

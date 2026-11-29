@@ -12,7 +12,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.KeyboardFocusManager;
@@ -39,7 +39,6 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.Locale;
 
-import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
@@ -266,7 +265,6 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 				}
 			}
 		};
-//		FontSizer.addPropertyChangeListener(FontSizer.PROPERTY_LEVEL, guiChangeListener); //$NON-NLS-1$
 		ToolsRes.addPropertyChangeListener(ToolsRes.OSP_PROPERTY_LOCALE, guiChangeListener); //$NON-NLS-1$
 	}
 
@@ -611,8 +609,8 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 	 */
 	public boolean isIconified() {
 		Component c = getTopLevelAncestor();
-		if (c instanceof Frame) {
-			return (((Frame) c).getExtendedState() & Frame.ICONIFIED) == 1;
+		if (c instanceof JFrame) {
+			return (((JFrame) c).getExtendedState() & JFrame.ICONIFIED) == 1;
 		}
 		return false;
 	}
@@ -725,22 +723,9 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 	public void paint(Graphics g) {
 		boolean resetBuffered = buffered;
 		super.paint(g);
-//		paintEverything(g);
 		buffered = resetBuffered;
 	}
 
-	protected boolean paintDrawables = true;
-
-	/**
-	 * A method to allow bypassing of paintEverything()
-	 * 
-	 * @param b
-	 */
-	public void setPaintDrawables(boolean b) {
-		//if (OSPRuntime.isJS)
-			paintDrawables = b;
-	}
-	
 	/**
 	 * Paints this component.
 	 * 
@@ -749,40 +734,31 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 	@Override
 	public void paintComponent(Graphics g) {
 		viewRect = findViewRect(); // find the clipping rectangle within a scroll pane viewport
-		if (!paintDrawables) {
-			// message from MessageDrawable that this is just a message drawing
-			paintDrawables = true;
-		} else {
-			if (OSPRuntime.disableAllDrawing) {
-				g.setColor(bgColor);
-				g.setColor(Color.RED);
-				g.fillRect(0, 0, getWidth(), getHeight());
-				return;
-			}
-			if (buffered) { // paint bufferImage onto screen
-				boolean isResized = (getWidth() != offscreenImage.getWidth()
-						|| getHeight() != offscreenImage.getHeight());
-				if (validImage && !isResized) {
-					g.drawImage(offscreenImage, 0, 0, null); // copy image to the screen
-				} else {
-					if (isResized) {
-						g.setColor(Color.WHITE);
-						g.setColor(Color.CYAN);
-						g.fillRect(0, 0, getWidth(), getHeight());
-					} else {
-						g.drawImage(offscreenImage, 0, 0, null); // copy old image to the screen for now
-					}
-					refreshTimer.start(); // image is not valid so start refresh timer
-				}
-			} else { // paint directly onto the graphics buffer
-				validImage = true; // painting everything gives a valid onscreen image
-				paintEverything(g);
-			}
-			zoomBox.paint(g);
-			// if(enableZoom||zoomMode) { // zoom box is always painted on top
-			// zoomBox.paint(g);
-			// }
+		if (OSPRuntime.disableAllDrawing) {
+			g.setColor(bgColor);
+			g.setColor(Color.RED);
+			g.fillRect(0, 0, getWidth(), getHeight());
+			return;
 		}
+		if (buffered) { // paint bufferImage onto screen
+			boolean isResized = (getWidth() != offscreenImage.getWidth() || getHeight() != offscreenImage.getHeight());
+			if (validImage && !isResized) {
+				g.drawImage(offscreenImage, 0, 0, null); // copy image to the screen
+			} else {
+				if (isResized) {
+					g.setColor(Color.WHITE);
+					g.setColor(Color.CYAN);
+					g.fillRect(0, 0, getWidth(), getHeight());
+				} else {
+					g.drawImage(offscreenImage, 0, 0, null); // copy old image to the screen for now
+				}
+				refreshTimer.start(); // image is not valid so start refresh timer
+			}
+		} else { // paint directly onto the graphics buffer
+			validImage = true; // painting everything gives a valid onscreen image
+			paintEverything(g);
+		}
+		zoomBox.paint(g);
 		super.paintComponents(g);
 	}
 
@@ -846,15 +822,10 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 	protected void paintEverything(Graphics g) {
 		RECORD_PAINT_TIMES = false;
 		++ntest;
-//		OSPLog.debug(ntest + "??DrawingPanel.paintEverything " + autoscaleX + " " + autoscaleY + " " + this.getSize() + " " + this.pixelTransform);
-		// new NullPointerException().printStackTrace(OSPLog.realSysout);
 		if (RECORD_PAINT_TIMES) {
 			System.out.println("DrawingPanel elapsed time(s)=" + (Performance.now(currentTime) / 1000.0)); //$NON-NLS-1$
 			currentTime = Performance.now(0);
 		}
-		// the following statement has been moved to paintComponent
-		// viewRect = findViewRect(); // finds the clipping rectangle within a scroll
-		// pane viewport
 		computeGutters(); // last chance to set the gutters
 		ArrayList<Drawable> tempList = getDrawablesNoClone();
 		scale(getDrawablesNoClone()); // sets the world-coordinate scale based on the autoscale values
@@ -2654,32 +2625,17 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 
 	@Override
 	public void repaint(int x, int y, int w, int h) {
-		// BH an experiment to solve the problem that paintEverything is always running
-		// twice.
-		if (OSPRuntime.isJS) {
-			repaintIfNecessary();
+		if (h <= 0)
 			return;
-		}
-		setPaintDrawables(true);
 		super.repaint(x, y, w, h);
-		//OSPLog.debug("DrawingPanel.repaint(x,y,w,h=" + h + ") " + ntest);
 	}
 
 	@Override
 	public void repaint() {
-		setPaintDrawables(true);
 		Component top = getTopLevelAncestor();
-		if (super.getHeight() <= 0 || top == null || !top.isVisible() || top.getIgnoreRepaint()) {
-			// OSPLog.debug("DrawingPanel needless repaint!");
-		} else {
-			//OSPLog.debug("DrawingPanel.repaint " + ntest);
-			super.repaint();
-		}
-	}
-
-	public void repaintIfNecessary() {
-	    if (!OSPRuntime.isJS) 
-			repaint();
+		if (super.getHeight() <= 0 || top == null || !top.isVisible() || top.getIgnoreRepaint())
+			return;
+		super.repaint();
 	}
 
 	/**
@@ -2695,15 +2651,10 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 		if (isShowCoordinates()) {
 			String s = (e == null ? null : coordinateStrBuilder.getCoordinateString(this, e));
 			setMessage(s, MessageDrawable.BOTTOM_LEFT); // BL message box
-			repaintIfNecessary();
 		}
 	}
 
 	public void repaintForZoom() {
-//		if (popupmenu == null) // BH could not ever happen
-//			OSPLog.debug("DrawingPanel.repaintForZoom ignored - Bob??");
-//		else
-			// DB repaint required to zoom to zoombox
 			repaint();
 	}
 

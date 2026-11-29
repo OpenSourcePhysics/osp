@@ -8,16 +8,17 @@
 package org.opensourcephysics.davidson.applets;
 
 import java.awt.Container;
-import java.awt.Frame;
 import java.awt.Window;
 import java.awt.event.WindowListener;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+
 import javax.swing.JApplet;
 import javax.swing.JFrame;
 import javax.swing.WindowConstants;
+
 import org.opensourcephysics.controls.MainFrame;
 import org.opensourcephysics.controls.OSPLog;
 import org.opensourcephysics.display.GUIUtils;
@@ -40,8 +41,8 @@ public class FrameApplet extends JApplet implements Renderable {
 	JFrame mainFrame = null;
 	String targetClassName;
 	String contentName;
-	ArrayList<Frame> newFrames = new ArrayList<Frame>();
-	ArrayList<Frame> existingFrames = new ArrayList<Frame>();
+	ArrayList<JFrame> newFrames = new ArrayList<JFrame>();
+	ArrayList<JFrame> existingFrames = new ArrayList<JFrame>();
 	String[] args = null;
 	Renderable renderPanel;
 	boolean singleFrame = false;
@@ -88,10 +89,10 @@ public class FrameApplet extends JApplet implements Renderable {
 		}
 		createTarget();
 		if (contentName != null) {
-			Frame[] frame = Frame.getFrames();
-			for (int i = 0, n = frame.length; i < n; i++) {
-				if ((frame[i] instanceof JFrame) && frame[i].getName().equalsIgnoreCase(contentName)) {
-					mainFrame = (JFrame) frame[i];
+			JFrame[] frames = GUIUtils.getFrames();
+			for (int i = 0, n = frames.length; i < n; i++) {
+				if ((frames[i] instanceof JFrame) && frames[i].getName().equalsIgnoreCase(contentName)) {
+					mainFrame = (JFrame) frames[i];
 					break;
 				}
 			}
@@ -194,10 +195,10 @@ public class FrameApplet extends JApplet implements Renderable {
 			return null;
 		}
 		// get the exisitng frames
-		Frame[] frame = Frame.getFrames();
+		JFrame[] frames = GUIUtils.getFrames();
 		existingFrames.clear();
-		for (int i = 0, n = frame.length; i < n; i++) {
-			existingFrames.add(frame[i]);
+		for (int i = 0, n = frames.length; i < n; i++) {
+			existingFrames.add(frames[i]);
 		}
 		// load html data file
 		String htmldata = getParameter("htmldata", null); //$NON-NLS-1$
@@ -209,23 +210,23 @@ public class FrameApplet extends JApplet implements Renderable {
 		try {
 			Method m = type.getMethod("main", new Class[] { String[].class }); //$NON-NLS-1$
 			m.invoke(type, new Object[] { args });
-			frame = Frame.getFrames();
-			for (int i = 0, n = frame.length; i < n; i++) {
-				if ((mainFrame == null) && (frame[i] instanceof MainFrame)) {
-					mainFrame = ((MainFrame) frame[i]).getMainFrame(); // assume this is the main application frame
+			frames = GUIUtils.getFrames();
+			for (int i = 0, n = frames.length; i < n; i++) {
+				if ((mainFrame == null) && (frames[i] instanceof MainFrame)) {
+					mainFrame = ((MainFrame) frames[i]).getMainFrame(); // assume this is the main application frame
 				}
 			}
-			for (int i = 0, n = frame.length; i < n; i++) { // make sure we do not exit
-				if ((frame[i] instanceof JFrame)
-						&& ((JFrame) frame[i]).getDefaultCloseOperation() == JFrame.EXIT_ON_CLOSE) {
-					((JFrame) frame[i]).setDefaultCloseOperation(WindowConstants.HIDE_ON_CLOSE);
+			for (int i = 0, n = frames.length; i < n; i++) { // make sure we do not exit
+				if ((frames[i] instanceof JFrame)
+						&& ((JFrame) frames[i]).getDefaultCloseOperation() == JFrame.EXIT_ON_CLOSE) {
+					((JFrame) frames[i]).setDefaultCloseOperation(WindowConstants.HIDE_ON_CLOSE);
 					if (mainFrame == null) {
-						mainFrame = (JFrame) frame[i]; // assume this is the main application frame
+						mainFrame = (JFrame) frames[i]; // assume this is the main application frame
 					}
 				}
-				if (!existingFrames.contains(frame[i])) {
+				if (!existingFrames.contains(frames[i])) {
 					// manage new frames
-					newFrames.add(frame[i]);
+					newFrames.add(frames[i]);
 				}
 			}
 		} catch (NoSuchMethodException ex) {
@@ -242,16 +243,16 @@ public class FrameApplet extends JApplet implements Renderable {
 	}
 
 	private void disposeOwnedFrames() {
-		Frame frame[] = Frame.getFrames();
-		for (int i = 0, n = frame.length; i < n; i++) {
-			if ((frame[i] instanceof JFrame)
-					&& ((JFrame) frame[i]).getDefaultCloseOperation() == JFrame.EXIT_ON_CLOSE) {
-				((JFrame) frame[i]).setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+		JFrame[] frames = GUIUtils.getFrames();
+		for (int i = 0, n = frames.length; i < n; i++) {
+			if ((frames[i] instanceof JFrame)
+					&& ((JFrame) frames[i]).getDefaultCloseOperation() == JFrame.EXIT_ON_CLOSE) {
+				((JFrame) frames[i]).setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
 			}
-			if (!existingFrames.contains(frame[i])) { // remove any frames that have been created by this applet
-				frame[i].setVisible(false);
-				removeWindowListeners(frame[i]);
-				frame[i].dispose();
+			if (!existingFrames.contains(frames[i])) { // remove any frames that have been created by this applet
+				frames[i].setVisible(false);
+				removeWindowListeners(frames[i]);
+				frames[i].dispose();
 			}
 		}
 	}

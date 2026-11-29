@@ -31,7 +31,7 @@
  */
 package org.opensourcephysics.media.core;
 
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
@@ -496,7 +496,7 @@ public class VideoClip extends OSPRuntime.Supported implements PropertyChangeLis
 	 * @param frame   the owner of the inspector
 	 * @return the clip inspector
 	 */
-	public ClipInspector getClipInspector(ClipControl control, Frame frame) {
+	public ClipInspector getClipInspector(ClipControl control, JFrame frame) {
 		if (inspector == null) {
 			inspector = new ClipInspector(frame, this, control);
 		}

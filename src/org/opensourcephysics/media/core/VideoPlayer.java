@@ -37,7 +37,7 @@ import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.Graphics;
 import java.awt.Point;
 import java.awt.Toolkit;
@@ -1183,16 +1183,16 @@ public class VideoPlayer extends JComponent implements PropertyChangeListener {
 	private void doInspector() {		
 		if (disabled)
 			return;
-		Frame frame = null;
+		JFrame frame = null;
 		Container c = vidPanel.getTopLevelAncestor();
-		if (c instanceof Frame) {
-			frame = (Frame) c;
+		if (c instanceof JFrame) {
+			frame = (JFrame) c;
 		}
 		ClipInspector inspector = getVideoClip().getClipInspector(clipControl, frame);
 		if (inspector.isVisible()) {
 			return;
 		}
-		Point p0 = new Frame().getLocation();
+		Point p0 = new JFrame().getLocation();
 		Point loc = inspector.getLocation();
 		if ((loc.x == p0.x) && (loc.y == p0.y)) {
 			// center on screen
@@ -1386,16 +1386,16 @@ public class VideoPlayer extends JComponent implements PropertyChangeListener {
 			item.addActionListener((ea) -> {
 				if (disabled)
 					return;
-				Frame frame = null;
+				JFrame frame = null;
 				Container c = vidPanel.getTopLevelAncestor();
-				if (c instanceof Frame) {
-					frame = (Frame) c;
+				if (c instanceof JFrame) {
+					frame = (JFrame) c;
 				}
 				ClipInspector inspector = getVideoClip().getClipInspector(clipControl, frame);
 				if (inspector.isVisible()) {
 					return;
 				}
-				Point p0 = new Frame().getLocation();
+				Point p0 = new JFrame().getLocation();
 				Point loc = inspector.getLocation();
 				if ((loc.x == p0.x) && (loc.y == p0.y)) {
 					// center on screen
@@ -1823,7 +1823,7 @@ public class VideoPlayer extends JComponent implements PropertyChangeListener {
 		Color error_red = new Color(255, 140, 160);
 
 		public GoToDialog(VideoPlayer vidPlayer) {
-			super(JOptionPane.getFrameForComponent(vidPlayer.vidPanel), true);
+			super(GUIUtils.getFrameForComponent(vidPlayer.vidPanel), true);
 			setPlayer(vidPlayer);
 			JPanel contentPane = new JPanel(new BorderLayout());
 			setContentPane(contentPane);

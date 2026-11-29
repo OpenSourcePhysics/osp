@@ -9,7 +9,6 @@ package org.opensourcephysics.tools;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Toolkit;
@@ -54,6 +53,7 @@ import javax.swing.event.ListSelectionListener;
 import org.opensourcephysics.controls.OSPLog;
 import org.opensourcephysics.controls.XML;
 import org.opensourcephysics.display.OSPRuntime;
+import org.opensourcephysics.tools.Launcher.LauncherFrame;
 
 /**
  * This modal dialog lets the user choose launchable classes from jar files.
@@ -80,10 +80,10 @@ public class LaunchClassChooser extends JDialog {
 	/**
 	 * Constructs an empty LaunchClassChooser dialog.
 	 *
-	 * @param owner the component that owns the dialog (may be null)
+	 * @param frame the component that owns the dialog (may be null)
 	 */
-	public LaunchClassChooser(Component owner) {
-		super(JOptionPane.getFrameForComponent(owner), true);
+	public LaunchClassChooser(LauncherFrame frame) {
+		super(frame, true);
 		setTitle(LaunchRes.getString("ClassChooser.Frame.Title")); //$NON-NLS-1$
 		JLabel textLabel = new JLabel(LaunchRes.getString("ClassChooser.Search.Label") + " "); //$NON-NLS-1$ //$NON-NLS-2$
 		// create the buttons

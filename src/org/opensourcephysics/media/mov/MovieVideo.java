@@ -1,5 +1,7 @@
 package org.opensourcephysics.media.mov;
 
+import javax.swing.JFrame;
+
 import java.awt.Frame;
 import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeListener;

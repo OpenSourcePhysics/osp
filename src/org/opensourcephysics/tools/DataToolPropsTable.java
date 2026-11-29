@@ -12,7 +12,6 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Toolkit;
@@ -28,8 +27,8 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JColorChooser;
 import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
@@ -55,6 +54,7 @@ import org.opensourcephysics.display.CellBorder;
 import org.opensourcephysics.display.DataTable;
 import org.opensourcephysics.display.Dataset;
 import org.opensourcephysics.display.DrawingPanel;
+import org.opensourcephysics.display.GUIUtils;
 import org.opensourcephysics.display.TeXParser;
 import org.opensourcephysics.tools.DataToolTable.WorkingDataset;
 
@@ -299,7 +299,7 @@ final public class DataToolPropsTable extends JTable {
 		if (styleDialog != null)
 			return styleDialog;
 		// create style dialog
-		final Frame frame = JOptionPane.getFrameForComponent(dataTable);
+		final JFrame frame = (JFrame) GUIUtils.getFrameForComponent(dataTable);
 		styleDialog = new JDialog(frame, true);
 		closeButton = new JButton();
 		closeButton.addActionListener(new ActionListener() {

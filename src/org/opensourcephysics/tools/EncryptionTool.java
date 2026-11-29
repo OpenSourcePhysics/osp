@@ -10,7 +10,6 @@ package org.opensourcephysics.tools;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.Frame;
 import java.awt.Point;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
@@ -20,6 +19,7 @@ import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.io.File;
+
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -563,7 +563,7 @@ public class EncryptionTool extends JFrame implements Tool {
 		logItem.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				Point p0 = new Frame().getLocation();
+				Point p0 = new JFrame().getLocation();
 				JFrame frame = OSPLog.showLog();
 				if ((frame.getLocation().x == p0.x) && (frame.getLocation().y == p0.y)) {
 					Point p = getLocation();

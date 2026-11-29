@@ -8,7 +8,7 @@
 package org.opensourcephysics.controls;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.beans.PropertyChangeEvent;
@@ -65,7 +65,7 @@ public class OSPTableInspector extends JDialog implements PropertyChangeListener
  * @param editable true to enable editing
  * @param modal true if modal
  */
-  public OSPTableInspector(Frame owner, boolean editable, boolean modal) {
+  public OSPTableInspector(JFrame owner, boolean editable, boolean modal) {
     super(owner, modal);
     XMLControlElement control = new XMLControlElement();
     table = new OSPControlTable(control);

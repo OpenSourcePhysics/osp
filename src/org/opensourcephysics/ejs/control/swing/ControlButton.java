@@ -7,7 +7,7 @@
 
 package org.opensourcephysics.ejs.control.swing;
 import javax.swing.JButton;
-import org.opensourcephysics.ejs.control.ControlElement;
+
 import org.opensourcephysics.ejs.control.value.Value;
 
 /**

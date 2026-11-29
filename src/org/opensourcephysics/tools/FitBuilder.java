@@ -21,6 +21,7 @@ import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
+import javax.swing.JFrame;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
@@ -36,6 +37,7 @@ import org.opensourcephysics.display.Dataset;
 import org.opensourcephysics.display.OSPRuntime;
 import org.opensourcephysics.display.TeXParser;
 import org.opensourcephysics.numerics.SuryonoParser;
+
 import javajs.async.AsyncFileChooser;
 
 /**
@@ -94,11 +96,11 @@ public class FitBuilder extends FunctionTool {
 	 * 
 	 * @param c a component to determine the dialog owner
 	 */
-	public FitBuilder(Component c) {
+	public FitBuilder(JFrame c) {
 		this(c, false);
 	}
 
-	public FitBuilder(Component c, boolean lazyGUI) {
+	public FitBuilder(JFrame c, boolean lazyGUI) {
 		super(c, true, lazyGUI);
 		myParent = c;
 		if (!lazyGUI)

@@ -14,7 +14,7 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -2035,7 +2035,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				}
 			});
 			// assemble components
-			Frame frame = JOptionPane.getFrameForComponent(FunctionEditor.this);
+			JFrame frame = (JFrame) GUIUtils.getFrameForComponent(FunctionEditor.this);
 			popupEditor = new JDialog(frame, true);
 			popupEditor.setUndecorated(true);
 			popupEditor.getRootPane().setWindowDecorationStyle(JRootPane.NONE);

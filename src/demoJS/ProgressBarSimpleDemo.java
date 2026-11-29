@@ -255,6 +255,7 @@ public class ProgressBarSimpleDemo {
 		progressBar.setString("Done");
 	}
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		new ProgressBarSimpleDemo(0, 10, true);
 	}

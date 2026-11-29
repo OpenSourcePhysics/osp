@@ -7,7 +7,7 @@
 
 package org.opensourcephysics.controls;
 import java.awt.BorderLayout;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import javax.swing.JDialog;
@@ -54,7 +54,7 @@ public class XMLTableInspector extends JDialog implements PropertyChangeListener
    * @param modal true if modal
    */
   public XMLTableInspector(XMLControl control, boolean editable, boolean modal) {
-    super((Frame) null, modal);
+    super((JFrame) null, modal);
     createGUI();
     XMLTable table = new XMLTable(control);
     table.setEditable(editable);
@@ -80,7 +80,7 @@ public class XMLTableInspector extends JDialog implements PropertyChangeListener
    * @param modal true if modal
    */
   public XMLTableInspector(boolean editable, boolean modal) {
-    super((Frame) null, modal);
+    super((JFrame) null, modal);
     table = new OSPControlTable(new XMLControlElement());
     table.setEditable(editable);
     // listen for "cell" changes in arrays

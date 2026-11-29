@@ -9,7 +9,7 @@ package org.opensourcephysics.controls;
 import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Dimension;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -79,7 +79,7 @@ public class Password extends JDialog {
    * Private constructor.
    */
   private Password() {
-    super((Frame) null, true); // modal with no owner
+    super((JFrame) null, true); // modal with no owner
     setTitle(ControlsRes.getString("Password.Title")); //$NON-NLS-1$
     createGUI();
     setResizable(false);

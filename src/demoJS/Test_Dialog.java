@@ -7,7 +7,6 @@ import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.Label;
 import java.awt.Panel;
@@ -256,6 +255,7 @@ public class Test_Dialog extends JFrame implements PropertyChangeListener {
 
 	}
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		try {
 			new Test_Dialog();
@@ -272,7 +272,7 @@ class ImportExportDialog extends Dialog
   protected Label label;
   public TextArea textArea;
 
-  public ImportExportDialog(Frame parent, String title) {
+  public ImportExportDialog(JFrame parent, String title) {
 
     super(parent, title, true);
 

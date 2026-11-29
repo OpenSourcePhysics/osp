@@ -95,6 +95,7 @@ public class SaveTXTFile {
 
 }
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		new SaveTXTFile();
 	}

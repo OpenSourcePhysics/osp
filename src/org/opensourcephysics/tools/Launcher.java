@@ -13,7 +13,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.Graphics;
 import java.awt.Point;
 import java.awt.Toolkit;
@@ -59,7 +59,6 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JEditorPane;
 import javax.swing.JFileChooser;
-import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
@@ -153,7 +152,7 @@ public class Launcher {
 	public static boolean singleAppMode = false;
 	private static boolean newVMAllowed = false;
 	protected static javax.swing.Timer frameFinder;
-	protected static ArrayList<Frame> existingFrames = new ArrayList<Frame>();
+	protected static ArrayList<JFrame> existingFrames = new ArrayList<JFrame>();
 	protected static String[] extractExtensions = { "pdf", "txt", "doc" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 	protected static Set<String> passwords = new HashSet<String>();
 
@@ -1406,7 +1405,7 @@ public class Launcher {
 		// create applet GUI items
 		appletGUI(); // added by W. Christian
 		// get existing frames
-		Frame[] frames = Frame.getFrames();
+		JFrame[] frames = GUIUtils.getFrames();
 		for (int i = 0, n = frames.length; i < n; i++) {
 			existingFrames.add(frames[i]);
 		}
@@ -1923,7 +1922,7 @@ public class Launcher {
 				@Override
 				public void actionPerformed(ActionEvent e) {
 					if (!OSPRuntime.isApplet) { // not running as applet so create and position the log.
-						Point p0 = new Frame().getLocation();
+						Point p0 = new JFrame().getLocation();
 						JFrame log = OSPLog.getFrame();
 						if ((log.getLocation().x == p0.x) && (log.getLocation().y == p0.y)) {
 							Point p = frame.getLocation();
@@ -2542,7 +2541,7 @@ public class Launcher {
 		}
 		// get launcher frame to pass to static class method
 		JFrame frame = null;
-		for (Frame next : Frame.getFrames()) {
+		for (JFrame next : GUIUtils.getFrames()) {
 			if (next instanceof Launcher.LauncherFrame) {
 				frame = (Launcher.LauncherFrame) next;
 				break;
@@ -2707,18 +2706,18 @@ public class Launcher {
 	}
 
 	private void exitCurrentApps() {
-		final Frame[] prevFrames = Frame.getFrames();
-		for (int i = 0, n = prevFrames.length; i < n; i++) {
-			if (existingFrames.contains(prevFrames[i])) {
+		JFrame[] frames = GUIUtils.getFrames();
+		for (int i = 0, n = frames.length; i < n; i++) {
+			if (existingFrames.contains(frames[i])) {
 				continue; // don't mess with pre-existing frames such as the applet plugin
 			}
-			if (!(prevFrames[i] instanceof LauncherFrame)) {
-				WindowListener[] listeners = prevFrames[i].getWindowListeners();
+			if (!(frames[i] instanceof LauncherFrame)) {
+				WindowListener[] listeners = frames[i].getWindowListeners();
 				for (int j = 0; j < listeners.length; j++) {
 					listeners[j].windowClosing(null);
 				}
-				if (prevFrames[i].isVisible()) {
-					prevFrames[i].dispose();
+				if (frames[i].isVisible()) {
+					frames[i].dispose();
 				}
 			}
 		}
@@ -2855,7 +2854,7 @@ public class Launcher {
 		if (frame.getDefaultCloseOperation() == WindowConstants.HIDE_ON_CLOSE) {
 			// ask to terminate apps running in this process
 			boolean approved = false;
-			Frame[] frames = Frame.getFrames();
+			JFrame[] frames = GUIUtils.getFrames();
 			for (int i = 0, n = frames.length; i < n; i++) {
 				if (!approved && frames[i].isVisible() && !(frames[i] instanceof LauncherFrame)
 						&& !(frames[i] != OSPLog.getFrame()) && !(frames[i] instanceof EncryptionTool)) {
@@ -3302,22 +3301,22 @@ public class Launcher {
 			OSPRuntime.launchingInSingleVM = true;
 			OSPLog.finer(LaunchRes.getString("Log.Message.LaunchCurrentVM")); //$NON-NLS-1$
 			// get array of frames before launching
-			final Frame[] prevFrames = Frame.getFrames();
+			JFrame[] frames = GUIUtils.getFrames();
 			// dispose of previous frames if single app mode
 			if (singleAppMode) {
 				OSPLog.finer(LaunchRes.getString("Log.Message.LaunchSingleApp")); //$NON-NLS-1$
 				boolean vis = OSPLog.isLogVisible();
-				for (int i = 0, n = prevFrames.length; i < n; i++) {
-					if (existingFrames.contains(prevFrames[i])) {
+				for (int i = 0, n = frames.length; i < n; i++) {
+					if (existingFrames.contains(frames[i])) {
 						continue; // don't mess with pre-exisitng frames such as the applet plugin
 					}
-					if (!(prevFrames[i] instanceof LauncherFrame)) {
+					if (!(frames[i] instanceof LauncherFrame)) {
 						// inform window listeners so they can close running apps
-						WindowListener[] listeners = prevFrames[i].getWindowListeners();
+						WindowListener[] listeners = frames[i].getWindowListeners();
 						for (int j = 0; j < listeners.length; j++) {
 							listeners[j].windowClosing(null);
 						}
-						prevFrames[i].dispose();
+						frames[i].dispose();
 					}
 				}
 				if (vis) {
@@ -3338,18 +3337,13 @@ public class Launcher {
 				} catch (Exception ex) {
 				}
 			}
-			// launch in singleVM by invoking main method from separate daemon thread
-			final String[] launchArgs = args;
-			// if (args.length>=1 && "".equals(args[0])) //$NON-NLS-1$
-			// launchArgs = null;
-			// else launchArgs = args;
 			final Runnable launchRunner = new Runnable() {
 				@Override
 				public void run() {
 					OSPRuntime.activeNode = node;
 					try {
 						Method m = type.getMethod("main", new Class[] { String[].class }); //$NON-NLS-1$
-						m.invoke(type, new Object[] { launchArgs }); // may not return!
+						m.invoke(type, new Object[] { args }); // may not return!
 					} catch (Exception ex) {
 						ex.printStackTrace();
 					}
@@ -3359,7 +3353,7 @@ public class Launcher {
 					OSPRuntime.activeNode = null;
 					// find frames associated with launched app and store in node
 					if (frameFinder != null) {
-						findFramesFor(node, prevFrames, this);
+						findFramesFor(node, frames, this);
 						if (frameFinder != null) {
 							frameFinder.stop();
 							frameFinder = null;
@@ -3375,7 +3369,7 @@ public class Launcher {
 			frameFinder = new javax.swing.Timer(1000, new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					findFramesFor(node, prevFrames, launchRunner); // stops timer if finds frames
+					findFramesFor(node, frames, launchRunner); // stops timer if finds frames
 				}
 
 			});
@@ -3628,7 +3622,7 @@ public class Launcher {
 	 */
 	protected LaunchClassChooser getClassChooser() {
 		if (classChooser == null) {
-			classChooser = new LaunchClassChooser(contentPane);
+			classChooser = new LaunchClassChooser(frame);
 		}
 		return classChooser;
 	}
@@ -3856,11 +3850,11 @@ public class Launcher {
 		tableInspector.setVisible(true);
 	}
 
-	private static void findFramesFor(final LaunchNode node, Frame[] prevFrames, final Runnable runner) {
+	private static void findFramesFor(final LaunchNode node, JFrame[] prevFrames, final Runnable runner) {
 		// get current frames
-		Frame[] frames = Frame.getFrames();
+		JFrame[] frames = GUIUtils.getFrames();
 		// make newFrames collection
-		final Collection<Frame> newFrames = new ArrayList<Frame>();
+		final Collection<JFrame> newFrames = new ArrayList<JFrame>();
 		for (int i = 0; i < frames.length; i++) {
 			// ignore message frames, DO_NOTHING frames and incidental frames
 			if (frames[i] instanceof JFrame) {
@@ -3885,7 +3879,7 @@ public class Launcher {
 		}
 		// look thru new frames for "control frame"
 		// "control frame" is JFrame/EXIT_ON_CLOSE or OSPFrame/wishesToExit()
-		frames = newFrames.toArray(new Frame[0]);
+		frames = newFrames.toArray(new JFrame[0]);
 		newFrames.clear();
 		FrameCloser frameCloser = new FrameCloser(node, newFrames, runner);
 		for (int i = 0; i < frames.length; i++) {
@@ -3923,10 +3917,10 @@ public class Launcher {
 	// a class to refresh a node when a launched frame closes
 	static class FrameCloser extends WindowAdapter {
 		LaunchNode node;
-		Collection<Frame> frames;
+		Collection<JFrame> frames;
 		Runnable runner;
 
-		FrameCloser(LaunchNode node, Collection<Frame> newFrames, Runnable runner) {
+		FrameCloser(LaunchNode node, Collection<JFrame> newFrames, Runnable runner) {
 			frames = newFrames;
 			this.node = node;
 			this.runner = runner;
@@ -3935,10 +3929,10 @@ public class Launcher {
 		@Override
 		public void windowClosing(WindowEvent e) {
 			OSPLog.fine("Closing frames for node " + node); //$NON-NLS-1$
-			Iterator<Frame> it = frames.iterator();
+			Iterator<JFrame> it = frames.iterator();
 			// dispose of control frame and associated frames
 			while (it.hasNext()) {
-				Frame frame = it.next();
+				JFrame frame = it.next();
 				// remove this frame closer so it only operates once
 				frame.removeWindowListener(this);
 				frame.dispose();

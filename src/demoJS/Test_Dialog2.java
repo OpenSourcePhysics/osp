@@ -291,6 +291,7 @@ public class Test_Dialog2 extends JFrame {
 
 	}
 
+	@SuppressWarnings("unused")
 	public static void main(String[] args) {
 		try {
 			new Test_Dialog2();

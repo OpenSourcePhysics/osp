@@ -11,7 +11,6 @@ import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Frame;
 import java.awt.Insets;
 import java.awt.Toolkit;
 import java.io.BufferedInputStream;
@@ -92,7 +91,7 @@ public class JarTool implements Tool, Runnable {
 	private static JarTool instance;
 	private static JFileChooser chooser;
 	private static int overwritePolicy = NO;
-	private static Frame ownerFrame = null;
+	private static JFrame ownerFrame = null;
 	private static Map<String, Map<String, ZipEntry>> jarContents = new HashMap<String, Map<String, ZipEntry>>(); // added
 																													// by
 																													// D
@@ -127,7 +126,7 @@ public class JarTool implements Tool, Runnable {
 	private File instanceTarget;
 	private Manifest instanceManifest;
 	private OverwriteValue instancePolicy;
-	private Frame instanceOwnerFrame;
+	private JFrame instanceOwnerFrame;
 
 	@Override
 	public void run() {
@@ -136,7 +135,7 @@ public class JarTool implements Tool, Runnable {
 	}
 
 	private JarTool(ArrayList<String> aSources, File aParent, File aTarget, Manifest aManifest, OverwriteValue aPolicy,
-			Frame _anOwner) {
+			JFrame _anOwner) {
 		this();
 		instanceSources = aSources;
 		instanceParent = aParent;
@@ -202,7 +201,7 @@ public class JarTool implements Tool, Runnable {
 	 * 
 	 * @param owner Frame
 	 */
-	static public void setOwnerFrame(Frame owner) {
+	static public void setOwnerFrame(JFrame owner) {
 		ownerFrame = owner;
 	}
 
@@ -1136,7 +1135,7 @@ public class JarTool implements Tool, Runnable {
 	 * @return File
 	 */
 	static private File compressList(ArrayList<String> sources, File parent, File target, Manifest manifest,
-			OverwriteValue policy, Frame owner) {
+			OverwriteValue policy, JFrame owner) {
 		// Create a temporary directory
 		File temporaryDirectory = null;
 		try {
@@ -1341,7 +1340,7 @@ public class JarTool implements Tool, Runnable {
 		 * @param _title
 		 * @param _size
 		 */
-		public ProgressDialog(Frame _owner, int _steps, String _title, Dimension _size) {
+		public ProgressDialog(JFrame _owner, int _steps, String _title, Dimension _size) {
 			super(_owner);
 			totalSteps = _steps;
 			setTitle(_title);

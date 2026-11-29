@@ -1378,7 +1378,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 			// select objects using an xml tree chooser
 			XMLTreeChooser chooser = new XMLTreeChooser(
 					ControlsRes.getString("XMLControlElement.Chooser.SelectObjectsOfClass.Title"), //$NON-NLS-1$
-					ControlsRes.getString("XMLControlElement.Chooser.SelectObjectsOfClass.Label") + " " + name, null); //$NON-NLS-1$ //$NON-NLS-2$
+					ControlsRes.getString("XMLControlElement.Chooser.SelectObjectsOfClass.Label") + " " + name); //$NON-NLS-1$ //$NON-NLS-2$
 			props = chooser.choose(this, type);
 		} else {
 			// select all objects of desired type using an xml tree
