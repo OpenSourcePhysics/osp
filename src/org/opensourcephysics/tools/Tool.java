@@ -42,27 +42,31 @@ public interface Tool {
 	 */
 	static boolean setSendAction(JMenuItem item, String toolName, Object data, Tool replyTo, boolean andDisplay) {
 		try {
-			Class<?> toolClass = Class.forName("org.opensourcephysics.tools." + toolName); //$NON-NLS-1$
 			item.addActionListener((e) -> {
-				try {
-					Method m = toolClass.getMethod("getTool", (Class[]) null); //$NON-NLS-1$
-					Tool tool = (Tool) m.invoke(null, (Object[]) null);
-					tool.send(new LocalJob(data), replyTo);
-					if (andDisplay) {
-						if (tool instanceof OSPFrame) {
-							((OSPFrame) tool).setKeepHidden(false);
-						}
-						((JFrame) tool).setVisible(true);
-					}
-				} catch (Exception ex) {
-					ex.printStackTrace();
-				}
+					doSendData(toolName, data, replyTo, andDisplay);
 			});
 			return true;
 		} catch (Exception ex) {
 			ex.printStackTrace();
 			OSPLog.finest("Cannot instantiate " + toolName + ":\n" + ex.getMessage()); //$NON-NLS-1$
 			return false;
+		}
+	}
+
+	public static void doSendData(String toolName, Object data, Tool replyTo, boolean andDisplay) {
+		try {
+			Class<?> toolClass = Class.forName("org.opensourcephysics.tools." + toolName); //$NON-NLS-1$
+			Method m = toolClass.getMethod("getTool", (Class[]) null); //$NON-NLS-1$
+			Tool tool = (Tool) m.invoke(null, (Object[]) null);
+			tool.send(new LocalJob(data), replyTo);
+			if (andDisplay) {
+				if (tool instanceof OSPFrame) {
+					((OSPFrame) tool).setKeepHidden(false);
+				}
+				((JFrame) tool).setVisible(true);
+			}
+		} catch (Exception ex) {
+			ex.printStackTrace();
 		}
 	}
 
