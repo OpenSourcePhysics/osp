@@ -193,7 +193,8 @@ public class OSPControl extends ControlFrame implements PropertyChangeListener, 
 	 */
 	protected void init() {
 		splitPane.setDividerLocation(-1);
-		setVisible(true);
+		if (isDisplayable())
+			setVisible(true);
 		setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 	}
 
