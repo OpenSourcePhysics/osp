@@ -241,7 +241,7 @@ public class OSPFrame extends JFrame implements Hidable, AppFrame {
 	 * @param frame JFrame
 	 */
 	public void addChildFrame(JFrame frame) {
-		if ((frame == null) || !frame.isDisplayable()) {
+		if (frame == this || frame == null || !frame.isDisplayable()) {
 			return;
 		}
 		childFrames.add(frame);
