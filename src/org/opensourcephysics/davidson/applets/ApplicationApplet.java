@@ -7,7 +7,7 @@
 
 package org.opensourcephysics.davidson.applets;
 import java.awt.BorderLayout;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.lang.reflect.InvocationTargetException;
@@ -21,6 +21,7 @@ import javax.swing.WindowConstants;
 import org.opensourcephysics.controls.MainFrame;
 import org.opensourcephysics.controls.MessageFrame;
 import org.opensourcephysics.controls.OSPLog;
+import org.opensourcephysics.display.GUIUtils;
 import org.opensourcephysics.display.OSPRuntime;
 import org.opensourcephysics.display.TextFrame;
 import org.opensourcephysics.tools.Resource;
@@ -41,8 +42,8 @@ public class ApplicationApplet extends JApplet {
   JFrame mainFrame = null;
   JButton showFramesButton = new JButton("Show"); //$NON-NLS-1$
   String targetClassName;
-  ArrayList<Frame> newFrames = new ArrayList<Frame>();
-  ArrayList<Frame> existingFrames = new ArrayList<Frame>();
+  ArrayList<JFrame> newFrames = new ArrayList<JFrame>();
+  ArrayList<JFrame> existingFrames = new ArrayList<JFrame>();
   Class<?> target;
   String[] args = null;
   boolean singleApp = false;
@@ -184,7 +185,7 @@ public void destroy() {
       return null;
     }
     // get the existing frames
-    Frame[] frames = Frame.getFrames();
+    JFrame[] frames = GUIUtils.getFrames();
     existingFrames.clear();
     for(int i = 0, n = frames.length; i<n; i++) {
       existingFrames.add(frames[i]);
@@ -199,7 +200,7 @@ public void destroy() {
     try {
       Method m = type.getMethod("main", new Class[] {String[].class}); //$NON-NLS-1$
       m.invoke(type, new Object[] {args});
-      frames = Frame.getFrames();
+      frames = GUIUtils.getFrames();
       for(int i = 0, n = frames.length; i<n; i++) {
         if(frames[i] instanceof MainFrame) {
           mainFrame = (JFrame) frames[i];
@@ -245,7 +246,7 @@ public void destroy() {
         }
         return;
       }
-      Frame[] frames = Frame.getFrames();
+      JFrame[] frames = GUIUtils.getFrames();
       for(int i = 0, n = frames.length; i<n; i++) {
         if(!frames[i].isDisplayable()) {
           existingFrames.remove(frames[i]);
@@ -257,15 +258,15 @@ public void destroy() {
           mainFrame = (JFrame) frames[i];
         }
       }
-      Iterator<Frame> it = newFrames.iterator();
+      Iterator<JFrame> it = newFrames.iterator();
       while(it.hasNext()) {
-        Frame frame = (it.next());
+        JFrame frame = (it.next());
         if(frame.isDisplayable()&& frame != OSPLog.getFrame() &&!(frame instanceof MessageFrame)&&!(frame instanceof Translator)) {
           frame.setVisible(true);
         }
       }
       if(mainFrame!=null) {
-        mainFrame.setState(Frame.NORMAL);
+        mainFrame.setState(JFrame.NORMAL);
         mainFrame.setVisible(true);
         mainFrame.toFront();
       }
@@ -274,17 +275,17 @@ public void destroy() {
   }
 
   private void disposeOwnedFrames() {
-    Frame frame[] = Frame.getFrames();
-    for(int i = 0, n = frame.length; i<n; i++) {
-      if(frame[i].getClass().getName().startsWith("sun.plugin")) { //$NON-NLS-1$
+	JFrame[] frames = GUIUtils.getFrames();
+    for(int i = 0, n = frames.length; i<n; i++) {
+      if(frames[i].getClass().getName().startsWith("sun.plugin")) { //$NON-NLS-1$
         continue;                                                  // don't mess with plugin
       }
-      if((frame[i] instanceof JFrame)&&((JFrame) frame[i]).getDefaultCloseOperation()==JFrame.EXIT_ON_CLOSE) {
-        ((JFrame) frame[i]).setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+      if(frames[i].getDefaultCloseOperation()==JFrame.EXIT_ON_CLOSE) {
+        (frames[i]).setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
       }
-      if(!existingFrames.contains(frame[i])) {
-        frame[i].setVisible(false);
-        frame[i].dispose();
+      if(!existingFrames.contains(frames[i])) {
+        frames[i].setVisible(false);
+        frames[i].dispose();
       }
     }
     newFrames.clear();
