@@ -33,15 +33,13 @@ package org.opensourcephysics.media.core;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.Point;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
+
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JButton;
@@ -570,7 +568,7 @@ public class BarrelPincushionFilter extends Filter {
 //							+ "\n    " + MediaRes.getString("RadialDistortionFilter.Help.Message10") //$NON-NLS-1$ //$NON-NLS-2$
 //							+ "\n    " + MediaRes.getString("RadialDistortionFilter.Help.Message11"); //$NON-NLS-1$ //$NON-NLS-2$
 //
-//					JOptionPane.showMessageDialog(JOptionPane.getFrameForComponent(vidPanel), s,
+//					JOptionPane.showMessageDialog(GUIUtils.getFrameForComponent(vidPanel), s,
 //							MediaRes.getString("RadialDistortionFilter.Help.Title"), //$NON-NLS-1$
 //							JOptionPane.INFORMATION_MESSAGE);
 				}
