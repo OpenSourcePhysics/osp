@@ -82,6 +82,10 @@ public class LocalJob implements Job, Serializable {
 		setXML(control.toXML());
 	}
 
+    @Override
+	public String toString() {
+		return getXML();
+	}
 }
 
 /*
