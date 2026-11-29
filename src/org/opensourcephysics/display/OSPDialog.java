@@ -7,7 +7,7 @@
 
 package org.opensourcephysics.display;
 import java.awt.Dimension;
-import java.awt.Frame;
+import javax.swing.JFrame;
 import java.awt.Graphics;
 import java.awt.image.BufferStrategy;
 import javax.swing.JApplet;
@@ -44,7 +44,7 @@ public class OSPDialog extends JDialog {
    * @param title String
    * @param modal boolean
    */
-  public OSPDialog(Frame owner, String title, boolean modal) {
+  public OSPDialog(JFrame owner, String title, boolean modal) {
     super(owner, title, modal);
     if(appletMode) {
       keepHidden = true;

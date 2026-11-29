@@ -8,7 +8,7 @@
 package org.opensourcephysics.display;
 import java.awt.BorderLayout;
 import java.awt.Container;
-import java.awt.Frame;
+import javax.swing.JFrame;
 
 /**
  * DrawingDialog: a dialog that contains a drawing panel.
@@ -27,7 +27,7 @@ public class DrawingDialog extends OSPDialog {
    * @param _ownerFrame
    * @param _drawingPanel
    */
-  public DrawingDialog(Frame _ownerFrame, DrawingPanel _drawingPanel) {
+  public DrawingDialog(JFrame _ownerFrame, DrawingPanel _drawingPanel) {
     super(_ownerFrame, "Drawing Dialog", false); //$NON-NLS-1$
     if(OSPRuntime.appletMode) {
       keepHidden = true;
