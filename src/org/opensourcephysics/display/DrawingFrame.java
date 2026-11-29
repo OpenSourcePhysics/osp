@@ -105,10 +105,10 @@ public class DrawingFrame extends OSPFrame implements ClipboardOwner {
 			getContentPane().add(drawingPanel, BorderLayout.CENTER);
 		}
 		getContentPane().add(buttonPanel, BorderLayout.SOUTH); // buttons are added using addButton method.
-		pack();
 		if (!OSPRuntime.appletMode) {
 			createMenuBar();
 		}
+		pack();
 		// responds to data from the Data Tool
 		reply = new Tool() {
 			@Override
@@ -899,11 +899,11 @@ public class DrawingFrame extends OSPFrame implements ClipboardOwner {
 		// create Data Tool menu item if the tool exists in the classpath
 		JMenuItem datasetItem = new JMenuItem(DisplayRes.getString("DrawingFrame.DatasetTool_menu_item")); //$NON-NLS-1$
 		toolsMenu.add(datasetItem);
-		if (OSPRuntime.loadDataTool) {
-			if (!Tool.setSendAction(datasetItem, "DataTool", drawingPanel, reply, true)) {
-				OSPRuntime.loadDataTool = false;
-				datasetItem.setEnabled(false);
-			}
+		if (OSPRuntime.loadDataTool && !Tool.setSendAction(datasetItem, "DataTool", drawingPanel, reply, true)) {
+			OSPRuntime.loadDataTool = false;
+		}
+		if (!OSPRuntime.loadDataTool) {
+			datasetItem.setEnabled(false);
 		}
 		// create Fourier Tool menu item if the tool exists in the classpath
 		JMenuItem fourierToolItem = new JMenuItem(DisplayRes.getString("DrawingFrame.FourierTool_menu_item")); //$NON-NLS-1$
