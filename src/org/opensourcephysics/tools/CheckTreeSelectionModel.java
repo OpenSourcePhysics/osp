@@ -11,6 +11,7 @@ import java.beans.PropertyChangeListener;
 import java.beans.PropertyChangeSupport;
 import java.util.ArrayList;
 import java.util.Stack;
+
 import javax.swing.event.SwingPropertyChangeSupport;
 import javax.swing.tree.DefaultTreeSelectionModel;
 import javax.swing.tree.TreeModel;
@@ -165,7 +166,7 @@ public class CheckTreeSelectionModel extends DefaultTreeSelectionModel {
 	 * @param listener the object requesting property change notification
 	 */
 	@Override
-	public void addPropertyChangeListener(PropertyChangeListener listener) {
+	public synchronized void addPropertyChangeListener(PropertyChangeListener listener) {
 		support.addPropertyChangeListener(listener);
 	}
 
@@ -175,7 +176,7 @@ public class CheckTreeSelectionModel extends DefaultTreeSelectionModel {
 	 * @param listener the listener requesting removal
 	 */
 	@Override
-	public void removePropertyChangeListener(PropertyChangeListener listener) {
+	public synchronized void removePropertyChangeListener(PropertyChangeListener listener) {
 		support.removePropertyChangeListener(listener);
 	}
 

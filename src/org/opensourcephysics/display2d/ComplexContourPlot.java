@@ -8,7 +8,9 @@
 package org.opensourcephysics.display2d;
 import java.awt.Color;
 import java.awt.Graphics;
+
 import javax.swing.JFrame;
+
 import org.opensourcephysics.display.DrawingPanel;
 
 /**
@@ -71,7 +73,7 @@ public void setAutoscaleZ(boolean isAutoscale, double floor, double ceil) {
    * Updates the buffered image using the data array.
    */
   @Override
-public void update() {
+public synchronized void update() {
     super.update();
     if((contour!=null)&&showContours) {
       contour.update();
@@ -171,7 +173,7 @@ public void setGridLineColor(Color color) {
    * @param g
    */
   @Override
-public void draw(DrawingPanel panel, Graphics g) {
+public synchronized void draw(DrawingPanel panel, Graphics g) {
     if(!visible) {
       return;
     }
