@@ -32,9 +32,14 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -665,8 +670,13 @@ public class GUIUtils {
 //					GIFEncoder encoder = new GIFEncoder(bi);
 //					encoder.Write(fos);
 //				} else {
-				ImageIO.write(bi, outputFileFormat, fos);
-//				}
+				if (outputFileFormat.equals("jpg")
+						|| outputFileFormat.equals("jpeg")) {
+					saveHighQualityJpeg(bi, fos);
+				}
+				else {
+					ImageIO.write(bi, outputFileFormat, fos);
+				}
 				fos.close();
 			}
 		} catch (Exception e) {
@@ -677,6 +687,39 @@ public class GUIUtils {
 			}
 		}
 	}
+	
+	/**
+	 * AI-generated method to save a high-quality jpeg image file. By request from a user.
+	 * Added by Doug Brown 11/2026
+	 *
+	 * @param image
+	 * @param fileOutputStream 
+	 */
+	public static void saveHighQualityJpeg(BufferedImage image, FileOutputStream fileOutputStream) throws IOException {
+    // 1. Get a JPEG writer
+    Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpg");
+    if (!writers.hasNext()) {
+        throw new IllegalStateException("No JPEG writers found");
+    }
+    ImageWriter writer = writers.next();
+
+    // 2. Configure the compression quality
+    ImageWriteParam param = writer.getDefaultWriteParam();
+    if (param.canWriteCompressed()) {
+        param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+        // Value between 0.0f (lowest quality/smallest size) and 1.0f (highest quality/largest size)
+        param.setCompressionQuality(0.98f); 
+    }
+
+    // 3. Wrap your FileOutputStream in an ImageOutputStream and write
+    try (ImageOutputStream ios = ImageIO.createImageOutputStream(fileOutputStream)) {
+        writer.setOutput(ios);
+        writer.write(null, new IIOImage(image, null, null), param);
+    } finally {
+        writer.dispose(); // Always dispose to prevent memory leaks
+    }
+}
+
 
 	/**
 	 * BH 2020.02.26 adding file extension if missing; ("jpeg" to "jpg")
