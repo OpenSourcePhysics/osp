@@ -836,24 +836,18 @@ public abstract class VideoAdapter extends OSPRuntime.Supported implements Video
 	 * Refreshes the BufferedImage based on current size. Creates a new image if
 	 * needed.
 	 */
-	protected final void refreshBufferedImage() {
-		if (bufferedImage != null && bufferedImage.getWidth() == size.width && bufferedImage.getHeight() == size.height)
-			return;
-//		OSPLog.debug("Video.refreshBufferedImage " + size);
-		bufferedImage = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
-		isValidImage = false;
-
-		// BH removed - a new buffer will be set up correctly, in this case as
-		// 0x00000000, since it has no alpha
-// new Color(0, 0, 0, 0).getRGB() is just 0. 
-//			// clearRaster = (DataBufferInt) bufferedgetRaster(image).getDataBuffer();
-//			int clear = new Color(0, 0, 0, 0).getRGB();
-//			int[] rgb = new int[size.width * size.height];
-//			for (int i = 0; i < rgb.length; i++) {
-//				rgb[i] = clear;
-//			}
-//			bufferedImage.setRGB(0, 0, size.width, size.height, rgb, 0, size.width);
-//			// clearRaster = bufferedImage.getData();
+	protected final boolean refreshBufferedImage() {
+		if (size.height == 0 || size.width == 0) {
+			System.err.println("VideoAdapter.size is 0 for " + getFileName() + "!");
+			return false;
+		}
+		if (bufferedImage == null || bufferedImage.getWidth() != size.width
+				|| bufferedImage.getHeight() != size.height) {
+			OSPLog.debug("Video.refreshBufferedImage " + size);
+			bufferedImage = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
+			isValidImage = false;
+		}
+		return true;
 	}
 
 	/**
@@ -1082,7 +1076,8 @@ public abstract class VideoAdapter extends OSPRuntime.Supported implements Video
 	 */
 	@Override
 	public BufferedImage getImage() {
-		updateBufferedImage();
+		if (!updateBufferedImage())
+			return null;
 		if (filterStack.isEmpty() || !filterStack.isEnabled()) {
 			return bufferedImage;
 		} else if (!isValidFilteredImage) { // filteredImage needs refreshing
@@ -1092,8 +1087,9 @@ public abstract class VideoAdapter extends OSPRuntime.Supported implements Video
 		return filteredImage;
 	}
 
-	protected void updateBufferedImage() {
-		refreshBufferedImage();
+	protected boolean updateBufferedImage() {
+		if (!refreshBufferedImage())
+			return false;
 		if (!isValidImage) { // bufferedImage needs refreshing
 			isValidImage = true;
 			Graphics g = bufferedImage.createGraphics();
@@ -1101,6 +1097,7 @@ public abstract class VideoAdapter extends OSPRuntime.Supported implements Video
 			g.drawImage(rawImage, 0, 0, null);
 			g.dispose();
 		}
+		return true;
 	}
 
 	protected void setFrameCount(int n) {
@@ -1136,6 +1133,10 @@ public abstract class VideoAdapter extends OSPRuntime.Supported implements Video
 	@Override
 	public ImageCoordSystem getCoords() {
 		return coords;
+	}
+
+	public String getFileName() {
+		return null;
 	}
 
 	/**

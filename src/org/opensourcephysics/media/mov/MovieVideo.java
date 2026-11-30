@@ -1,8 +1,5 @@
 package org.opensourcephysics.media.mov;
 
-import javax.swing.JFrame;
-
-import java.awt.Frame;
 import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeListener;
 import java.io.File;
@@ -11,9 +8,12 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Map;
 
+import javax.swing.JFrame;
+
 import org.opensourcephysics.controls.OSPLog;
 import org.opensourcephysics.controls.XML;
 import org.opensourcephysics.controls.XMLControl;
+import org.opensourcephysics.display.GUIUtils;
 import org.opensourcephysics.display.OSPRuntime;
 import org.opensourcephysics.media.core.Video;
 import org.opensourcephysics.media.core.VideoAdapter;
@@ -129,7 +129,8 @@ public abstract class MovieVideo extends VideoAdapter {
 		if (res == null)
 			throw new IOException("unable to create resource for " + fileName); //$NON-NLS-1$
 		url = res.getURL();
-		isLocal = (url.getProtocol().toLowerCase().indexOf("file") >= 0);
+		String s = url.getProtocol();
+		isLocal = (s.toLowerCase().indexOf("file") >= 0);
 		path = isLocal ? res.getAbsolutePath() : url.toExternalForm();
 
 		// set properties
@@ -166,7 +167,7 @@ public abstract class MovieVideo extends VideoAdapter {
 	}
 
 	private void addFramePropertyListeners() {
-		Frame[] frames = Frame.getFrames();
+		JFrame[] frames = GUIUtils.getFrames();
 		for (int i = 0, n = frames.length; i < n; i++) {
 			if (frames[i].getName().equals("Tracker")) { //$NON-NLS-1$
 				addPropertyChangeListener(PROPERTY_VIDEO_PROGRESS, (PropertyChangeListener) frames[i]);
@@ -275,6 +276,11 @@ public abstract class MovieVideo extends VideoAdapter {
 			e.printStackTrace();
 			return "MovieVideo MediaInfo parse error for " + key + ": " + e.getMessage();
 		}
+	}
+
+	@Override
+	public String getFileName() {
+		return fileName;
 	}
 
 

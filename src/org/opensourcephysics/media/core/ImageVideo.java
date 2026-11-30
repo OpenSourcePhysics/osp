@@ -840,7 +840,7 @@ public class ImageVideo extends VideoAdapter {
 	}
 
 	@Override
-	protected void updateBufferedImage() {
+	protected boolean updateBufferedImage() {
 		refreshBufferedImage();
 		if (!isValidImage) { // bufferedImage needs refreshing
 			isValidImage = true;
@@ -861,6 +861,7 @@ public class ImageVideo extends VideoAdapter {
 			g.drawImage(rawImage, 0, 0, null);
 			g.dispose();
 		}
+		return true;
 	}
 
 	/**
