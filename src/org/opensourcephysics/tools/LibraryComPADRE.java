@@ -352,7 +352,7 @@ public class LibraryComPADRE {
 			record.setTarget(downloadURL);
 			String name = getChildValue(node, "title"); //$NON-NLS-1$
 			record.setName(name);
-			record.setProperty("download_filename", attachment.getFilename()); //$NON-NLS-1$
+			record.setProperty(LibraryBrowser.PROPERTY_RECORD_DOWNLOAD_NAME, attachment.getFilename()); //$NON-NLS-1$
 			String type = getChildValue(node, "osp-type"); //$NON-NLS-1$
 			if (isDesiredOSPType(node)) {
 				if (LibraryResource.EJS_TYPE.equals(desiredOSPType) && !isTrackerType(node)) { //$NON-NLS-1$

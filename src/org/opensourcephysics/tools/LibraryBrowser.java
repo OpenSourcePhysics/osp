@@ -119,6 +119,8 @@ public class LibraryBrowser extends JPanel {
 
 	protected static final String PROPERTY_LIBRARY_EDITED = "collection_edit";
 
+	public static final String PROPERTY_RECORD_DOWNLOAD_NAME = "download_filename";
+
 	private static final String MY_LIBRARY_NAME = "my_library.xml"; //$NON-NLS-1$
 	private static final String MY_COLLECTION_NAME = "my_collection.xml"; //$NON-NLS-1$
 	private static final String RECENT_COLLECTION_NAME = "recent_collection.xml"; //$NON-NLS-1$
@@ -1629,7 +1631,7 @@ public class LibraryBrowser extends JPanel {
 	private String getDownloadName(String name, LibraryResource record) {
 		String target = (record == null ? name : record.getAbsoluteTarget());
 		if (target.indexOf("document/ServeFile.cfm?") >= 0) { //$NON-NLS-1$
-			target = (record == null ? null : record.getProperty("download_filename")); //$NON-NLS-1$
+			target = (record == null ? null : record.getProperty(PROPERTY_RECORD_DOWNLOAD_NAME)); //$NON-NLS-1$
 			if (target != null)
 				return target;
 			name = name + ".zip";
@@ -2299,7 +2301,7 @@ public class LibraryBrowser extends JPanel {
 
 		record = new LibraryResource(""); //$NON-NLS-1$
 		record.setTarget(path);
-		record.setProperty("download_filename", getDownloadName(path, null));
+		record.setProperty(PROPERTY_RECORD_DOWNLOAD_NAME, getDownloadName(path, null));
 		// send LibraryResource via property change event to TFrame and other listeners
 		firePropertyChange(PROPERTY_LIBRARY_TARGET, HINT_LOAD_RESOURCE, record); // $NON-NLS-1$
 	}
@@ -4537,5 +4539,10 @@ public class LibraryBrowser extends JPanel {
 
 	protected void setSearchText(String search, String by) {
 		searchField.setText(search);
+	}
+
+	public void notifyLoadingRecord(String message) {
+		setMessage(message, Color.YELLOW);
+		setComandButtonEnabled(false);
 	}
 }

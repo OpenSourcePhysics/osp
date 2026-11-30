@@ -72,7 +72,6 @@ import org.opensourcephysics.media.mov.MovieFactory;
 import org.opensourcephysics.media.mov.MovieVideo;
 import org.opensourcephysics.media.mov.MovieVideoType;
 import org.opensourcephysics.tools.FontSizer;
-import org.opensourcephysics.tools.LibraryBrowser;
 import org.opensourcephysics.tools.ResourceLoader;
 
 import javajs.async.AsyncDialog;
@@ -1491,10 +1490,9 @@ private static String fixVideoPath(String path) {
 	 * TrackerIO.AsyncLoader.loadVideo
 	 * 
 	 * @param path
-	 * @param libraryBrowser
 	 * @return true if not JS or not an mp4 and not mov, or not is a valid mp4/mov
 	 */
-	public static boolean checkMP4(String path, LibraryBrowser libraryBrowser, VideoPanel panel) {
+	public static boolean checkMP4(String path, VideoPanel panel) {
 		String ext = XML.getExtension(path);
 		if (!"mp4".equals(ext) && !"mov".equals(ext))
 			return true;

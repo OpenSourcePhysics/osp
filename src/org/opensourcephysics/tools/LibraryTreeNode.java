@@ -401,7 +401,7 @@ public class LibraryTreeNode extends DefaultMutableTreeNode implements Comparabl
 		String workingPath = path;
 		URL url = null;
 
-		String filename = record.getProperty("download_filename"); //$NON-NLS-1$
+		String filename = record.getProperty(LibraryBrowser.PROPERTY_RECORD_DOWNLOAD_NAME); //$NON-NLS-1$
 		File cachedFile = ResourceLoader.getOSPCacheFile(path, filename);
 		boolean foundInCache = cachedFile.exists();
 		if (foundInCache) {
