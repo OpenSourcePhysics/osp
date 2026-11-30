@@ -97,7 +97,7 @@ public class JSMovieVideo extends MovieVideo implements AsyncVideoI {
 	JSMovieVideo(String fileName, String basePath, XMLControl control) throws IOException {
 		super(fileName, basePath, control);
 		OSPLog.finest("JSMovieVideo loading " + path + " local?: " + isLocal); //$NON-NLS-1$ //$NON-NLS-2$
-		if (!VideoIO.checkMP4(path, null, null)) {
+		if (!VideoIO.checkMP4(path, null)) {
 			frameNumber = Integer.MIN_VALUE;
 			return;
 		}
