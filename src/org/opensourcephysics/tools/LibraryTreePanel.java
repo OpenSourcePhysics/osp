@@ -414,7 +414,7 @@ class LibraryTreePanel extends JPanel {
 //				available = browser.isWebConnected(null);
 				if (!available) {
 					available = (isCollection ? ResourceLoader.getSearchCacheFile(path)
-							: ResourceLoader.getOSPCacheFile(path, node.record.getProperty("download_filename")))
+							: ResourceLoader.getOSPCacheFile(path, node.record.getProperty(LibraryBrowser.PROPERTY_RECORD_DOWNLOAD_NAME)))
 									.exists();
 				}
 			} else {
@@ -726,8 +726,9 @@ class LibraryTreePanel extends JPanel {
 				showInfo(node, "LibraryTreePanel.treeselectionlistener");
 				enableButtons();
 				if (node.record != null && node.record instanceof LibraryCollection && node.getTarget() != null
-						&& node.getTarget().startsWith("&"))
+						&& node.getTarget().startsWith("&")) {
 					firePropertyChange(LibraryBrowser.PROPERTY_LIBRARY_TARGET, LibraryBrowser.HINT_LOAD_RESOURCE, node);
+				}
 			}
 		};
 		treeMouseListener = new MouseAdapter() {
