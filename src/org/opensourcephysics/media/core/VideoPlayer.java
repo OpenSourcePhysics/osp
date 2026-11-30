@@ -108,8 +108,9 @@ import org.opensourcephysics.tools.ResourceLoader;
  * @author Douglas Brown
  * @version 1.0
  */
+// A panel keeps the playback controls interactive in SwingJS after reattachment.
 @SuppressWarnings("serial")
-public class VideoPlayer extends JComponent implements PropertyChangeListener {
+public class VideoPlayer extends JPanel implements PropertyChangeListener {
 
 	private static final String SLIDER_REFRESH = "refresh"; //$NON-NLS-1$
 	private static final String SLIDER_PROPERTY = "property";
