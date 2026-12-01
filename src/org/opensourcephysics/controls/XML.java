@@ -372,8 +372,8 @@ public class XML {
         }
       }
       // construct and return relative path once base is in the path
-      if(!base.equals("")&&absolutePath.startsWith(base)) { //$NON-NLS-1$
-        String path = absolutePath.substring(base.length());
+      if (!base.equals("") && absolutePath.startsWith(base)
+          && (absolutePath.length() == base.length() || absolutePath.charAt(base.length()) == '/')) {        String path = absolutePath.substring(base.length());
         // eliminate leading slash, if any
         int k = path.indexOf("/");                          //$NON-NLS-1$
         if(k==0) {
