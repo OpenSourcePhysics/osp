@@ -294,12 +294,13 @@ public interface DrawingPanel3D extends org.opensourcephysics.display3d.core.int
       double minZ = control.getDouble("preferred z min"); //$NON-NLS-1$
       double maxZ = control.getDouble("preferred z max"); //$NON-NLS-1$
       panel.setPreferredMinMax(minX, maxX, minY, maxY, minZ, maxZ);
-      Collection<?> elements = Collection.class.cast(control.getObject("elements")); //$NON-NLS-1$
+      @SuppressWarnings("unchecked")
+	Collection<Element> elements = (Collection<Element>)(control.getObject("elements")); //$NON-NLS-1$
       if(elements!=null) {
         panel.removeAllElements();
-        Iterator<?> it = elements.iterator();
+        Iterator<Element> it = elements.iterator();
         while(it.hasNext()) {
-          panel.addElement((Element) it.next());
+          panel.addElement(it.next());
         }
       }
       // The subclass is responsible to load unmutable objects such as

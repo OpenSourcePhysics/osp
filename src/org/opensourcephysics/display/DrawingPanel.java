@@ -3039,12 +3039,13 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 				panel.setAutoscaleY(true);
 			}
 			// load the drawables
-			Collection<?> drawables = Collection.class.cast(control.getObject("drawables")); //$NON-NLS-1$
+			@SuppressWarnings("unchecked")
+			Collection<Drawable> drawables = (Collection<Drawable>)(control.getObject("drawables")); //$NON-NLS-1$
 			if (drawables != null) {
 				panel.clear();
-				Iterator<?> it = drawables.iterator();
+				Iterator<Drawable> it = drawables.iterator();
 				while (it.hasNext()) {
-					panel.addDrawable((Drawable) it.next());
+					panel.addDrawable(it.next());
 				}
 			}
 			return obj;

@@ -27,6 +27,7 @@ package org.opensourcephysics.media.mov;
 
 import java.util.TreeSet;
 
+import org.opensourcephysics.controls.OSPLog;
 import org.opensourcephysics.media.core.VideoFileFilter;
 import org.opensourcephysics.media.core.VideoType;
 

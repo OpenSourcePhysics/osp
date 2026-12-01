@@ -3143,7 +3143,7 @@ public class Launcher {
 			launcher.saveState = selectedPath != null;
 			boolean rootEnabled = true;
 			// load launch nodes
-			Collection<?> nodes = Collection.class.cast(control.getObject("launch_nodes")); //$NON-NLS-1$
+			Collection<?> nodes = (Collection<?>) control.getObject("launch_nodes"); //$NON-NLS-1$
 			if ((nodes != null) && !nodes.isEmpty()) {
 				int i = launcher.tabbedPane.getSelectedIndex();
 				Iterator<?> it = nodes.iterator();
@@ -3201,7 +3201,7 @@ public class Launcher {
 				}
 			}
 			if (launcher.saveState) {
-				Collection<?>[] expansions = Collection[].class.cast(control.getObject("expanded")); //$NON-NLS-1$
+				Collection<?>[] expansions = (Collection<?>[]) control.getObject("expanded"); //$NON-NLS-1$
 				if (expansions != null) {
 					if (rootEnabled) {
 						for (int i = 0; i < expansions.length; i++) {

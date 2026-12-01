@@ -882,8 +882,9 @@ public class VideoIO {
 	 * @param path    the path
 	 * @param vidType a requested video type (may be null)
 	 * @return the video
+	 * @throws IOException 
 	 */
-	public static Video getVideo(String path, VideoType vidType) {
+	public static Video getVideo(String path, VideoType vidType) throws IOException {
 		return getVideo(path, null, vidType, null);
 	}
 	
@@ -895,9 +896,10 @@ public class VideoIO {
 	 * @param vidType
 	 * @param control
 	 * @return
+	 * @throws IOException 
 	 */
 	public static Video getVideo(String path, String basePath, 
-			VideoType vidType, XMLControl control) {
+			VideoType vidType, XMLControl control) throws IOException {
 		// BH! 2020.04.20 from TrackerIO, but equally useful here.
 		path = fixVideoPath(path);
 		String fullPath = XML.getResolvedPath(path, basePath);
@@ -1249,10 +1251,16 @@ private static String fixVideoPath(String path) {
 		if (videoFileFilter.accept(file, true)) { // load video
 			ArrayList<VideoType> types = getVideoTypes(false);
 			Video video = null;
+			String error = null;
 			for (int i = 0; i < types.size(); i++) {
 				VideoType type = types.get(i);
 				if (type.accepts(file)) {
-					video = type.getVideo(path);
+					try {
+						video = type.getVideo(path);
+					} catch (IOException e) {
+						// TODO Auto-generated catch block
+						e.printStackTrace();
+					}
 					if (video != null) {
 						OSPLog.info(file.getName() + " opened as type " + type.getDescription()); //$NON-NLS-1$
 						break;
@@ -1500,7 +1508,7 @@ private static String fixVideoPath(String path) {
 		OSPLog.fine("VideoIO: " + ext + " codec = " + codec);
 		if (!OSPRuntime.isJS || codec != null && codec.contains("avc1"))
 			return true;
-		VideoIO.handleUnsupportedVideo(path, ext, codec, panel, "VideoIO");
+		VideoIO.handleUnsupportedVideo(path, ext, codec, panel, "unsupported");
 		return false;
 	}
 

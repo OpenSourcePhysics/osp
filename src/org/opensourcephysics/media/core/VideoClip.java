@@ -35,6 +35,7 @@ import javax.swing.JFrame;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -695,10 +696,9 @@ public class VideoClip extends OSPRuntime.Supported implements PropertyChangeLis
 			base = control.getString("basepath"); //$NON-NLS-1$ ;
 			loadedClip = (VideoClip) obj;
 			loadedVideo = loadedClip.getVideo();
-			IncrementallyLoadable ivideo = (loadedVideo == null 
-					|| !(loadedVideo instanceof IncrementallyLoadable) ? 
-							null : 
-							(IncrementallyLoadable) loadedVideo);
+			IncrementallyLoadable ivideo = (loadedVideo == null || !(loadedVideo instanceof IncrementallyLoadable)
+					? null
+					: (IncrementallyLoadable) loadedVideo);
 			if (ivideo != null && !ivideo.isFullyLoaded()) {
 				return loadedClip;
 			}
@@ -734,7 +734,7 @@ public class VideoClip extends OSPRuntime.Supported implements PropertyChangeLis
 			boolean getVideo = (ivideo == null && control.getPropertyNamesRaw().contains("video"));
 			// if no video or incremental and finished loading, load clip passed in
 			if (!getVideo) {
-				finalizeLoading();				
+				finalizeLoading();
 				// discard loader to allow finalization
 				((XMLControlElement) control).dispose();
 				return obj;
@@ -753,16 +753,14 @@ public class VideoClip extends OSPRuntime.Supported implements PropertyChangeLis
 				String[] paths = (String[]) child.getObject("paths");
 				if (paths != null) {
 					childPath = paths[0];
-				}
-				else 
+				} else
 					path = "";
 			}
-			
+
 			if (child.getPropertyNamesRaw().contains("absolutePath")) {
 				path = child.getString("absolutePath");
 				base = null;
-			}
-			else{
+			} else {
 				path = XML.getResolvedPath(childPath, base);
 			}
 			String fullPath = path;
@@ -771,7 +769,7 @@ public class VideoClip extends OSPRuntime.Supported implements PropertyChangeLis
 
 			if (base != null && base.endsWith("!")) { // zip or trz
 				path = childPath; // base unchanged
-			} else if (fullPath.equals(XML.getResolvedPath(childPath, base))){
+			} else if (fullPath.equals(XML.getResolvedPath(childPath, base))) {
 				path = childPath;
 			} else {
 				base = XML.getDirectoryPath(path);
@@ -779,23 +777,30 @@ public class VideoClip extends OSPRuntime.Supported implements PropertyChangeLis
 			}
 
 			ArrayList<VideoType> types = VideoIO.getVideoTypesForPath(path);
-			switch (types.size()) {
-			case 0:
+			String err = "";
+			try {
+				switch (types.size()) {
+				case 0:
 //				control.setValue("unsupported_video_path", path);
-				break;
-			case 1:
-				loadedVideo = VideoIO.getVideo(path, base, types.get(0), child);
-				break;
-			default:
-				loadedVideo = VideoIO.getVideo(path, base, null, child);
-				break;
+					break;
+				case 1:
+					loadedVideo = VideoIO.getVideo(path, base, types.get(0), child);
+					break;
+				default:
+					loadedVideo = VideoIO.getVideo(path, base, null, child);
+					break;
+				}
+			} catch (IOException e) {
+				err = e.getMessage();
 			}
 			// boolean invalid = false;
 			if (loadedVideo == null && !VideoIO.isCanceled()) {
 				Resource res = ResourceLoader.getResource(XML.getResolvedPath(path, base));
 				boolean exists = (res != null); // resource exists
 				boolean supported = (types.size() > 0); // extension is supported, VideoType available
-				OSPLog.info("\"" + fullPath + "\" could not be opened. Found? " + exists + " Supported? " + supported); //$NON-NLS-1$ //$NON-NLS-2$
+
+				err += "\"" + fullPath + "\" could not be opened. Found? " + exists + " Supported? " + supported;
+				OSPLog.info(err); // $NON-NLS-1$ //$NON-NLS-2$
 				if (!supported || exists) {
 					// invalid = true;
 					String codec = (res == null ? null : VideoIO.getVideoCodec(res.getAbsolutePath()));
@@ -806,26 +811,13 @@ public class VideoClip extends OSPRuntime.Supported implements PropertyChangeLis
 					String message = "\"" + fullPath + "\" " //$NON-NLS-1$ //$NON-NLS-2$
 							+ MediaRes.getString("VideoClip.Dialog.VideoNotFound.Message"); //$NON-NLS-1$
 					// supported but not found
-					if (OSPRuntime.isJS) {
-						new AsyncDialog().showMessageDialog(null, message,
-								MediaRes.getString("VideoClip.Dialog.VideoNotFound.Title"), 
-								JOptionPane.WARNING_MESSAGE,(ev) -> {
-								});
-					} else
-					/**
-					 * Java only -- transpiler can skip this
-					 * 
-					 * @j2sIgnore
-					 */
-					{
-						// let user look for it
-						if (JOptionPane.showConfirmDialog(null, message,
-								MediaRes.getString("VideoClip.Dialog.VideoNotFound.Title"), JOptionPane.YES_NO_OPTION,
-								JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION) {
-							File[] files = VideoIO.getChooserFilesAsync("open", null);
-							if (files != null && files.length > 0) {
-								loadedVideo = VideoIO.getVideo(XML.getAbsolutePath(files[0]), null);
-							}
+					File[] files = warnUserTryAgain(message);
+					if (files != null && files.length > 0) {
+						try {
+							loadedVideo = VideoIO.getVideo(XML.getAbsolutePath(files[0]), null);
+						} catch (IOException e) {
+							// TODO Auto-generated catch block
+							e.printStackTrace();
 						}
 					}
 				}
@@ -860,8 +852,8 @@ public class VideoClip extends OSPRuntime.Supported implements PropertyChangeLis
 			if (loadedVideo instanceof AsyncVideoI) {
 				loadedClip.loader = this;
 				return loadedClip;
-			} 
-			if ((loadedVideo instanceof IncrementallyLoadable)){
+			}
+			if ((loadedVideo instanceof IncrementallyLoadable)) {
 				return loadedClip;
 			}
 			VideoClip c = loadedClip;
@@ -869,6 +861,30 @@ public class VideoClip extends OSPRuntime.Supported implements PropertyChangeLis
 			return c;
 		}
 
+
+		private File[] warnUserTryAgain(String message) {
+			File[] files = null;
+			if (OSPRuntime.isJS) {
+				new AsyncDialog().showMessageDialog(null, message,
+						MediaRes.getString("VideoClip.Dialog.VideoNotFound.Title"), 
+						JOptionPane.WARNING_MESSAGE,(ev) -> {
+						});
+			} else
+			/**
+			 * Java only -- transpiler can skip this
+			 * 
+			 * @j2sIgnore
+			 */
+			{
+				// let user look for it
+				if (JOptionPane.showConfirmDialog(null, message,
+						MediaRes.getString("VideoClip.Dialog.VideoNotFound.Title"), JOptionPane.YES_NO_OPTION,
+						JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION) {
+					files = VideoIO.getChooserFilesAsync("open", null);
+				}
+			}
+			return files;
+		}
 
 		@Override
 		public void finalizeLoading() {

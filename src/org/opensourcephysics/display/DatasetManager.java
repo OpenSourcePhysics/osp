@@ -1186,11 +1186,12 @@ public class DatasetManager extends DataTable.DataModel implements Measurable, L
 				dsm.setID(control.getInt("id")); //$NON-NLS-1$
 			}
 			dsm.removeDatasets();
-			Collection<?> datasets = Collection.class.cast(control.getObject("datasets")); //$NON-NLS-1$
+			@SuppressWarnings("unchecked")
+			Collection<Dataset> datasets = (Collection<Dataset>) control.getObject("datasets"); //$NON-NLS-1$
 			if (datasets != null) {
-				Iterator<?> it = datasets.iterator();
+				Iterator<Dataset> it = datasets.iterator();
 				while (it.hasNext()) {
-					dsm.datasets.add((Dataset) it.next());
+					dsm.datasets.add(it.next());
 				}
 			}
 			return obj;

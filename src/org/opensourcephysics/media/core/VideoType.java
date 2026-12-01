@@ -32,6 +32,7 @@
 package org.opensourcephysics.media.core;
 
 import java.io.File;
+import java.io.IOException;
 
 import org.opensourcephysics.controls.XML;
 import org.opensourcephysics.controls.XMLControl;
@@ -53,13 +54,14 @@ public interface VideoType {
    * @param path the path to the video
  * @param basePath 
    * @return the new video
+ * @throws IOException 
    */
-  public default Video getVideo(String path) {
+  public default Video getVideo(String path) throws IOException {
 	  return getVideo(path, null, null);
   }
   
 	public default XMLControl getVideoControlForExportOnly(String videoTarget, String vidDir,
-			XMLControl clipXMLControl) {
+			XMLControl clipXMLControl) throws IOException {
 		Video video = getVideo(XML.getName(videoTarget), vidDir, null);
 		clipXMLControl.setValue("video", video);
 		return clipXMLControl.getChildControl("video"); //$NON-NLS-1$
@@ -75,7 +77,7 @@ public interface VideoType {
    * @param control
    * @return
    */
-  public Video getVideo(String path, String basePath, XMLControl control);
+  public Video getVideo(String path, String basePath, XMLControl control) throws IOException;
 
   /**
    * Return true if the specified video is this type.
