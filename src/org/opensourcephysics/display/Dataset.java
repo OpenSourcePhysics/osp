@@ -1589,7 +1589,9 @@ public class Dataset extends DataTable.DataModel implements Measurable, LogMeasu
 		double y = ypoints[loc];
 		// find the insertion point
 		int i = loc;
-		while (--i >= 0 && xpoints[i] > x) {};
+		while (--i >= 0 && xpoints[i] > x) {
+			// nop
+		}
 		if (++i == loc)
 			return;
 		System.arraycopy(xpoints, i, xpoints, i + 1, loc - i);

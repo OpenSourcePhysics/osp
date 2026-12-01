@@ -3959,7 +3959,7 @@ public class LibraryBrowser extends JPanel {
 			private void addWithAllChildren(LibraryResource resource, Set<LibraryResource> found) {
 				ArrayList<LibraryResource> children = resource.getResources();
 				// BH TEST for now, skipping the Collection itself
-				if (resource.getResourceCount() == 0);
+				if (resource.getResourceCount() == 0)
 					found.add(resource);
 				if (children != null) {
 					for (LibraryResource child : children) {

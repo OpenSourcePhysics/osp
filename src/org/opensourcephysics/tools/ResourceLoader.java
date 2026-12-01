@@ -3382,7 +3382,7 @@ public class ResourceLoader {
 	}
 
 	private static InputStream newFileInputStream(File f) throws FileNotFoundException {
-		FileInputStream fis = new FileInputStream(f);;
+		FileInputStream fis = new FileInputStream(f);
 		System.err.println("file " + f);
 		return fis;
 	}

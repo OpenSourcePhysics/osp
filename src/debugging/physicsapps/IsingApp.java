@@ -125,7 +125,7 @@ public void resetAnimation() {
          enPanel.repaint();
          magPanel.repaint();
       }
-   };
+   }
 
    /**
     * Custom randomizes the spins

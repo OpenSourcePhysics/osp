@@ -3363,7 +3363,6 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 						} else {
 							freezeMeasurement = false;
 						}
-						;
 						if (!freezeMeasurement && mouseEvent != null) {
 							plot.measurementX = mouseEvent.getX();
 							plot.measurementIndex = -1;

@@ -114,7 +114,7 @@ public class Ising2d implements Drawable {
       int x = (Integer) wolffCluster.get(i)%L;
       int y = (Integer) wolffCluster.get(i)/L;
       int spinDirection = spin[x][y];
-      spin[x][y] *= -1;;
+      spin[x][y] *= -1;
       double dE = 2*spinDirection
                   *(this.J
                     *(this.spin[(x-1+L)%L][y]+this.spin[(x+1+L)%L][y]+this.spin[x][(y-1+L)%L]+this.spin[x][(y+1+L)%L]));

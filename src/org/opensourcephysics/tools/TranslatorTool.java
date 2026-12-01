@@ -351,7 +351,7 @@ public class TranslatorTool extends JFrame implements Tool, Hidable, Translator 
 		showPropertiesImpl(type);
 		setKeepHidden(false);
 		setVisible(true);		
-	};
+	}
 	
 	/**
 	 * Shows the properties for the specified class.

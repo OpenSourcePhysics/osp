@@ -198,7 +198,7 @@ public class DatasetCurveFitter extends JPanel {
 
 	KnownFunction fit; // the function to fit to the data
 	double sigma_y_squared = 1; // an estimate of the SD in the y deviations from the fit
-	ArrayList<UserFunction> testFunctions = new ArrayList<UserFunction>();;
+	ArrayList<UserFunction> testFunctions = new ArrayList<UserFunction>();
 	Color color = Color.MAGENTA;
 	ParamTableModel paramModel;
 
