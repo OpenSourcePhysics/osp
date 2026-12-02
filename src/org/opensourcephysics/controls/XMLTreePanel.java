@@ -197,7 +197,7 @@ public class XMLTreePanel extends JPanel {
       // display primitive properties in input field
       if(value instanceof String) {
         property = prop;
-        String content = (String) value;
+        String content = XML.removeCDATA((String) value);
         input.setText(content);
         input.setEditable(editable);
         input.setVisible(true);

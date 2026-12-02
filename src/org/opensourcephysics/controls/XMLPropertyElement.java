@@ -69,7 +69,11 @@ public final class XMLPropertyElement extends XMLNode implements XMLProperty {
 		writeNullFinalElement = writeNullFinalArrayElement;
 		switch (type) {
 		case TYPE_STRING: //$NON-NLS-1$
-			content.add(value);//XML.encodeCDATA((String) value));
+			if (XML.requiresCDATA((String) value)) {
+				content.add(XML.CDATA_PRE + ((String) value).replace("]]>", "]]]]><![CDATA[>") + XML.CDATA_POST);
+			} else {
+				content.add(value.toString());
+			}
 			break;
 		case TYPE_INT:
 		case TYPE_DOUBLE:
@@ -262,6 +266,8 @@ public final class XMLPropertyElement extends XMLNode implements XMLProperty {
 				stringValue = stringValue.equals("true") ? "true" : "false"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 				break;
 			case TYPE_STRING:
+				stringValue = XML.CDATA_PRE + stringValue.replace("]]>", "]]]]><![CDATA[>") + XML.CDATA_POST;
+				break;
 			case TYPE_OBJECT:
 			case TYPE_ARRAY:
 			case TYPE_COLLECTION:
@@ -284,12 +290,7 @@ public final class XMLPropertyElement extends XMLNode implements XMLProperty {
 		// write the opening tag with attributes
 		StringBuffer xml = new StringBuffer(
 				XML.NEW_LINE + indent(getLevel()) + "<property name=\"" + name + "\" type=\"" + XMLProperty.getTypeName(type) + "\""); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-		boolean isString = false;
-
 		switch(type) {
-		case TYPE_STRING:
-			isString = true;
-			break;
 		case TYPE_ARRAY:
 		case TYPE_WRAPPED_ARRAY:
 		case TYPE_COLLECTION: 
@@ -316,9 +317,6 @@ public final class XMLPropertyElement extends XMLNode implements XMLProperty {
 		while (it.hasNext()) {
 			Object next = it.next();
 			hasChildren = hasChildren || (next instanceof XMLProperty);
-			if (isString) {
-				next = XML.encodeCDATA((String) next);
-			}
 			xml.append(next);
 		}
 		// write the closing tag
