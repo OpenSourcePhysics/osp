@@ -6,6 +6,7 @@
  */
 
 package org.opensourcephysics.controls;
+
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Point;
@@ -14,6 +15,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.PushbackReader;
+import java.io.Reader;
+import java.io.UnsupportedEncodingException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -29,401 +33,382 @@ import java.util.Map;
  * @version 1.0
  */
 public class XML {
-  public interface NonStaticLoader {
-	  // VideoPanel and VideoClip
+	public interface NonStaticLoader {
+		// VideoPanel and VideoClip
 
 	}
 
 // static constants
-  @SuppressWarnings("javadoc")
-	public static String NEW_LINE = System.getProperty("line.separator", "\n"); //$NON-NLS-1$ //$NON-NLS-2$
-  @SuppressWarnings("javadoc")
-	public static final String CDATA_PRE = "<![CDATA["; //$NON-NLS-1$
-	public static final int CDATA_PRE_LEN = 9;
-  @SuppressWarnings("javadoc")
-	public static final String CDATA_POST = "]]>";      //$NON-NLS-1$
-	public static final int CDATA_POST_LEN = 3;
-	public static final String CDATA_POST_PROP = XML.CDATA_POST + "</property>";
 	@SuppressWarnings("javadoc")
+	public static String NEW_LINE = System.getProperty("line.separator", "\n"); //$NON-NLS-1$ //$NON-NLS-2$
 	public static final int INDENT = 4;
-  // static fields
-  private static Map<Class<?>, ObjectLoader> loaders = new HashMap<Class<?>, ObjectLoader>();
-  private static ObjectLoader defaultLoader;
-  private static String dtdName;
-  private static String dtd;                          // the dtd as a string
-  private static String defaultName = "osp10.dtd";    //$NON-NLS-1$
-  private static ClassLoader classLoader;
+	// static fields
+	private static Map<Class<?>, ObjectLoader> loaders = new HashMap<Class<?>, ObjectLoader>();
+	private static ObjectLoader defaultLoader;
+	private static String dtdName;
+	private static String dtd; // the dtd as a string
+	private static String defaultName = "osp10.dtd"; //$NON-NLS-1$
+	private static ClassLoader classLoader;
 
-  // added by W. Christian
-  static {
-    try {                                                    // system properties may not be readable in some environments
-      NEW_LINE = System.getProperty("line.separator", "\n"); //$NON-NLS-1$ //$NON-NLS-2$
-    } catch(SecurityException ex) {
+	private static final String CDATA_PRE = "<![CDATA["; //$NON-NLS-1$
+	private static final String CDATA_POST = "]]>"; //$NON-NLS-1$
 
-    /** empty block */
-    }
-  }
+	private final static char TAG_START = '<';
+	private final static char TAG_END = '>';
+	
+	// added by W. Christian
+	static {
+		try { // system properties may not be readable in some environments
+			NEW_LINE = System.getProperty("line.separator", "\n"); //$NON-NLS-1$ //$NON-NLS-2$
+		} catch (SecurityException ex) {
 
-  /**
-   * Private constructor to prevent instantiation.
-   */
-  private XML() {
+			/** empty block */
+		}
+	}
 
-  /** empty block */
-  }
+	/**
+	 * Private constructor to prevent instantiation.
+	 */
+	private XML() {
 
-  /**
-   * Sets the ObjectLoader for a specified class.
-   *
-   * @param classtype the class
-   * @param loader the ObjectLoader
-   */
-  public static void setLoader(Class<?> classtype, XML.ObjectLoader loader) {
-	  if (!(loader instanceof NonStaticLoader))
-		  loaders.put(classtype, loader);
-  }
+		/** empty block */
+	}
 
-  /**
-   * Gets the ObjectLoader for the specified class.
-   *
-   * @param classtype the class
-   * @return the ObjectLoader
-   */
-  public static XML.ObjectLoader getLoader(Class<?> classtype) {
-    // look for registered loader first
-    ObjectLoader loader = loaders.get(classtype);
-    // if no registered loader, look for static getLoader() method in class
-    if(loader==null) {
-      try {
-        Method method = classtype.getMethod("getLoader", (Class<?>[]) null); //$NON-NLS-1$
-        if((method!=null)&&Modifier.isStatic(method.getModifiers())) {
-          loader = (ObjectLoader) method.invoke(null, (Object[]) null);
-          if(loader!=null) {
-            // register loader for future calls
-            setLoader(classtype, loader);
-          }
-        }
-      } catch(Exception ex) {
+	/**
+	 * Sets the ObjectLoader for a specified class.
+	 *
+	 * @param classtype the class
+	 * @param loader    the ObjectLoader
+	 */
+	public static void setLoader(Class<?> classtype, XML.ObjectLoader loader) {
+		if (!(loader instanceof NonStaticLoader))
+			loaders.put(classtype, loader);
+	}
 
-      /** empty block */
-      }
-    }
-    // if still no loader found, use the default loader
-    if(loader==null) {
-      if(defaultLoader==null) {
-        defaultLoader = new XMLLoader();
-      }
-      loader = defaultLoader;
-    }
-    return loader;
-  }
+	/**
+	 * Gets the ObjectLoader for the specified class.
+	 *
+	 * @param classtype the class
+	 * @return the ObjectLoader
+	 */
+	public static XML.ObjectLoader getLoader(Class<?> classtype) {
+		// look for registered loader first
+		ObjectLoader loader = loaders.get(classtype);
+		// if no registered loader, look for static getLoader() method in class
+		if (loader == null) {
+			try {
+				Method method = classtype.getMethod("getLoader", (Class<?>[]) null); //$NON-NLS-1$
+				if ((method != null) && Modifier.isStatic(method.getModifiers())) {
+					loader = (ObjectLoader) method.invoke(null, (Object[]) null);
+					if (loader != null) {
+						// register loader for future calls
+						setLoader(classtype, loader);
+					}
+				}
+			} catch (Exception ex) {
 
-  /**
-   * Sets the default ObjectLoader. May be set to null.
-   *
-   * @param loader the ObjectLoader
-   */
-  public static void setDefaultLoader(XML.ObjectLoader loader) {
-    defaultLoader = loader;
-  }
+				/** empty block */
+			}
+		}
+		// if still no loader found, use the default loader
+		if (loader == null) {
+			if (defaultLoader == null) {
+				defaultLoader = new XMLLoader();
+			}
+			loader = defaultLoader;
+		}
+		return loader;
+	}
 
-  public static String getAttr(String xml, String attr, String def) {
+	/**
+	 * Sets the default ObjectLoader. May be set to null.
+	 *
+	 * @param loader the ObjectLoader
+	 */
+	public static void setDefaultLoader(XML.ObjectLoader loader) {
+		defaultLoader = loader;
+	}
+
+	public static String getAttr(String xml, String attr, String def) {
 		int i = xml.indexOf(attr + "=\""); //$NON-NLS-1$
 		return (i < 0 ? def : xml.substring(i = i + attr.length() + 2, xml.indexOf('"', i)));
 	}
 
-  /**
-   * Determines whether the specified string requires CDATA tags.
-   *
-   * @param text the string
-   * @return <code>true</code> if CDATA tags are required
-   */
-  public static boolean requiresCDATA(String text) {
-    if (text.indexOf("\"")!=-1 //$NON-NLS-1$
-    		|| text.indexOf("<")!=-1 //$NON-NLS-1$
-    		|| text.indexOf(">")!=-1 //$NON-NLS-1$
-    		|| text.indexOf("&")!=-1 //$NON-NLS-1$
-    		|| text.indexOf("'")!=-1) { //$NON-NLS-1$
-      return true;
-    }
-    return false;
-  }
+	/**
+	 * Gets the DTD for the specified doctype file name.
+	 *
+	 * @param doctype the doctype file name (e.g., "osp10.dtd")
+	 * @return the DTD as a string
+	 */
+	public static String getDTD(String doctype) {
+		if (dtdName != doctype) {
+			// set to defaults in case doctype is not found
+			dtdName = defaultName;
+			try {
+				String dtdPath = "/org/opensourcephysics/resources/controls/doctypes/"; //$NON-NLS-1$
+				java.net.URL url = XML.class.getResource(dtdPath + doctype);
+				if (url == null) {
+					return dtd;
+				}
+				Object content = url.getContent();
+				if (content instanceof InputStream) {
+					BufferedReader reader = new BufferedReader(new InputStreamReader((InputStream) content));
+					StringBuffer buffer = new StringBuffer(0);
+					String line;
+					while ((line = reader.readLine()) != null) {
+						buffer.append(line + NEW_LINE);
+					}
+					dtd = buffer.toString();
+					dtdName = doctype;
+				}
+			} catch (IOException ex) {
+				ex.printStackTrace();
+			}
+		}
+		return dtd;
+	}
 
-  /**
-   * Gets the DTD for the specified doctype file name.
-   *
-   * @param doctype the doctype file name (e.g., "osp10.dtd")
-   * @return the DTD as a string
-   */
-  public static String getDTD(String doctype) {
-    if(dtdName!=doctype) {
-      // set to defaults in case doctype is not found
-      dtdName = defaultName;
-      try {
-        String dtdPath = "/org/opensourcephysics/resources/controls/doctypes/"; //$NON-NLS-1$
-        java.net.URL url = XML.class.getResource(dtdPath+doctype);
-        if(url==null) {
-          return dtd;
-        }
-        Object content = url.getContent();
-        if(content instanceof InputStream) {
-          BufferedReader reader = new BufferedReader(new InputStreamReader((InputStream) content));
-          StringBuffer buffer = new StringBuffer(0);
-          String line;
-          while((line = reader.readLine())!=null) {
-            buffer.append(line+NEW_LINE);
-          }
-          dtd = buffer.toString();
-          dtdName = doctype;
-        }
-      } catch(IOException ex) {
-        ex.printStackTrace();
-      }
-    }
-    return dtd;
-  }
+	/**
+	 * Sets the ClassLoader.
+	 *
+	 * @param loader the classLoader
+	 */
+	public static void setClassLoader(ClassLoader loader) {
+		classLoader = loader;
+	}
 
-  /**
-   * Sets the ClassLoader.
-   *
-   * @param loader the classLoader
-   */
-  public static void setClassLoader(ClassLoader loader) {
-    classLoader = loader;
-  }
+	/**
+	 * Gets the ClassLoader. May be null.
+	 *
+	 * @return the classLoader
+	 */
+	public static ClassLoader getClassLoader() {
+		return classLoader;
+	}
 
-  /**
-   * Gets the ClassLoader. May be null.
-   *
-   * @return the classLoader
-   */
-  public static ClassLoader getClassLoader() {
-    return classLoader;
-  }
+	/**
+	 * Replaces backslashes with slashes.
+	 *
+	 * @param path the path
+	 * @return the path with forward slashes
+	 */
+	public static String forwardSlash(String path) {
+		if (path == null) {
+			return ""; //$NON-NLS-1$
+		}
+		int i = path.indexOf("\\"); //$NON-NLS-1$
+		while (i != -1) {
+			path = path.substring(0, i) + "/" + path.substring(i + 1); //$NON-NLS-1$
+			i = path.indexOf("\\"); //$NON-NLS-1$
+		}
+		return path;
+	}
 
-  /**
-   * Replaces backslashes with slashes.
-   *
-   * @param path the path
-   * @return the path with forward slashes
-   */
-  public static String forwardSlash(String path) {
-    if(path==null) {
-      return ""; //$NON-NLS-1$
-    }
-    int i = path.indexOf("\\"); //$NON-NLS-1$
-    while(i!=-1) {
-      path = path.substring(0, i)+"/"+path.substring(i+1); //$NON-NLS-1$
-      i = path.indexOf("\\");                              //$NON-NLS-1$
-    }
-    return path;
-  }
+	/**
+	 * Gets the name from the specified path.
+	 *
+	 * @param path the full path
+	 * @return the name alone
+	 */
+	public static String getName(String path) {
+		if (path == null) {
+			return ""; //$NON-NLS-1$
+		}
+		// remove path
+		int i = path.lastIndexOf("/"); //$NON-NLS-1$
+		if (i == -1) {
+			i = path.lastIndexOf("\\"); //$NON-NLS-1$
+		}
+		if (i != -1) {
+			return path.substring(i + 1);
+		}
+		return path;
+	}
 
-  /**
-   * Gets the name from the specified path.
-   *
-   * @param path the full path
-   * @return the name alone
-   */
-  public static String getName(String path) {
-    if(path==null) {
-      return ""; //$NON-NLS-1$
-    }
-    // remove path
-    int i = path.lastIndexOf("/"); //$NON-NLS-1$
-    if(i==-1) {
-      i = path.lastIndexOf("\\"); //$NON-NLS-1$
-    }
-    if(i!=-1) {
-      return path.substring(i+1);
-    }
-    return path;
-  }
+	/**
+	 * Gets the extension of the specified file name.
+	 *
+	 * @param fileName the file name with or without path
+	 * @return the extension, or null if none
+	 */
+	public static String getExtension(String fileName) {
+		if (fileName == null) {
+			return null;
+		}
+		int i = fileName.lastIndexOf('.');
+		int j = forwardSlash(fileName).lastIndexOf('/');
+		if (i > 0 && i < fileName.length() - 1 && i > j) {
+			return fileName.substring(i + 1);
+		}
+		return null;
+	}
 
-  /**
-   * Gets the extension of the specified file name.
-   *
-   * @param fileName the file name with or without path
-   * @return the extension, or null if none
-   */
-  public static String getExtension(String fileName) {
-    if(fileName==null) {
-      return null;
-    }
-    int i = fileName.lastIndexOf('.');
-    int j = forwardSlash(fileName).lastIndexOf('/');
-    if(i>0 && i<fileName.length()-1 && i>j) {
-      return fileName.substring(i+1);
-    }
-    return null;
-  }
+	/**
+	 * Gets a simple class name for the specified class type.
+	 *
+	 * @param type the class
+	 * @return the simple class name
+	 */
+	public static String getSimpleClassName(Class<?> type) {
+		String name = type.getName();
+		// trim trailing semicolon, if any
+		int i = name.indexOf(";"); //$NON-NLS-1$
+		if (i > -1) {
+			name = name.substring(0, i);
+		}
+		// add brackets for arrays
+		while (name.startsWith("[")) { //$NON-NLS-1$
+			name = name.substring(1);
+			name = name + "[]"; //$NON-NLS-1$
+		}
+		// eliminate leading package name, if any
+		String ext = XML.getExtension(name);
+		if (ext != null) {
+			name = ext;
+		}
+		// substitute int for I and double for D arrays
+		i = name.indexOf("["); //$NON-NLS-1$
+		if (i > -1) {
+			String s = name.substring(0, i);
+			if (s.equals("I")) { //$NON-NLS-1$
+				s = "int"; //$NON-NLS-1$
+			} else if (s.equals("D")) { //$NON-NLS-1$
+				s = "double"; //$NON-NLS-1$
+			} else if (s.equals("Z")) { //$NON-NLS-1$
+				s = "boolean"; //$NON-NLS-1$
+			}
+			name = s + name.substring(i);
+		}
+		return name;
+	}
 
-  /**
-   * Gets a simple class name for the specified class type.
-   *
-   * @param type the class
-   * @return the simple class name
-   */
-  public static String getSimpleClassName(Class<?> type) {
-    String name = type.getName();
-    // trim trailing semicolon, if any
-    int i = name.indexOf(";"); //$NON-NLS-1$
-    if(i>-1) {
-      name = name.substring(0, i);
-    }
-    // add brackets for arrays
-    while(name.startsWith("[")) { //$NON-NLS-1$
-      name = name.substring(1);
-      name = name+"[]";           //$NON-NLS-1$
-    }
-    // eliminate leading package name, if any
-    String ext = XML.getExtension(name);
-    if(ext!=null) {
-      name = ext;
-    }
-    // substitute int for I and double for D arrays
-    i = name.indexOf("["); //$NON-NLS-1$
-    if(i>-1) {
-      String s = name.substring(0, i);
-      if(s.equals("I")) {        //$NON-NLS-1$
-        s = "int";               //$NON-NLS-1$
-      } else if(s.equals("D")) { //$NON-NLS-1$
-        s = "double";            //$NON-NLS-1$
-      } else if(s.equals("Z")) { //$NON-NLS-1$
-        s = "boolean";           //$NON-NLS-1$
-      }
-      name = s+name.substring(i);
-    }
-    return name;
-  }
+	/**
+	 * Strips the extension from the specified file name.
+	 *
+	 * @param fileName the file name with or without path
+	 * @return the file name without extension
+	 */
+	public static String stripExtension(String fileName) {
+		if (fileName == null) {
+			return null;
+		}
+		fileName = XML.forwardSlash(fileName);
+		int n = XML.forwardSlash(fileName).lastIndexOf("/"); //$NON-NLS-1$
+		String name = getName(fileName);
+		int i = name.lastIndexOf('.');
+		if ((i > 0) && (i < name.length() - 1)) {
+			name = name.substring(0, i);
+		}
+		fileName = fileName.substring(0, n + 1) + name;
+		// strip off any extra dots at end
+		while (fileName.lastIndexOf('.') == fileName.length() - 1 && fileName.length() > 0)
+			fileName = fileName.substring(0, fileName.length() - 1);
+		return fileName;
+	}
 
-  /**
-   * Strips the extension from the specified file name.
-   *
-   * @param fileName the file name with or without path
-   * @return the file name without extension
-   */
-  public static String stripExtension(String fileName) {
-    if(fileName==null) {
-      return null;
-    }
-    fileName = XML.forwardSlash(fileName);
-    int n = XML.forwardSlash(fileName).lastIndexOf("/"); //$NON-NLS-1$
-    String name = getName(fileName);
-    int i = name.lastIndexOf('.');
-    if((i>0)&&(i<name.length()-1)) {
-    	name = name.substring(0, i);
-    }
-    fileName = fileName.substring(0, n+1)+name;
-    // strip off any extra dots at end
-    while (fileName.lastIndexOf('.')==fileName.length()-1 && fileName.length()>0)
-    	fileName = fileName.substring(0, fileName.length()-1);
-    return fileName;
-  }
+	/**
+	 * Gets the path relative to the specified base directory.
+	 *
+	 * @param absolutePath the absolute path
+	 * @param base         the absolute base directory path
+	 * @return (with forward slashes) the path relative to the base, or the
+	 *         absolutePath if no relative path is found (eg, different drive) or
+	 *         the absolutePath if it is really a relative path
+	 */
+	public static String getPathRelativeTo(String absolutePath, String base) {
+		// if no base specified then base is current user directory
+		if ((base == null) || base.equals("")) { //$NON-NLS-1$
+			base = getUserDirectory();
+		}
+		// make sure both paths use forward slashes
+		absolutePath = forwardSlash(absolutePath);
+		base = forwardSlash(base);
+		// return absolutePath if either path not absolute
+		if (!absolutePath.startsWith("/") && (absolutePath.indexOf(":") == -1)) { //$NON-NLS-1$ //$NON-NLS-2$
+			return absolutePath;
+		}
+		if (!base.startsWith("/") && (base.indexOf(":") == -1)) { //$NON-NLS-1$ //$NON-NLS-2$
+			return absolutePath;
+		}
+		// look for paths in jar files
+		int jar = absolutePath.indexOf("jar!"); //$NON-NLS-1$
+		if (jar > -1) {
+			absolutePath = absolutePath.substring(jar + 5);
+			return absolutePath;
+		}
+		// construct relative path
+		String relativePath = ""; //$NON-NLS-1$
+		// search for base up containing hierarchy
+		if (base.endsWith("/")) { //$NON-NLS-1$
+			base = base.substring(0, base.length() - 1);
+		}
+		for (int j = 0; j < 6; j++) {
+			// move base up one level each iteration after the first
+			if (j > 0) {
+				int k = base.lastIndexOf("/"); //$NON-NLS-1$
+				if (k != -1) {
+					base = base.substring(0, k); // doesn't include the slash
+					relativePath += "../"; //$NON-NLS-1$
+				} else if (!base.equals("")) { //$NON-NLS-1$
+					base = ""; //$NON-NLS-1$
+					relativePath += "../"; //$NON-NLS-1$
+				} else {
+					break; // no more levels
+				}
+			}
+			// construct and return relative path once base is in the path
+			if (!base.equals("") && absolutePath.startsWith(base)) { //$NON-NLS-1$
+				String path = absolutePath.substring(base.length());
+				// eliminate leading slash, if any
+				int k = path.indexOf("/"); //$NON-NLS-1$
+				if (k == 0) {
+					path = path.substring(1);
+				}
+				relativePath += path;
+				return relativePath;
+			}
+		}
+		// relative path not found
+		return absolutePath;
+	}
 
-  /**
-   * Gets the path relative to the specified base directory.
-   *
-   * @param absolutePath the absolute path
-   * @param base the absolute base directory path
-   * @return (with forward slashes) the path relative to the base,
-   *   or the absolutePath if no relative path is found (eg, different drive)
-   *   or the absolutePath if it is really a relative path
-   */
-  public static String getPathRelativeTo(String absolutePath, String base) {
-    // if no base specified then base is current user directory
-    if((base==null)||base.equals("")) { //$NON-NLS-1$
-      base = getUserDirectory();
-    }
-    // make sure both paths use forward slashes
-    absolutePath = forwardSlash(absolutePath);
-    base = forwardSlash(base);
-    // return absolutePath if either path not absolute
-    if(!absolutePath.startsWith("/")&&(absolutePath.indexOf(":")==-1)) { //$NON-NLS-1$ //$NON-NLS-2$
-      return absolutePath;
-    }
-    if(!base.startsWith("/")&&(base.indexOf(":")==-1)) { //$NON-NLS-1$ //$NON-NLS-2$
-      return absolutePath;
-    }
-    // look for paths in jar files
-    int jar = absolutePath.indexOf("jar!"); //$NON-NLS-1$
-    if(jar>-1) {
-      absolutePath = absolutePath.substring(jar+5);
-      return absolutePath;
-    }
-    // construct relative path
-    String relativePath = ""; //$NON-NLS-1$
-    // search for base up containing hierarchy
-    if(base.endsWith("/")) { //$NON-NLS-1$
-      base = base.substring(0, base.length()-1);
-    }
-    for(int j = 0; j<6; j++) {
-      // move base up one level each iteration after the first
-      if(j>0) {
-        int k = base.lastIndexOf("/");                      //$NON-NLS-1$
-        if(k!=-1) {
-          base = base.substring(0, k);                      // doesn't include the slash
-          relativePath += "../";                            //$NON-NLS-1$
-        } else if(!base.equals("")) {                       //$NON-NLS-1$
-          base = "";                                        //$NON-NLS-1$
-          relativePath += "../";                            //$NON-NLS-1$
-        } else {
-          break;                                            // no more levels
-        }
-      }
-      // construct and return relative path once base is in the path
-      if (!base.equals("") && absolutePath.startsWith(base)
-          && (absolutePath.length() == base.length() || absolutePath.charAt(base.length()) == '/')) {        String path = absolutePath.substring(base.length());
-        // eliminate leading slash, if any
-        int k = path.indexOf("/");                          //$NON-NLS-1$
-        if(k==0) {
-          path = path.substring(1);
-        }
-        relativePath += path;
-        return relativePath;
-      }
-    }
-    // relative path not found
-    return absolutePath;
-  }
+	/**
+	 * Gets a path relative to the default user directory.
+	 *
+	 * @param absolutePath the absolute path
+	 * @return the relative path, with forward slashes
+	 */
+	public static String getRelativePath(String absolutePath) {
+		return getPathRelativeTo(absolutePath, getUserDirectory());
+	}
 
-  /**
-   * Gets a path relative to the default user directory.
-   *
-   * @param absolutePath the absolute path
-   * @return the relative path, with forward slashes
-   */
-  public static String getRelativePath(String absolutePath) {
-    return getPathRelativeTo(absolutePath, getUserDirectory());
-  }
+	/**
+	 * Gets the default user directory.
+	 *
+	 * @return the user directory
+	 */
+	public static String getUserDirectory() {
+		String userDir = System.getProperty("user.dir", "."); //$NON-NLS-1$ //$NON-NLS-2$
+		return userDir;
+	}
 
-  /**
-   * Gets the default user directory.
-   *
-   * @return the user directory
-   */
-  public static String getUserDirectory() {
-    String userDir = System.getProperty("user.dir", "."); //$NON-NLS-1$ //$NON-NLS-2$
-    return userDir;
-  }
-
-  /**
-   * Gets the path of the directory containing the specified file.
-   *
-   * @param fileName the full file name, including path
-   * @return the directory path, with forward slashes
-   */
-  public static String getDirectoryPath(String fileName) {
-    if(fileName==null) {
-      return ""; //$NON-NLS-1$
-    }
-    fileName = forwardSlash(fileName);
-    int slash = fileName.lastIndexOf("/"); //$NON-NLS-1$
-    if(slash!=-1) {
-      return fileName.substring(0, slash);
-    }
-    return ""; //$NON-NLS-1$
-  }
+	/**
+	 * Gets the path of the directory containing the specified file.
+	 *
+	 * @param fileName the full file name, including path
+	 * @return the directory path, with forward slashes
+	 */
+	public static String getDirectoryPath(String fileName) {
+		if (fileName == null) {
+			return ""; //$NON-NLS-1$
+		}
+		fileName = forwardSlash(fileName);
+		int slash = fileName.lastIndexOf("/"); //$NON-NLS-1$
+		if (slash != -1) {
+			return fileName.substring(0, slash);
+		}
+		return ""; //$NON-NLS-1$
+	}
 
 	/**
 	 * Gets the absolute path of the specified file.
@@ -491,233 +476,458 @@ public class XML {
 		return base + "/" + relativePath; //$NON-NLS-1$
 	}
 
-  /**
-   * Creates any missing folders in the specified path.
-   *
-   * @param path the path to construct
-   */
-  public static void createFolders(String path) {
-    // work way up path to find existing folder
-    File dir = new File(path);
-    ArrayList<File> dirs = new ArrayList<File>(); // list of needed directories
-    while(!dir.exists()) {
-      dirs.add(0, dir);
-      int j = path.lastIndexOf("/"); //$NON-NLS-1$
-      if(j==-1) {
-        break;
-      }
-      path = path.substring(0, j);
-      dir = new File(path);
-    }
-    // work back down path and create needed directories
-    Iterator<File> it = dirs.iterator();
-    while(it.hasNext()) {
-      dir = it.next();
-      dir.mkdir();
-    }
-  }
-
-  // _________________________ ObjectLoader interface _____________________________
-
-  /**
-   * This defines methods for moving xml data between an XMLControl and
-   * a corresponding Java object.
-   *
-   * @author Douglas Brown
-   * @version 1.0
-   */
-  public interface ObjectLoader {
-    /**
-     * Saves data from an object to an XMLControl. The object must
-     * be castable to the class control.getObjectClass().
-     *
-     * @param control the xml control
-     * @param obj the object
-     */
-    public void saveObject(XMLControl control, Object obj);
-
-    /**
-     * Creates an object from data in an XMLControl. The returned object must
-     * be castable to the class control.getObjectClass().
-     *
-     * @param control the xml control
-     * @return a new object
-     */
-    public Object createObject(XMLControl control);
-
-    /**
-     * Loads an object with data from an XMLControl. The object must
-     * be castable to the class control.getObjectClass().
-     *
-     * @param control the xml control
-     * @param obj the object
-     * @return the loaded object
-     */
-    public Object loadObject(XMLControl control, Object obj);
-
-  }
-
-  // static initializer defines loaders for commonly used classes
-  static {
-    setLoader(Color.class, new XML.ObjectLoader() {
-      @Override
-	public void saveObject(XMLControl control, Object obj) {
-        java.awt.Color color = (java.awt.Color) obj;
-        control.setValue("red", color.getRed());     //$NON-NLS-1$
-        control.setValue("green", color.getGreen()); //$NON-NLS-1$
-        control.setValue("blue", color.getBlue());   //$NON-NLS-1$
-        control.setValue("alpha", color.getAlpha()); //$NON-NLS-1$
-      }
-      @Override
-	public Object createObject(XMLControl control) {
-        int r = control.getInt("red");               //$NON-NLS-1$
-        int g = control.getInt("green");             //$NON-NLS-1$
-        int b = control.getInt("blue");              //$NON-NLS-1$
-        int a = control.getInt("alpha");             //$NON-NLS-1$
-        return new java.awt.Color(r, g, b, a);
-      }
-      @Override
-	public Object loadObject(XMLControl control, Object obj) {
-        int r = control.getInt("red");   //$NON-NLS-1$
-        int g = control.getInt("green"); //$NON-NLS-1$
-        int b = control.getInt("blue");  //$NON-NLS-1$
-        int a = control.getInt("alpha"); //$NON-NLS-1$
-        return new java.awt.Color(r, g, b, a);
-      }
-    });
-    setLoader(Double.class, new XML.ObjectLoader() {
-      @Override
-	public void saveObject(XMLControl control, Object obj) {
-        Double dbl = (Double) obj;
-        control.setValue("value", dbl.doubleValue()); //$NON-NLS-1$
-      }
-      @Override
-	public Object createObject(XMLControl control) {
-        double val = control.getDouble("value"); //$NON-NLS-1$
-        return Double.valueOf(val);
-      }
-      @Override
-	public Object loadObject(XMLControl control, Object obj) {
-        Double dbl = (Double) obj;
-        double val = control.getDouble("value"); //$NON-NLS-1$
-        if(dbl.doubleValue()==val) {
-          return dbl;
-        }
-        return Double.valueOf(val);
-      }
-    });
-    setLoader(Integer.class, new XML.ObjectLoader() {
-      @Override
-	public void saveObject(XMLControl control, Object obj) {
-        Integer i = (Integer) obj;
-        control.setValue("value", i.intValue()); //$NON-NLS-1$
-      }
-      @Override
-	public Object createObject(XMLControl control) {
-        int val = control.getInt("value"); //$NON-NLS-1$
-        return Integer.valueOf(val);
-      }
-      @Override
-	public Object loadObject(XMLControl control, Object obj) {
-        Integer i = (Integer) obj;
-        int val = control.getInt("value"); //$NON-NLS-1$
-        if(i.intValue()==val) {
-          return i;
-        }
-        return Integer.valueOf(val);
-      }
-    });
-    setLoader(Boolean.class, new XML.ObjectLoader() {
-      @Override
-	public void saveObject(XMLControl control, Object obj) {
-        Boolean bool = (Boolean) obj;
-        control.setValue("value", bool.booleanValue()); //$NON-NLS-1$
-      }
-      @Override
-	public Object createObject(XMLControl control) {
-        boolean val = control.getBoolean("value"); //$NON-NLS-1$
-        return Boolean.valueOf(val);
-      }
-      @Override
-	public Object loadObject(XMLControl control, Object obj) {
-        Boolean bool = (Boolean) obj;
-        boolean val = control.getBoolean("value"); //$NON-NLS-1$
-        if(bool.booleanValue()==val) {
-          return bool;
-        }
-        return Boolean.valueOf(val);
-      }
-    });
-    setLoader(Dimension.class, new XML.ObjectLoader() {
-      @Override
-	public void saveObject(XMLControl control, Object obj) {
-      	Dimension dim = (Dimension) obj;
-        control.setValue("dimensions", new int[] {dim.width, dim.height});     //$NON-NLS-1$
-      }
-      @Override
-	public Object createObject(XMLControl control) {
-        return new Dimension();
-      }
-      @Override
-	public Object loadObject(XMLControl control, Object obj) {
-      	Dimension dim = (Dimension) obj;
-      	int[] dimensions = (int[]) control.getObject("dimensions"); //$NON-NLS-1$
-        dim.width = dimensions[0];
-        dim.height = dimensions[1];
-        return dim;
-      }
-    });
-    setLoader(Point.class, new XML.ObjectLoader() {
-      @Override
-	public void saveObject(XMLControl control, Object obj) {
-      	Point p = (Point) obj;
-        control.setValue("location", new int[] {p.x, p.y});     //$NON-NLS-1$
-      }
-      @Override
-	public Object createObject(XMLControl control) {
-        return new Point();
-      }
-      @Override
-	public Object loadObject(XMLControl control, Object obj) {
-      	Point p = (Point) obj;
-      	int[] location = (int[]) control.getObject("location"); //$NON-NLS-1$
-      	p.x = location[0];
-      	p.y = location[1];
-        return p;
-      }
-    });
-  }
-
-	public static String removeCDATA(String content) {
-		if (!(content.startsWith(CDATA_PRE) && content.endsWith(CDATA_POST))) {
-			return content;
+	/**
+	 * Creates any missing folders in the specified path.
+	 *
+	 * @param path the path to construct
+	 */
+	public static void createFolders(String path) {
+		// work way up path to find existing folder
+		File dir = new File(path);
+		ArrayList<File> dirs = new ArrayList<File>(); // list of needed directories
+		while (!dir.exists()) {
+			dirs.add(0, dir);
+			int j = path.lastIndexOf("/"); //$NON-NLS-1$
+			if (j == -1) {
+				break;
+			}
+			path = path.substring(0, j);
+			dir = new File(path);
 		}
-		return content.substring(CDATA_PRE_LEN, content.length() - CDATA_POST_LEN)
-				.replace("]]]]><![CDATA[>", "]]>");
+		// work back down path and create needed directories
+		Iterator<File> it = dirs.iterator();
+		while (it.hasNext()) {
+			dir = it.next();
+			dir.mkdir();
+		}
+	}
+
+	// _________________________ ObjectLoader interface
+	// _____________________________
+
+	/**
+	 * This defines methods for moving xml data between an XMLControl and a
+	 * corresponding Java object.
+	 *
+	 * @author Douglas Brown
+	 * @version 1.0
+	 */
+	public interface ObjectLoader {
+		/**
+		 * Saves data from an object to an XMLControl. The object must be castable to
+		 * the class control.getObjectClass().
+		 *
+		 * @param control the xml control
+		 * @param obj     the object
+		 */
+		public void saveObject(XMLControl control, Object obj);
+
+		/**
+		 * Creates an object from data in an XMLControl. The returned object must be
+		 * castable to the class control.getObjectClass().
+		 *
+		 * @param control the xml control
+		 * @return a new object
+		 */
+		public Object createObject(XMLControl control);
+
+		/**
+		 * Loads an object with data from an XMLControl. The object must be castable to
+		 * the class control.getObjectClass().
+		 *
+		 * @param control the xml control
+		 * @param obj     the object
+		 * @return the loaded object
+		 */
+		public Object loadObject(XMLControl control, Object obj);
+
+	}
+
+	// static initializer defines loaders for commonly used classes
+	static {
+		setLoader(Color.class, new XML.ObjectLoader() {
+			@Override
+			public void saveObject(XMLControl control, Object obj) {
+				java.awt.Color color = (java.awt.Color) obj;
+				control.setValue("red", color.getRed()); //$NON-NLS-1$
+				control.setValue("green", color.getGreen()); //$NON-NLS-1$
+				control.setValue("blue", color.getBlue()); //$NON-NLS-1$
+				control.setValue("alpha", color.getAlpha()); //$NON-NLS-1$
+			}
+
+			@Override
+			public Object createObject(XMLControl control) {
+				int r = control.getInt("red"); //$NON-NLS-1$
+				int g = control.getInt("green"); //$NON-NLS-1$
+				int b = control.getInt("blue"); //$NON-NLS-1$
+				int a = control.getInt("alpha"); //$NON-NLS-1$
+				return new java.awt.Color(r, g, b, a);
+			}
+
+			@Override
+			public Object loadObject(XMLControl control, Object obj) {
+				int r = control.getInt("red"); //$NON-NLS-1$
+				int g = control.getInt("green"); //$NON-NLS-1$
+				int b = control.getInt("blue"); //$NON-NLS-1$
+				int a = control.getInt("alpha"); //$NON-NLS-1$
+				return new java.awt.Color(r, g, b, a);
+			}
+		});
+		setLoader(Double.class, new XML.ObjectLoader() {
+			@Override
+			public void saveObject(XMLControl control, Object obj) {
+				Double dbl = (Double) obj;
+				control.setValue("value", dbl.doubleValue()); //$NON-NLS-1$
+			}
+
+			@Override
+			public Object createObject(XMLControl control) {
+				double val = control.getDouble("value"); //$NON-NLS-1$
+				return Double.valueOf(val);
+			}
+
+			@Override
+			public Object loadObject(XMLControl control, Object obj) {
+				Double dbl = (Double) obj;
+				double val = control.getDouble("value"); //$NON-NLS-1$
+				if (dbl.doubleValue() == val) {
+					return dbl;
+				}
+				return Double.valueOf(val);
+			}
+		});
+		setLoader(Integer.class, new XML.ObjectLoader() {
+			@Override
+			public void saveObject(XMLControl control, Object obj) {
+				Integer i = (Integer) obj;
+				control.setValue("value", i.intValue()); //$NON-NLS-1$
+			}
+
+			@Override
+			public Object createObject(XMLControl control) {
+				int val = control.getInt("value"); //$NON-NLS-1$
+				return Integer.valueOf(val);
+			}
+
+			@Override
+			public Object loadObject(XMLControl control, Object obj) {
+				Integer i = (Integer) obj;
+				int val = control.getInt("value"); //$NON-NLS-1$
+				if (i.intValue() == val) {
+					return i;
+				}
+				return Integer.valueOf(val);
+			}
+		});
+		setLoader(Boolean.class, new XML.ObjectLoader() {
+			@Override
+			public void saveObject(XMLControl control, Object obj) {
+				Boolean bool = (Boolean) obj;
+				control.setValue("value", bool.booleanValue()); //$NON-NLS-1$
+			}
+
+			@Override
+			public Object createObject(XMLControl control) {
+				boolean val = control.getBoolean("value"); //$NON-NLS-1$
+				return Boolean.valueOf(val);
+			}
+
+			@Override
+			public Object loadObject(XMLControl control, Object obj) {
+				Boolean bool = (Boolean) obj;
+				boolean val = control.getBoolean("value"); //$NON-NLS-1$
+				if (bool.booleanValue() == val) {
+					return bool;
+				}
+				return Boolean.valueOf(val);
+			}
+		});
+		setLoader(Dimension.class, new XML.ObjectLoader() {
+			@Override
+			public void saveObject(XMLControl control, Object obj) {
+				Dimension dim = (Dimension) obj;
+				control.setValue("dimensions", new int[] { dim.width, dim.height }); //$NON-NLS-1$
+			}
+
+			@Override
+			public Object createObject(XMLControl control) {
+				return new Dimension();
+			}
+
+			@Override
+			public Object loadObject(XMLControl control, Object obj) {
+				Dimension dim = (Dimension) obj;
+				int[] dimensions = (int[]) control.getObject("dimensions"); //$NON-NLS-1$
+				dim.width = dimensions[0];
+				dim.height = dimensions[1];
+				return dim;
+			}
+		});
+		setLoader(Point.class, new XML.ObjectLoader() {
+			@Override
+			public void saveObject(XMLControl control, Object obj) {
+				Point p = (Point) obj;
+				control.setValue("location", new int[] { p.x, p.y }); //$NON-NLS-1$
+			}
+
+			@Override
+			public Object createObject(XMLControl control) {
+				return new Point();
+			}
+
+			@Override
+			public Object loadObject(XMLControl control, Object obj) {
+				Point p = (Point) obj;
+				int[] location = (int[]) control.getObject("location"); //$NON-NLS-1$
+				p.x = location[0];
+				p.y = location[1];
+				return p;
+			}
+		});
+	}
+
+	/**
+	 * Determines whether the specified string requires CDATA tags.
+	 * 
+	 * Adding \n here because it is just a lot easier to read in the XML that way
+	 *
+	 * @param text the string
+	 * @return <code>true</code> if CDATA tags are required
+	 */
+	private static boolean requiresCDATA(String text) {
+		return (text.indexOf("\"") > 0 //$NON-NLS-1$
+				|| text.indexOf("<") > 0 //$NON-NLS-1$
+				|| text.indexOf(">") > 0 //$NON-NLS-1$
+				|| text.indexOf("&") > 0 //$NON-NLS-1$
+				|| text.indexOf("'") > 0);
+	}
+
+	private static String decodeCDATA(String content) {
+		return (content.contains(CDATA_PRE) && content.contains(CDATA_POST)
+				? content.replace("]]]]><![CDATA[>", "\0")
+						.replace(CDATA_PRE, "").replace(CDATA_POST, "")
+						.replace("\0", CDATA_POST)
+				: content);
+	}
+
+
+	/**
+	 * for writing XML
+	 * 
+	 * @param value
+	 * @return
+	 */
+	public static String encodeCDATA(String value) {
+		return (requiresCDATA(value) 
+				? CDATA_PRE + ((String) value).replace("]]>", "]]]]><![CDATA[>") + CDATA_POST
+				: value);
+	}
+
+	public static PushbackReader getPushbackReader(Reader r) {
+		return new PushbackReader(r, 20);
+	}
+
+	public static PushbackReader getPushbackReader(InputStream stream) {
+		try {
+			return (stream == null ? null : getPushbackReader(new InputStreamReader(stream, "UTF-8")));
+		} catch (UnsupportedEncodingException e) {
+			return null;
+		}
+	}
+
+	public static int peek(PushbackReader input) throws IOException {
+		int c = input.read();
+		if (c >= 0)
+			input.unread(c);
+		return c;
+	}
+
+	/**
+	 * Read the next XML tag, returning its attributes and possibly ending in '/'.
+	 * 
+	 * @param input
+	 * @return
+	 * @throws IOException
+	 */
+	public static String readNextTag(PushbackReader input) throws IOException {
+		return readNextTag(input, null, 1000);
+	}
+
+	/**
+	 * Scan to the next occurance of this tag, dispensing with anything before it.
+	 * 
+	 * 
+	 * Return the contents ___ of a non-null tag <tagname___> including whitespace
+	 * or the entire contents of the tag <___> if tag is null. This may end in "/".
+	 * 
+	 * 
+	 * Quotes are not tested here because "<" is not allowed in XML attributes.
+	 * 
+	 * @param input
+	 * @param tagName the specified tag name or null for the next tag of any kind.
+	 * @param lineMax maximum number of lines; 0 if not applicable
+	 * @return null if no such tag was found
+	 */
+	public static String readNextTag(PushbackReader input, String tagName, int maxChar) throws IOException {
+		int i = 0;
+		out: while (true) {
+			i = readToTargetChar(input, TAG_START, maxChar - i, null);
+			if (i == -1)
+				return null;
+			if (tagName == null)
+				break;
+			// input is at xxx in "<xxx" 
+			for (int j = 0, n = tagName.length() - 1; j <= n; j++) {
+				if (input.read() != tagName.codePointAt(j)) {
+					if (i == maxChar)
+						return null;
+					if (j < n) {
+						continue out;
+					}
+				}
+				if (j == n)
+					break;
+			}
+			int c = peek(input);
+			switch (c) {
+			case -1:
+				return null;
+			case ' ':
+			case '\t':
+			case '\n':
+			case '\r':
+			case '>':
+			case '/':
+				break;
+			default:
+				continue;
+			}
+			break;
+		}
+		StringBuffer sb = new StringBuffer();
+		if (readToTargetChar(input, TAG_END, 1000, sb) < 0)
+			return null;
+		// discard ">"
+		return sb.toString();
+	}
+
+	/**
+	 * Just return the tag name
+	 *  
+	 * @param input
+	 * @return next tag or null if there is no next tag
+	 */
+	public static String peekNextTag(PushbackReader input)  throws IOException {
+		StringBuffer sb = new StringBuffer();
+		if (readToTargetChar(input, TAG_START, 1000, null) == -1)
+			return null;
+		// input is AFTER "<"
+		while(true) {
+			int c = input.read();
+			switch (c) {
+			case ' ':
+			case '\t':
+			case '\n':
+			case '\r':
+			case '>':
+				input.unread(c);
+				for (int j = sb.length(); --j >= 0;)
+					input.unread(sb.charAt(j));
+				input.unread('<');
+				return sb.toString();
+			default:
+				sb.append((char) c);
+				continue;
+			}
+		}
+	}
+
+	/**
+	 * Read to the specified character, leaving the position AFTER it, but
+	 * if there is a string buffer not adding the character to that.
+	 * @param input
+	 * @param target
+	 * @param maxChar
+	 * @param sb
+	 * @return
+	 * @throws IOException
+	 */
+	private static int readToTargetChar(PushbackReader input, int target, int maxChar, StringBuffer sb) throws IOException {
+		for (int i = 0; i < maxChar; i++) {
+			int c = input.read();
+			if (c == target)
+				return i;
+			if (c == -1)
+				break;
+			if (sb != null)
+				sb.appendCodePoint(c);
+		}
+		return -1;
+	}
+
+	public static String readNonStringValue(PushbackReader input) throws IOException {
+		StringBuffer sb = new StringBuffer();
+		int i = readToTargetChar(input, TAG_START, Integer.MAX_VALUE, sb);
+		input.unread(TAG_START);
+		return (i == -1 ? null : sb.toString());
+	}
+
+	public static String readStringValue(PushbackReader input) throws IOException {
+		StringBuffer sb = new StringBuffer();
+		int i = 0;
+		int pt0 = -1, pt1 = -1;
+		while (i >= 0) {
+			i = readToTargetChar(input, TAG_START, Integer.MAX_VALUE, sb);
+			if (i == -1)
+				break;
+			int c = peek(input);
+			if (c == '!') {
+				// start of <!CDATA
+				sb.append(TAG_START);
+				continue;
+			}
+			pt0 = sb.lastIndexOf(CDATA_PRE);
+			pt1 = sb.lastIndexOf(CDATA_POST);
+			if (pt0 >= 0 && pt1 < pt0) {
+				//we have PRE, but no POST yet
+				sb.append(TAG_START);
+				continue;
+			}
+			// we either have no PRE, or its corresponding POST is past
+			// this is the the '<' we are looking for
+			break;
+		}
+		if (i == -1)
+			return null;
+		input.unread(TAG_START);
+		String s = sb.toString();
+		if (pt0 >= 0 && pt1 > pt0)
+			s = decodeCDATA(s);
+		return s;
 	}
 
 }
 
 /*
- * Open Source Physics software is free software; you can redistribute
- * it and/or modify it under the terms of the GNU General Public License (GPL) as
+ * Open Source Physics software is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License (GPL) as
  * published by the Free Software Foundation; either version 2 of the License,
  * or(at your option) any later version.
-
+ * 
  * Code that uses any portion of the code in the org.opensourcephysics package
- * or any subpackage (subdirectory) of this package must must also be be released
- * under the GNU GPL license.
+ * or any subpackage (subdirectory) of this package must must also be be
+ * released under the GNU GPL license.
  *
- * This software is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
+ * This software is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+ * details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston MA 02111-1307 USA
- * or view the license online at http://www.gnu.org/copyleft/gpl.html
+ * You should have received a copy of the GNU General Public License along with
+ * this; if not, write to the Free Software Foundation, Inc., 59 Temple Place,
+ * Suite 330, Boston MA 02111-1307 USA or view the license online at
+ * http://www.gnu.org/copyleft/gpl.html
  *
- * Copyright (c) 2026  The Open Source Physics project
- *                     http://www.opensourcephysics.org
+ * Copyright (c) 2026 The Open Source Physics project
+ * http://www.opensourcephysics.org
  */
