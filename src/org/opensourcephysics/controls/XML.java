@@ -23,6 +23,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -704,14 +705,6 @@ public class XML {
 				|| text.indexOf("'") > 0);
 	}
 
-	private static String decodeCDATA(String content) {
-		return (content.contains(CDATA_PRE) && content.contains(CDATA_POST)
-				? content.replace("]]]]><![CDATA[>", "\0")
-						.replace(CDATA_PRE, "").replace(CDATA_POST, "")
-						.replace("\0", CDATA_POST)
-				: content);
-	}
-
 
 	/**
 	 * for writing XML
@@ -877,21 +870,36 @@ public class XML {
 	public static String readStringValue(PushbackReader input) throws IOException {
 		StringBuffer sb = new StringBuffer();
 		int i = 0;
-		int pt0 = -1, pt1 = -1;
+		int pt0 = -1, pt1 = -1, pt00 = -1;
+		
 		while (i >= 0) {
 			i = readToTargetChar(input, TAG_START, Integer.MAX_VALUE, sb);
 			if (i == -1)
 				break;
 			int c = peek(input);
-			if (c == '!') {
-				// start of <!CDATA
-				sb.append(TAG_START);
+			if (pt1 > pt0) {
+				sb.replace(pt1, pt1 + 3, "").replace(pt0, pt0+9, "");
+				pt00 = pt1 -  10;
+				pt0 = pt1 = -1;
+				input.unread(TAG_START);
 				continue;
 			}
-			pt0 = sb.lastIndexOf(CDATA_PRE);
-			pt1 = sb.lastIndexOf(CDATA_POST);
-			if (pt0 >= 0 && pt1 < pt0) {
-				//we have PRE, but no POST yet
+			if (pt0 < 0) {
+				// first only
+				pt0 = sb.indexOf(CDATA_PRE, pt00 + 1);
+			} 
+			if (pt0 >= 0) {
+				// first only
+				pt1 = sb.indexOf(CDATA_POST, pt0 + 9);
+				if (pt1 > pt0) {
+					input.unread(TAG_START);
+					continue;
+				}
+				// still in CDATA
+				c = '!';
+			}
+			if (c == '!') {
+				// possible start of <!CDATA
 				sb.append(TAG_START);
 				continue;
 			}
@@ -902,10 +910,7 @@ public class XML {
 		if (i == -1)
 			return null;
 		input.unread(TAG_START);
-		String s = sb.toString();
-		if (pt0 >= 0 && pt1 > pt0)
-			s = decodeCDATA(s);
-		return s;
+		return sb.toString();
 	}
 
 }
