@@ -9,7 +9,7 @@ package org.opensourcephysics.controls;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.io.BufferedReader;
+import java.io.PushbackReader;
 import java.io.BufferedWriter;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -17,6 +17,7 @@ import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.io.PushbackReader;
 import java.io.Reader;
 import java.io.StringReader;
 import java.io.Writer;
@@ -71,7 +72,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	protected int level;
 	private ArrayList<String> propNames = new ArrayList<String>();
 	private ArrayList<XMLProperty> props = new ArrayList<XMLProperty>();
-	protected BufferedReader input;
+	protected PushbackReader input;
 	protected BufferedWriter output;
 
 	public boolean canWrite;
@@ -171,7 +172,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 		} catch (Exception ex) {
 			OSPLog.warning("Failed to read xml: " + xmlFile + ex.getMessage()); //$NON-NLS-1$
 		}
-		readFailed = true;
+		setFailed();
 	}
 
 	/**
@@ -413,7 +414,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 		XMLProperty prop = getXMLProperty(name);
 		int type = (prop == null ? XMLProperty.TYPE_UNKNOWN : prop.getPropertyType());		
 		if (type == XMLProperty.TYPE_STRING) {
-			return XML.removeCDATA((String) prop.getPropertyContent().get(0));
+			return (String) prop.getPropertyContent().get(0);
 		} 
 		if (name.equals("basepath") && (getRootControl() != null)) { //$NON-NLS-1$
 			return getRootControl().basepath;
@@ -527,13 +528,13 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 				processReader(name, null, null, whenDone);
 			} else if (res.getFile() != null) {
 				// synchronous for file
-				processReader(name, res, res.openReader(), whenDone);
+				processReader(name, res, XML.getPushbackReader(res.openInputStream()), whenDone);
 			} else {
 				ResourceLoader.getURLContentsAsync(res.getURL(), (bytes) -> {
 					if (bytes == null) {
 						processReader(name, null, null, whenDone);
 					} else {
-						processReader(name, res, ResourceLoader.readerForStream(new ByteArrayInputStream(bytes), null),
+						processReader(name, res, XML.getPushbackReader(new ByteArrayInputStream(bytes)),
 								whenDone);
 					}
 					return null;
@@ -549,10 +550,10 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	 * @param in
 	 * @param whenDone will be passed a File[] array or null
 	 */
-	protected void processReader(String name, Resource res, BufferedReader in, Function<String, Void> whenDone) {
+	protected void processReader(String name, Resource res, PushbackReader in, Function<String, Void> whenDone) {
 		if (res == null) {
 			OSPLog.warning("Could not open " + name);
-			readFailed = true;
+			setFailed();
 			whenDone.apply(null);
 			return;
 		}
@@ -586,7 +587,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 			Resource res = ResourceLoader.getResource(fileName);
 			if (res != null) {
 				try {
-					BufferedReader in = res.openReader();
+					PushbackReader in = XML.getPushbackReader(res.openInputStream());
 					if (in != null) {
 						// BH just avoids the NullPointerException, particularly for prefs files
 						read(in);
@@ -596,7 +597,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 				}
 			}
 			OSPLog.warning("Could not open " + fileName);
-			readFailed = true;
+			setFailed();
 		}
 		return null;
 	}
@@ -612,7 +613,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	}
 	
 	private boolean readXML(String xml, String requiredType) {
-		if (readInput(xml == null ? null : new BufferedReader(new StringReader(xml)), requiredType)) {
+		if (readInput(xml == null ? null : XML.getPushbackReader(new StringReader(xml)), requiredType)) {
 			canWrite = false;
 		}
 		return !readFailed;
@@ -625,7 +626,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	 */
 	@Override
 	public void read(Reader in) {
-		readInput(in == null ? null : in instanceof BufferedReader ? (BufferedReader) in : new BufferedReader(in), null);
+		readInput(in == null ? null : in instanceof PushbackReader ? (PushbackReader) in : XML.getPushbackReader(in), null);
 		try {
 			if (input != null)
 				input.close();
@@ -646,7 +647,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	 */
 	public String readForClass(String name, Class<?> type) {
 		Resource res = ResourceLoader.getResource(name);
-		return (readInput(res == null ? null : new BufferedReader(res.openReader()), type.getName()) 
+		return (readInput(res == null ? null : XML.getPushbackReader(res.openReader()), type.getName()) 
 				? setPath(name, res) : null);
 	}
 
@@ -1587,9 +1588,9 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	 * @param in
 	 * @param className
 	 */
-	private boolean readInput(BufferedReader in, String className) {
+	private boolean readInput(PushbackReader in, String className) {
 		if (in == null) {
-			readFailed = true;
+			setFailed();
 			return false;
 		}
 		//long t0 = Performance.now(0);
@@ -1597,28 +1598,17 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 		readFailed = false;
 		try {
 			// get document root opening tag line
-			String openingTag = input.readLine();
-			int count = 0;
-			while (openingTag != null && openingTag.indexOf("<object class=") < 0) { //$NON-NLS-1$
-				count++;
-				if (count > 9) {
-					// stop reading at 10 lines
-					readFailed = true;
-					return false;
-				}
-				openingTag = input.readLine();
-			}
-			// read this element from the root
-			if (openingTag != null) {
-				// get version, if any
-				version = XML.getAttr(openingTag, "version", version);
-				readObject(this, openingTag, className);
-			} else {
-				readFailed = true;
+			String attributes = XML.readNextTag(input, "object", 1000);
+			if (attributes == null) {
+				setFailed();
 				return false;
 			}
+			version = XML.getAttr(attributes, "version", version);
+			readObject(this, attributes, className);
+			if (readFailed)
+				return false;
 		} catch (Exception ex) {
-			readFailed = true;
+			setFailed();
 			OSPLog.warning("Failed to read xml: " + ex.getMessage()); //$NON-NLS-1$
 			return false;
 		}
@@ -1644,7 +1634,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 				if ((password != null) && !password.equals("") && //$NON-NLS-1$
 						!password.equals(pass)) {
 					if (!Password.verify(password, null)) {
-						readFailed = true; // BH Yes??? was not here
+						setFailed(); // BH Yes??? was not here
 						return false;
 					}
 				}
@@ -1661,70 +1651,115 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	}
 
 
-	//	/**
-//	 * Checks to see if the input is for the specified class.
-//	 */
-//	private boolean isInputForClass(Class<?> type) {
-//		try {
-//			// get document root tag
-//			String xml = input.readLine();
-//			if (!xml.startsWith("<"))
-//				return false;
-//			while ((xml != null) && (xml.indexOf("<object") == -1)) { //$NON-NLS-1$
-//				xml = input.readLine();
-//			}
-//			// check class name
-//			if (xml != null) {
-//				xml = xml.substring(xml.indexOf("class=") + 7); //$NON-NLS-1$
-//				String className = xml.substring(0, xml.indexOf("\"")); //$NON-NLS-1$
-//				if (className.equals(type.getName())) {
-//					return true;
-//				}
-//			}
-//		} catch (Exception ex) {
-//			ex.printStackTrace();
-//		}
-//		return false;
-//	}
-
 	/**
 	 * Reads the current input into an XMLcontrolElement.
 	 *
 	 * @param control the control to load
-	 * @param xml     the xml opening tag line
+	 * @param attributes     the xml opening tag line
 	 * @param requiredType required class name or null
 	 * @return the loaded element
 	 * @throws IOException
 	 */
-	private XMLControlElement readObject(XMLControlElement control, String xml, String requiredType) throws IOException {
+	private XMLControlElement readObject(XMLControlElement control, String attributes, String requiredType) throws IOException {
 		control.clearValues();
-		String className = getClassName(xml);
+		String className = getClassName(attributes);
 		if (requiredType != null && !className.equals(requiredType)) {
-			readFailed = true;
+			setFailed();
 			return null;
 		}
 		control.className = className;
 		// look for closing object tag on same line
-		if (xml.indexOf("/>") != -1) { //$NON-NLS-1$
-			input.readLine();
+		if (attributes.endsWith("/"))
 			return control;
-		}
 		// read and process input lines
 		XMLProperty prop = control;
-		xml = input.readLine();
-		while (xml != null) {
-			// closing object tag
-			if (xml.indexOf("</object>") >= 0) { //$NON-NLS-1$
-				input.readLine();
+		while (XML.peek(input) >= 0) {
+			String nextTag = XML.readNextTag(input);
+			if (nextTag == null) {
+				setFailed();
+				return null;
+			}
+			if (nextTag.equals("/object"))
 				return control;
-			}
 			// opening property tag
-			else if (xml.indexOf("<property") >= 0) { //$NON-NLS-1$
-				control.addProperty(readProperty(new XMLPropertyElement(prop), xml));
+			if (nextTag.startsWith("property")) { //$NON-NLS-1$
+				control.addProperty(readProperty(new XMLPropertyElement(prop), nextTag));
+				continue;
 			}
-			xml = input.readLine();
+			// there should be only objects and properties
+			break;
 		}
-		return control;
+		setFailed();
+		return null;
+	}
+
+	/**
+	 * Reads the current input into a property element.
+	 *
+	 * @param prop the property element to load
+	 * @param tag  the xml opening tag line
+	 * @return the loaded property element
+	 * @throws IOException
+	 */
+	private XMLPropertyElement readProperty(XMLPropertyElement prop, String tag) throws IOException {
+		// set property name
+		prop.name = XML.getAttr(tag, "name", null); //$NON-NLS-1$
+		// set property type
+		prop.type = XMLProperty.getTypeCode(XML.getAttr(tag, "type", null)); //$NON-NLS-1$
+		// set property content and className
+		switch (prop.type) {
+		case XMLProperty.TYPE_ARRAY: // $NON-NLS-1$
+		case XMLProperty.TYPE_COLLECTION: // $NON-NLS-1$
+			prop.className = getClassName(tag);
+			if (tag.endsWith("/"))
+				return prop;
+			while (XML.peekNextTag(input).startsWith("property")) { //$NON-NLS-1$
+				prop.content.add(readProperty(new XMLPropertyElement(prop), XML.readNextTag(input)));
+			}
+			break;
+		case XMLProperty.TYPE_OBJECT:
+			// add XMLControl unless value is null
+			switch (XML.peekNextTag(input)) {
+			case "/property":
+				// <property OBJECT >null</property>
+				break;
+			case "object":
+				XMLControlElement control = readObject(new XMLControlElement(prop), 
+						XML.readNextTag(input), null);
+				prop.content.add(control);
+				prop.className = control.className;
+				break;
+			default:
+				setFailed();
+				return null;
+			}			
+			break;
+		case XMLProperty.TYPE_STRING:
+			String content = XML.readStringValue(input);
+			if (content == null) {
+				setFailed();
+				return null;
+			}
+			prop.content.add(content);
+			break;
+		default:
+			String val = XML.readNonStringValue(input);
+			if (val == null) {
+				setFailed();
+				return null;
+			}
+			prop.content.add(val);
+			break;
+		}
+		if (!"/property".equals(XML.readNextTag(input))) {
+			setFailed();
+			return null;
+		}
+		return prop;
+	}
+
+	private void setFailed() {
+		readFailed = true;
 	}
 
 	private void addProperty(XMLProperty child) {
@@ -1742,68 +1777,6 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 //			}
 		}
 		return childMap;
-	}
-
-	/**
-	 * Reads the current input into a property element.
-	 *
-	 * @param prop the property element to load
-	 * @param xml  the xml opening tag line
-	 * @return the loaded property element
-	 * @throws IOException
-	 */
-	private XMLPropertyElement readProperty(XMLPropertyElement prop, String xml) throws IOException {
-		// set property name
-		prop.name = XML.getAttr(xml, "name", null); //$NON-NLS-1$
-		// set property type
-		prop.type = XMLProperty.getTypeCode(XML.getAttr(xml, "type", null)); //$NON-NLS-1$
-		// set property content and className
-		switch (prop.type) {
-		case XMLProperty.TYPE_ARRAY: //$NON-NLS-1$
-		case XMLProperty.TYPE_COLLECTION: //$NON-NLS-1$
-			prop.className = getClassName(xml);
-			if (xml.indexOf("/>") >= 0) { // property closing tag on same line //$NON-NLS-1$
-				return prop;
-			}
-			xml = input.readLine();
-			while (xml.indexOf("<property") >= 0) { //$NON-NLS-1$
-				prop.content.add(readProperty(new XMLPropertyElement(prop), xml));
-				xml = input.readLine();
-			}
-			break;
-		case XMLProperty.TYPE_OBJECT: //$NON-NLS-1$
-			// add XMLControl unless value is null
-			if (xml.indexOf(">null</property") < 0) { //$NON-NLS-1$
-				XMLControlElement control = readObject(new XMLControlElement(prop), input.readLine(), null);
-				prop.content.add(control);
-				prop.className = control.className;
-			}
-			break;
-		case XMLProperty.TYPE_STRING:
-			int pt = xml.indexOf(XML.CDATA_PRE); 
-			if (pt >= 0) {
-				String s = xml.substring(pt + XML.CDATA_PRE_LEN);
-				while ((pt = s.indexOf(XML.CDATA_POST_PROP)) < 0) { // look for end tag //$NON-NLS-1$
-					s += XML.NEW_LINE + input.readLine();
-				}
-				prop.content.add(XML.CDATA_PRE + s.substring(0, pt) + XML.CDATA_POST);
-				break;
-			}
-			//$FALL-THROUGH$
-		default:			
-			// int, double, boolean or string types
-			// BH 2020.11.21 was 
-			//if (xml.indexOf(XML.CDATA_PRE) != -1) {
-				//String s = xml.substring(xml.indexOf(XML.CDATA_PRE));
-			// but that includes CDATA_PRE in the contents		
-				String s = xml.substring(xml.indexOf(">") + 1); //$NON-NLS-1$
-				while ((pt = s.indexOf("</property>")) < 0) { // look for end tag //$NON-NLS-1$
-					s += XML.NEW_LINE + input.readLine();
-				}
-				prop.content.add(s.substring(0, pt));
-			break;
-		}
-		return prop;
 	}
 
 	/**
@@ -1920,7 +1893,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	 */
 	private static String stringValue(XMLProperty prop) {
 		return (prop.getPropertyType() == XMLProperty.TYPE_STRING ? //$NON-NLS-1$
-				XML.removeCDATA((String) prop.getPropertyContent().get(0)) : null);
+				(String) prop.getPropertyContent().get(0) : null);
 	}
 
 	/**
