@@ -2137,19 +2137,23 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 			Iterator<Object> it = content.iterator();
 			while (it.hasNext()) {
 				XMLProperty next = (XMLProperty) it.next();
-				switch (next.getPropertyType()) {
-				case XMLProperty.TYPE_OBJECT:
-					c.add(objectValue(next, data));
-					break;
-				case XMLProperty.TYPE_STRING: //$NON-NLS-1$
-					c.add(stringValue(next));
-					break;
-				case XMLProperty.TYPE_ARRAY: //$NON-NLS-1$
-					c.add(arrayValue(next, data));
-					break;
-				case XMLProperty.TYPE_COLLECTION: //$NON-NLS-1$
-					c.add(collectionValue(next, data));
-					break;
+				try {
+					switch (next.getPropertyType()) {
+					case XMLProperty.TYPE_OBJECT:
+						c.add(objectValue(next, data));
+						break;
+					case XMLProperty.TYPE_STRING: //$NON-NLS-1$
+						c.add(stringValue(next));
+						break;
+					case XMLProperty.TYPE_ARRAY: //$NON-NLS-1$
+						c.add(arrayValue(next, data));
+						break;
+					case XMLProperty.TYPE_COLLECTION: //$NON-NLS-1$
+						c.add(collectionValue(next, data));
+						break;
+					}
+				} catch(Exception e) {
+					e.printStackTrace();					
 				}
 			}
 			return c;

@@ -160,7 +160,7 @@ public class DatasetCurveFitter extends JPanel {
 		f = new UserFunction(FIT_DAMPED); //$NON-NLS-1$
 		f.setParameters(new String[] { "A", "B", "C", "D", "E" }, //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 				new double[] { 1, 1, 0, 0, 0 }, new String[] { 
-						ToolsRes.getString("Function.Parameter.Intercept.Description"), //$NON-NLS-1$
+						ToolsRes.getString("Function.Parameter.Amplitude.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Omega.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Phase.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Offset.Description"), //$NON-NLS-1$
