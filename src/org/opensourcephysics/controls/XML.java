@@ -23,7 +23,6 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -51,12 +50,13 @@ public class XML {
 	private static String defaultName = "osp10.dtd"; //$NON-NLS-1$
 	private static ClassLoader classLoader;
 
-	private static final String CDATA_PRE = "<![CDATA["; //$NON-NLS-1$
+	private static final String CDATA_TAG = "![CDATA[";
+	private static final String CDATA_PRE = "<" + CDATA_TAG;
 	private static final String CDATA_POST = "]]>"; //$NON-NLS-1$
 
 	private final static char TAG_START = '<';
 	private final static char TAG_END = '>';
-	
+
 	// added by W. Christian
 	static {
 		try { // system properties may not be readable in some environments
@@ -359,8 +359,7 @@ public class XML {
 			}
 			// construct and return relative path once base is in the path
 			if (!base.equals("") && absolutePath.startsWith(base)
-					&& (absolutePath.length() == base.length() 
-					|| absolutePath.charAt(base.length()) == '/')) {
+					&& (absolutePath.length() == base.length() || absolutePath.charAt(base.length()) == '/')) {
 				String path = absolutePath.substring(base.length());
 				// eliminate leading slash, if any
 				int k = path.indexOf("/"); //$NON-NLS-1$
@@ -705,7 +704,6 @@ public class XML {
 				|| text.indexOf("'") > 0);
 	}
 
-
 	/**
 	 * for writing XML
 	 * 
@@ -713,8 +711,7 @@ public class XML {
 	 * @return
 	 */
 	public static String encodeCDATA(String value) {
-		return (requiresCDATA(value) 
-				? CDATA_PRE + ((String) value).replace("]]>", "]]]]><![CDATA[>") + CDATA_POST
+		return (requiresCDATA(value) ? CDATA_PRE + ((String) value).replace("]]>", "]]]]><![CDATA[>") + CDATA_POST
 				: value);
 	}
 
@@ -771,7 +768,7 @@ public class XML {
 				return null;
 			if (tagName == null)
 				break;
-			// input is at xxx in "<xxx" 
+			// input is at xxx in "<xxx"
 			for (int j = 0, n = tagName.length() - 1; j <= n; j++) {
 				if (input.read() != tagName.codePointAt(j)) {
 					if (i == maxChar)
@@ -808,16 +805,22 @@ public class XML {
 
 	/**
 	 * Just return the tag name
-	 *  
+	 * 
 	 * @param input
 	 * @return next tag or null if there is no next tag
 	 */
-	public static String peekNextTag(PushbackReader input)  throws IOException {
-		StringBuffer sb = new StringBuffer();
+	public static String peekNextTag(PushbackReader input) throws IOException {
 		if (readToTargetChar(input, TAG_START, 1000, null) == -1)
 			return null;
+		String tag = peekTag(input, 20);
+		input.unread('<');
 		// input is AFTER "<"
-		while(true) {
+		return tag;
+	}
+
+	private static String peekTag(PushbackReader input, int maxChar) throws IOException {
+		StringBuffer sb = new StringBuffer();
+		while (--maxChar >= 0) {
 			int c = input.read();
 			switch (c) {
 			case ' ':
@@ -826,20 +829,21 @@ public class XML {
 			case '\r':
 			case '>':
 				input.unread(c);
-				for (int j = sb.length(); --j >= 0;)
-					input.unread(sb.charAt(j));
-				input.unread('<');
-				return sb.toString();
+				break;
 			default:
 				sb.append((char) c);
 				continue;
 			}
 		}
+		for (int j = sb.length(); --j >= 0;)
+			input.unread(sb.charAt(j));
+		return sb.toString();		
 	}
 
 	/**
-	 * Read to the specified character, leaving the position AFTER it, but
-	 * if there is a string buffer not adding the character to that.
+	 * Read to the specified character, leaving the position AFTER it, but if there
+	 * is a string buffer not adding the character to that.
+	 * 
 	 * @param input
 	 * @param target
 	 * @param maxChar
@@ -847,7 +851,8 @@ public class XML {
 	 * @return
 	 * @throws IOException
 	 */
-	private static int readToTargetChar(PushbackReader input, int target, int maxChar, StringBuffer sb) throws IOException {
+	private static int readToTargetChar(PushbackReader input, int target, int maxChar, StringBuffer sb)
+			throws IOException {
 		for (int i = 0; i < maxChar; i++) {
 			int c = input.read();
 			if (c == target)
@@ -870,41 +875,49 @@ public class XML {
 	public static String readStringValue(PushbackReader input) throws IOException {
 		StringBuffer sb = new StringBuffer();
 		int i = 0;
-		int pt0 = -1, pt1 = -1, pt00 = -1;
-		
+		int pt0 = -1, pt1 = -1, pt00 = 0;
+
 		while (i >= 0) {
 			i = readToTargetChar(input, TAG_START, Integer.MAX_VALUE, sb);
 			if (i == -1)
 				break;
-			int c = peek(input);
+			boolean skipOpen = (peek(input) == '!');
+			if (skipOpen) {
+				skipOpen = peekTag(input, 8).equals(CDATA_TAG);
+			}
 			if (pt1 > pt0) {
-				sb.replace(pt1, pt1 + 3, "").replace(pt0, pt0+9, "");
-				pt00 = pt1 -  10;
+				// remove PRE and POST
+				sb.replace(pt1, pt1 + 3, "").replace(pt0, pt0 + 9, "");
+				// update pointers, now starting only after this text
+				pt00 = pt1 - 9;
 				pt0 = pt1 = -1;
-				input.unread(TAG_START);
-				continue;
-			}
-			if (pt0 < 0) {
-				// first only
-				pt0 = sb.indexOf(CDATA_PRE, pt00 + 1);
-			} 
-			if (pt0 >= 0) {
-				// first only
-				pt1 = sb.indexOf(CDATA_POST, pt0 + 9);
-				if (pt1 > pt0) {
-					input.unread(TAG_START);
-					continue;
+				// start here again, as this may be the end,
+				// but may not be, because we may already be in another PRE..POST
+			} else {
+				// check for PRE...POST
+				if (pt0 < 0) {
+					// check for PRE
+					pt0 = sb.indexOf(CDATA_PRE, pt00);
 				}
-				// still in CDATA
-				c = '!';
+				if (pt0 >= 0) {
+					// have PRE, now check for POST
+					pt1 = sb.indexOf(CDATA_POST, pt0 + 9);
+					if (pt1 > pt0) {
+						// start here again
+						input.unread(TAG_START);
+						continue;
+					}
+					// still in CDATA
+					skipOpen = true;
+				}
 			}
-			if (c == '!') {
-				// possible start of <!CDATA
+			if (skipOpen) {
+				// still in <!CDATA
 				sb.append(TAG_START);
+				// don't unread this one, go to the next '<'
 				continue;
 			}
-			// we either have no PRE, or its corresponding POST is past
-			// this is the the '<' we are looking for
+			// we have no PRE, so this is the the '<' we are looking for
 			break;
 		}
 		if (i == -1)
