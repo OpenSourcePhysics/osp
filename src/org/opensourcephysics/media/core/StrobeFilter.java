@@ -225,11 +225,11 @@ public class StrobeFilter extends Filter {
 					pixelsOut[i] = pixel;
 				}
 			} else { // dark trails fade to white
-				valprev = (int) (255 - (1 - fade) * (255 - valprev)); // faded previous value
+				valprev = 255 - (int) ((1 - fade) * (255 - valprev)); // faded previous value
 				if (val > valprev) {
-					rprev = (int) (255 - (1 - fade) * (255 - rprev)); // faded red
-					gprev = (int) (255 - (1 - fade) * (255 - gprev)); // faded green
-					bprev = (int) (255 - (1 - fade) * (255 - bprev)); // faded blue
+					rprev = 255 - (int) ((1 - fade) * (255 - rprev)); // faded red
+					gprev = 255 - (int) ((1 - fade) * (255 - gprev)); // faded green
+					bprev = 255 - (int) ((1 - fade) * (255 - bprev)); // faded blue
 					pixelsOut[i] = (rprev << 16) | (gprev << 8) | bprev;
 				} else {
 					pixelsOut[i] = pixel;

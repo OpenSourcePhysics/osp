@@ -60,7 +60,7 @@ public class DarkGhostFilter extends GhostFilter {
 			int pixel = pixelsIn[i];
 			// value of current input pixel
 			int v = (((pixel >> 16) & 0xff) + ((pixel >> 8) & 0xff) + (pixel & 0xff)) / 3;
-			int ghost = (int) (255 - (1 - fade) * (255 - values[i])); // faded value of prev input
+			int ghost = 255 - (int) ((1 - fade) * (255 - values[i])); // faded value of prev input
 			if (ghost < v) {
 				pixelsOut[i] = (ghost << 16) | (ghost << 8) | ghost; // grey
 				values[i] = ghost;
