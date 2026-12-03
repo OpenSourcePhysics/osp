@@ -50,12 +50,12 @@ public class XML {
 	private static String defaultName = "osp10.dtd"; //$NON-NLS-1$
 	private static ClassLoader classLoader;
 
-	private static final String CDATA_TAG = "![CDATA[";
-	private static final String CDATA_PRE = "<" + CDATA_TAG;
-	private static final String CDATA_POST = "]]>"; //$NON-NLS-1$
-
 	private final static char TAG_START = '<';
 	private final static char TAG_END = '>';
+	private static final String CDATA_TAG = "![CDATA[";
+	private static final String CDATA_PRE = TAG_START + CDATA_TAG;
+	private static final String CDATA_END = "]]";
+	private static final String CDATA_POST = CDATA_END + TAG_END;
 
 	// added by W. Christian
 	static {
@@ -763,8 +763,7 @@ public class XML {
 	public static String readNextTag(PushbackReader input, String tagName, int maxChar) throws IOException {
 		int i = 0;
 		out: while (true) {
-			i = readToTargetChar(input, TAG_START, maxChar - i, null);
-			if (i == -1)
+			if ((i = readToTargetChar(input, TAG_START, maxChar - i, null)) == -1)
 				return null;
 			if (tagName == null)
 				break;
@@ -810,7 +809,7 @@ public class XML {
 	 * @return next tag or null if there is no next tag
 	 */
 	public static String peekNextTag(PushbackReader input) throws IOException {
-		if (readToTargetChar(input, TAG_START, 1000, null) == -1)
+		if (readToTargetChar(input, TAG_START, 1000, null) < 0)
 			return null;
 		String tag = peekTag(input, 20);
 		input.unread('<');
@@ -848,7 +847,7 @@ public class XML {
 	 * @param target
 	 * @param maxChar
 	 * @param sb
-	 * @return
+	 * @return number of characters added to sb
 	 * @throws IOException
 	 */
 	private static int readToTargetChar(PushbackReader input, int target, int maxChar, StringBuffer sb)
@@ -867,58 +866,80 @@ public class XML {
 
 	public static String readNonStringValue(PushbackReader input) throws IOException {
 		StringBuffer sb = new StringBuffer();
-		int i = readToTargetChar(input, TAG_START, Integer.MAX_VALUE, sb);
-		input.unread(TAG_START);
-		return (i == -1 ? null : sb.toString());
-	}
-
-	public static String readStringValue(PushbackReader input) throws IOException {
-		StringBuffer sb = new StringBuffer();
-		int i = 0;
-		int pt0 = -1, pt1 = -1, pt00 = 0;
-		while (i >= 0) {
-			i = readToTargetChar(input, TAG_START, Integer.MAX_VALUE, sb);
-			if (i == -1)
-				break;
-			boolean skipOpen = (peek(input) == '!');
-			if (skipOpen) {
-				skipOpen = peekTag(input, 8).equals(CDATA_TAG);
-			}
-
-			// check for PRE...POST
-			if (pt0 < 0) {
-				// check for the first PRE
-				pt0 = sb.indexOf(CDATA_PRE, pt00);
-			}
-			if (pt0 >= 0) {
-				// have PRE, now check for closest POST
-				pt1 = sb.indexOf(CDATA_POST, pt0 + 9);
-				if (pt1 < pt0) {
-					// still in CDATA
-					skipOpen = true;
-				} else {
-					// remove PRE and POST
-					sb.replace(pt1, pt1 + 3, "").replace(pt0, pt0 + 9, "");
-					// update pointers, now searching only after this text
-					pt00 = pt1 - 9;
-					pt0 = pt1 = -1;
-				}
-			}
-			if (skipOpen) {
-				// still in <!CDATA
-				sb.append(TAG_START);
-				// don't unread this one, go to the next '<'
-				continue;
-			}
-			// we have no PRE, so this is the the '<' we are looking for
-			break;
-		}
-		if (i == -1)
+		if (readToTargetChar(input, TAG_START, Integer.MAX_VALUE, sb) < 0)
 			return null;
 		input.unread(TAG_START);
 		return sb.toString();
 	}
 
+	/**
+	 * 
+	 * Removes CDATA serialization indicators in an XML value <xxxx>value</xxxx> A
+	 * streamlined algorithm for using a PushbackReader and a StringBuffer to peek
+	 * for a "<![CDATA[" PRE code and its nearest "]]>" POST code and collect only
+	 * the characters outside these tags.
+	 * 
+	 * 1) Read until EOF or a "<" is found.
+	 * 
+	 * 2) Return null if EOF or peek to see if this is "<![CDATA[".
+	 * 
+	 * 3) If not "<![CDATA[" goto 8.
+	 * 
+	 * 4) Read until EOF or a ">" is found.
+	 * 
+	 * 5) Return null if EOF or check to see if "]]>" was read.
+	 * 
+	 * 6) If "]]>" was read, then remove "]]", otherwise add the ">" and goto 4.
+	 * 
+	 * 7) Goto 1.
+	 * 
+	 * 8) unread the "<" and return the remaining string.
+	 * 
+	 * The basis for the algorithm is that once "<![CDATA[" is found in a string, it
+	 * MUST be followed by a "]]>" somewhere, or this is an error condition
+	 * "unterminated XML value"
+	 * 
+	 * Any sequence of ...>...PRE--POST...PRE--POST...<... can be handled.
+	 * 
+	 * The algorithm is UTF-8 safe provided the underlying stream has been opened as
+	 * UTF-8.
+	 * 
+	 * @param input the PushbackReader positioned at the start of the value
+	 * @return the cleaned string, or null if the CDATA block is not terminated
+	 * @throws IOException
+	 * @author Bob Hanson
+	 */
+	public static String readStringValue(PushbackReader input) throws IOException {
+		StringBuffer sb = new StringBuffer();
+		boolean eof = false;
+		// 1,2,3
+		while (!(eof = (readToTargetChar(input, TAG_START, Integer.MAX_VALUE, sb) < 0))
+				&& peek(input) == '!' && peekTag(input, 8).equals(CDATA_TAG)
+				) {
+			input.skip(8);
+			// 4, 5, 6
+			int nCharsAdded = 0;
+			while (!(eof = ((nCharsAdded = readToTargetChar(input, TAG_END, Integer.MAX_VALUE, sb)) < 0))
+					&& (nCharsAdded < 2 || !endsCDATA(sb))) {
+				sb.append(TAG_END);
+			}
+			if (eof)
+				break;
+			sb.setLength(sb.length() - 2);
+			// 7
+		}
+		if (eof)
+			return null;
+		// 8
+		input.unread(TAG_START);
+		return sb.toString();
+	}
+
+	private static boolean endsCDATA(StringBuffer sb) {
+		int n = sb.length();
+		return n >= 2  && sb.charAt(--n) == ']' && sb.charAt(--n) == ']';
+	}
+	
 }
 
 /*
