@@ -824,7 +824,8 @@ public class OSPRuntime {
 	 */
 	private static AsyncFileChooser chooser;
 
-	public final static int WEB_CONNECTED_TEST_JAVA_TIMEOUT_MS = 1000;
+	public final static int WEB_CONNECTED_TEST_JAVA_CONNECT_TIMEOUT_MS = 1000;
+	public final static int WEB_CONNECTED_TEST_JAVA_READ_TIMEOUT_MS = 1000;
 	public final static int WEB_CONNECTED_TEST_JS_TIMEOUT_MS = 1000;
 //	public final static String WEB_CONNECTED_TEST_URL = "https://www.compadre.org/osp/services/REST/osp_tracker.cfm?verb=Identify";
 	public final static String WEB_CONNECTED_TEST_URL = "https://opensourcephysics.github.io/tracker-website/css/library.css";
@@ -2302,7 +2303,7 @@ public class OSPRuntime {
 				if (working)
 					myThread = Thread.currentThread();
 				String name = myName + (working ? "(async;working)" : "(done)");
-				System.err.println("\nOSPRuntime " + myThread + "\n" + name);
+				System.err.println("OSPRuntime thread " + name);
 				myThread.setName(name);
 				if (!working)
 					myThread = null;
@@ -2329,7 +2330,7 @@ public class OSPRuntime {
 				if (working)
 					myThread = Thread.currentThread();
 				String name = myName + (working ? "(working)" : "(done)");
-				System.err.println("\nOSPRuntime " + myThread + "\n" + name);
+				System.err.println("OSPRuntime thread " + name);
 				myThread.setName(name);
 				if (!working)
 					myThread = null;

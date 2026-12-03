@@ -899,12 +899,12 @@ public class LibraryTreeNode extends DefaultMutableTreeNode implements Comparabl
 					}
 				} catch (Exception ignore) {
 				}
-				setMyThread(false);
 			});
 		}
 
 		@Override
 		protected void done() {
+			setMyThread(false);
 			// fires too early for asynchronous file loading
 		}
 	}

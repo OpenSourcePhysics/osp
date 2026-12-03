@@ -410,7 +410,6 @@ class LibraryTreePanel extends JPanel {
 			if (ResourceLoader.isHTTP(path)) {
 				String uriPath = ResourceLoader.getURIPath(path);
 				available = ResourceLoader.isURLAvailable(uriPath);
-//				available = browser.isWebConnected(null);
 				if (!available) {
 					available = (isCollection ? ResourceLoader.getSearchCacheFile(path)
 							: ResourceLoader.getOSPCacheFile(path, node.record.getProperty(LibraryBrowser.PROPERTY_RECORD_DOWNLOAD_NAME)))
@@ -1919,7 +1918,6 @@ class LibraryTreePanel extends JPanel {
 			@Override
 			protected void done() {
 				if (!OSPRuntime.isJS) {
-					System.err.println("done " + "LibraryTreeNodeWorker " + Thread.currentThread().getName());
 					setMyThread(false);
 				}
 			}
