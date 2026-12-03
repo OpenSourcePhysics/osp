@@ -311,7 +311,7 @@ public final class XMLPropertyElement extends XMLNode implements XMLProperty {
 		while (it.hasNext()) {
 			Object next = it.next();
 			hasChildren = hasChildren || (next instanceof XMLProperty);
-			xml.append(type == TYPE_STRING ? XML.encodeCDATA((String) next) : next);
+			xml.append(type == TYPE_STRING ? XML.XMLParser.encodeCDATA((String) next) : next);
 		}
 		// write the closing tag
 		if (hasChildren) {

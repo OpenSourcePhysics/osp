@@ -57,24 +57,24 @@ public interface XMLControl extends Control, XMLProperty {
   /**
    * Reads the control from an xml document with the specified name.
    *
-   * @param name the name
+   * @param fileName the name
    * @return the full name of the opened document or null if failed
    */
-  public String read(String name);
+  public String read(String fileName);
 
   /**
    * Reads the control from a Reader.
    *
    * @param reader the Reader
    */
-  public void read(Reader reader);
+  public boolean read(Reader reader);
 
   /**
    * Reads the control from an xml string.
    *
    * @param xml the xml string
    */
-  public void readXML(String xml);
+  public boolean readXML(String xml);
 
   /**
    * Returns true if the most recent read operation failed.
