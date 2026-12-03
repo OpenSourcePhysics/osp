@@ -68,7 +68,6 @@ import javax.swing.JToolBar;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import javax.swing.TransferHandler;
 import javax.swing.WindowConstants;
@@ -152,7 +151,7 @@ public class LibraryBrowser extends JPanel {
 	protected final Library library = new Library();
 	protected final LibraryHistory history = new LibraryHistory();
 
-	private final LibraryWorker worker = new LibraryWorker();
+	private final LibraryWorkerManager workerManager = new LibraryWorkerManager();
 	private static Map<String, LibraryResource> searchResourceMap; // path to resource
 	private TreeMap<String, String> searchPathMap; // name to path
 	private static boolean isSearchMapLoaded = false;
@@ -1286,7 +1285,7 @@ public class LibraryBrowser extends JPanel {
 	    			return;
 	    		searchField.selectAll();
 	    		searchField.setBackground(Color.white);
-				worker.startSearch(searchTerm);
+				workerManager.startSearch(searchTerm);
 			}
 		};
 		searchLabel = new JLabel();
@@ -1539,7 +1538,7 @@ public class LibraryBrowser extends JPanel {
 		window.addWindowListener(new WindowAdapter() {
 			@Override
 			public void windowOpened(WindowEvent e) {
-				worker.startLibararyLoader();
+				workerManager.startLibararyLoader();
 			}
 		});
 		messageButton = new JButton();
@@ -1717,6 +1716,9 @@ public class LibraryBrowser extends JPanel {
 		if (path == null)
 			return false;
 		File cachedFile = ResourceLoader.getSearchCacheFile(path);
+		System.err.println("LB.addTabAndExecute " + treePath + path);
+
+		
 		boolean isCachePath = (!history.haveMetadataLoaderListener && cachedFile.exists());
 		boolean[] isDialogShown = new boolean[] { false };
 		if (!isCachePath && ResourceLoader.isHTTP(path) && !isWebConnected(isDialogShown)
@@ -1728,7 +1730,7 @@ public class LibraryBrowser extends JPanel {
 			}
 			return false;
 		}
-		worker.startTabLoading(path, -1, treePath, listener);
+		workerManager.startTabLoading(path, -1, treePath, listener);
 		return true;
 	}
 
@@ -2670,7 +2672,7 @@ public class LibraryBrowser extends JPanel {
 	 * Shows a dialog for the user to choose search targets.
 	 */
 	private void chooseSearchTargets() {
-		worker.loadSearchPathMap();
+		workerManager.loadSearchPathMap();
 		boolean firstTime = searchTargetChooser == null;
 		if (firstTime) {
 			searchTargetChooser = new ListChooser(
@@ -2710,7 +2712,7 @@ public class LibraryBrowser extends JPanel {
 	 * @return a set of searchable resources
 	 */
 	protected Set<LibraryResource> getSearchTargets() {
-		worker.loadSearchResourceMap();
+		workerManager.loadSearchResourceMap();
 		Set<LibraryResource> searchTargets = new TreeSet<LibraryResource>();
 		Set<String> set = library.getNoSearchSet();
 		if (searchResourceMap != null) {
@@ -2926,7 +2928,7 @@ public class LibraryBrowser extends JPanel {
 		}
 		LibraryTreePanel treePanel = getTreePanel(index);
 		String path = LibraryComPADRE.getCollectionPath(treePanel.pathToRoot, primaryOnly);
-		worker.startTabLoading(path, index, null, null);
+		workerManager.startTabLoading(path, index, null, null);
 		return true;
 	}
 
@@ -2991,6 +2993,7 @@ public class LibraryBrowser extends JPanel {
 	}
 
 	public void loadMyLocalLibrary() {
+		System.err.println("LB loadMyLibrary");
 		library.load(history.libraryPath);
 		history.localLibraryLoaded = true;
 		history.setOSPFileChooserDir();
@@ -3359,7 +3362,7 @@ public class LibraryBrowser extends JPanel {
 
 	
 	protected TreeMap<String, String> getSearchPathMap() {
-		worker.loadSearchPathMap();
+		workerManager.loadSearchPathMap();
 		return searchPathMap;
 	}
 
@@ -3379,33 +3382,38 @@ public class LibraryBrowser extends JPanel {
 	 * @author hanso
 	 *
 	 */
-    private class LibraryWorker {
+    private class LibraryWorkerManager {
 
 		private void startLibararyLoader() {
+			System.err.println("LB start initialized worker");
 			new LibraryInitializationWorker().execute();
 		}
 
     	private void startSearch(String searchTerm) {
+			System.err.println("LB start search worker");
     		new LibrarySearchWorker(searchTerm).execute();
     	}
     	
     	private void startTabLoading(String path, int index, List<String> treePath, PropertyChangeListener listener) {
+			System.err.println("LB start tab worker " + treePath + " " + path);
     		new LibraryTabWorker(path, index, treePath, listener).execute();
     	}
 
     	/**
     	 * A SwingWorker class to load the Library at startup.
     	 */
-    	class LibraryInitializationWorker extends SwingWorker<Library, Object> {
+    	class LibraryInitializationWorker extends OSPRuntime.OSPWorker<Library, Object> {
 
     		@Override
     		public Library doInBackground() {
-    			Thread.currentThread().setName("LibraryInitializationWorker");
+				setMyThread(true);
     			if (history.libraryPath == null)
     				return library;
     			Runnable webChecker = new Runnable() {
     				@Override
     				public void run() {
+    					System.err.println("LB webChecker");
+
     					boolean[] isDialogShown = new boolean[] { false };
     					if (!isWebConnected(isDialogShown)) {
     						if (!isDialogShown[0]
@@ -3433,7 +3441,6 @@ public class LibraryBrowser extends JPanel {
     		@Override
     		protected void done() {
     			try {
-//    				Library library = get();
     				// add previously open tabs not available for loading in doInBackground method
     				// but NOT when refreshing DL search data (non-null metadataLoaderListener)
     				String[] paths = history.getOpenTabPaths();
@@ -3449,11 +3456,11 @@ public class LibraryBrowser extends JPanel {
     			}
     			refreshCollectionsMenu();
     			refreshRecentMenu();
-    			Thread.currentThread().setName("LibraryInitializationWorker(done)");
+				setMyThread(false);
     		}
     	}
 
-		private class LibrarySearchWorker extends SwingWorker<LibraryTreeNode, Object> {
+		private class LibrarySearchWorker extends OSPRuntime.OSPWorker<LibraryTreeNode, Object> {
     		private String searchTerm;
 //    		private boolean useRPN = true;
     		private boolean doLog;
@@ -3471,7 +3478,7 @@ public class LibraryBrowser extends JPanel {
 
     		@Override
     		public LibraryTreeNode doInBackground() {
-    			Thread.currentThread().setName("LibrarySearchWorker");
+				setMyThread(true);
     			return searchFor(searchTerm.trim(), getSearchTargets());
     		}
 
@@ -4216,7 +4223,7 @@ public class LibraryBrowser extends JPanel {
     				if (!control.failedToRead() && LibraryResource.class.isAssignableFrom(control.getObjectClass())) {
     					LibraryCollection collection = (LibraryCollection) control.loadObject(null);
     					collection.collectionPath = path;
-    					worker.addSearchResource(collection);
+    					workerManager.addSearchResource(collection);
     				}
     			}
     		}
@@ -4362,23 +4369,25 @@ public class LibraryBrowser extends JPanel {
     	/**
     	 * A SwingWorker class to load tabs.
     	 */
-    	private class LibraryTabWorker extends SwingWorker<LibraryTreePanel, Object> {
+    	private class LibraryTabWorker extends OSPRuntime.OSPWorker<LibraryTreePanel, Object> {
 
-    		String path;
     		int index;
     		List<String> treePath;
+    		String path;
+
 
     		LibraryTabWorker(String pathToAdd, int tabIndex, List<String> treePath, PropertyChangeListener listener) {
     			path = pathToAdd;
     			index = tabIndex;
     			this.treePath = treePath;
+				System.err.println("LB LibraryTabWorker for  " + treePath);
         		if (listener != null)
         			addPropertyChangeListener(listener);
     		}
 
     		@Override
     		public LibraryTreePanel doInBackground() {
-    			Thread.currentThread().setName("LibraryTabWorker");
+				setMyThread(true);
     			setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
     			String realPath = path;
     			File cachedFile = ResourceLoader.getSearchCacheFile(path);
@@ -4503,7 +4512,7 @@ public class LibraryBrowser extends JPanel {
     			} catch (Exception ignore) {
     			}
     			setCursor(Cursor.getDefaultCursor());
-    			Thread.currentThread().setName("LibraryTabWorker(done)");
+				setMyThread(false);
     		}
     	}
     	
@@ -4545,4 +4554,6 @@ public class LibraryBrowser extends JPanel {
 		setMessage(message, Color.YELLOW);
 		setComandButtonEnabled(false);
 	}
+	
+
 }

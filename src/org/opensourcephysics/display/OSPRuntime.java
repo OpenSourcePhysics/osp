@@ -66,6 +66,7 @@ import javax.swing.JOptionPane;
 import javax.swing.KeyStroke;
 import javax.swing.LookAndFeel;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import javax.swing.TransferHandler;
 import javax.swing.UIManager;
@@ -87,6 +88,7 @@ import javajs.api.JSUtilI;
 import javajs.async.Assets;
 import javajs.async.AsyncDialog;
 import javajs.async.AsyncFileChooser;
+import javajs.async.AsyncSwingWorker;
 import javajs.async.SwingJSUtils.Timeout;
 
 /**
@@ -2280,6 +2282,60 @@ public class OSPRuntime {
 			return false;
 		}
 
+	}
+
+	abstract static public class OSPAsyncWorker extends AsyncSwingWorker {
+
+		public OSPAsyncWorker(Component owner, String title, int delayMillis, int min, int max) {
+			super(owner, title, delayMillis, min, max);
+			myName = getClass().getSimpleName();
+			myName = myName.substring(myName.lastIndexOf("$") + 1);
+		}
+
+		Thread myThread;
+		String myName;
+		
+		public boolean canceled;
+		
+		public void setMyThread(boolean working) {
+			if (!isJS) {
+				if (working)
+					myThread = Thread.currentThread();
+				String name = myName + (working ? "(async;working)" : "(done)");
+				System.err.println("\nOSPRuntime " + myThread + "\n" + name);
+				myThread.setName(name);
+				if (!working)
+					myThread = null;
+			}
+		}
+	
+	}
+
+	abstract static public class OSPWorker<T,U> extends SwingWorker<T,U> {
+	
+		Thread myThread;
+		String myName;
+		
+		public boolean canceled;
+		
+		public OSPWorker() {			
+			myName = getClass().getSimpleName();
+			myName = myName.substring(myName.lastIndexOf("$") + 1);
+			
+		}
+	
+		public void setMyThread(boolean working) {
+			if (!isJS) {
+				if (working)
+					myThread = Thread.currentThread();
+				String name = myName + (working ? "(working)" : "(done)");
+				System.err.println("\nOSPRuntime " + myThread + "\n" + name);
+				myThread.setName(name);
+				if (!working)
+					myThread = null;
+			}
+		}
+	
 	}
 
 	/**
