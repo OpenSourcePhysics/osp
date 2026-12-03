@@ -572,7 +572,7 @@ public class TemplateMatcher {
 			match = new BufferedImage(wTemplate, hTemplate, BufferedImage.TYPE_INT_ARGB);
 		}
 		int[] matchPixels = getPixels(match);
-		transferPixels(getPixels(target), x + 1, y + 1, wTarget, matchPixels, wTemplate);
+		transferPixels(getPixels(target), x + trimLeft, y + trimTop, wTarget, matchPixels, wTemplate);
 		for (int i = matchPixels.length; --i >= 0;) {
 			matchPixels[i] = getValue(isPixelTransparent[i] ? 0 : 255, matchPixels[i]);
 		}
