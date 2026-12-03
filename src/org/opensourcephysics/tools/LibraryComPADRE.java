@@ -290,6 +290,7 @@ public class LibraryComPADRE {
 
 		} catch (Exception e) {
 			OSPLog.debug("LibraryComPADRE exception " + e.getMessage());
+			onNothingNew.run();
 		}
 
 	}
