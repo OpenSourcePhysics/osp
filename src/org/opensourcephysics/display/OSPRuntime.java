@@ -2293,7 +2293,7 @@ public class OSPRuntime {
 		}
 
 		Thread myThread;
-		String myName;
+		protected String myName;
 		
 		public boolean canceled;
 		
