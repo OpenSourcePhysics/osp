@@ -4,8 +4,10 @@ import org.opensourcephysics.controls.XMLControlElement;
 
 public class Cdata {
     public static void main(String[] args) {
+    	
         String[][] values = {
                 {"terminator", "x]]></property>y"},
+                {"unicode", " a<!\u3456test>"},
             {"marker", "a<![CDATA[b"},
             {"multiline", "note]]></property>\n<property name=\"injected\" type=\"int\">7</property>\nend"},
             {"after", "kept"},

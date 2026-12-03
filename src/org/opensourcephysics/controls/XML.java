@@ -876,7 +876,6 @@ public class XML {
 		StringBuffer sb = new StringBuffer();
 		int i = 0;
 		int pt0 = -1, pt1 = -1, pt00 = 0;
-
 		while (i >= 0) {
 			i = readToTargetChar(input, TAG_START, Integer.MAX_VALUE, sb);
 			if (i == -1)
@@ -885,30 +884,24 @@ public class XML {
 			if (skipOpen) {
 				skipOpen = peekTag(input, 8).equals(CDATA_TAG);
 			}
-			if (pt1 > pt0) {
-				// remove PRE and POST
-				sb.replace(pt1, pt1 + 3, "").replace(pt0, pt0 + 9, "");
-				// update pointers, now starting only after this text
-				pt00 = pt1 - 9;
-				pt0 = pt1 = -1;
-				// start here again, as this may be the end,
-				// but may not be, because we may already be in another PRE..POST
-			} else {
-				// check for PRE...POST
-				if (pt0 < 0) {
-					// check for PRE
-					pt0 = sb.indexOf(CDATA_PRE, pt00);
-				}
-				if (pt0 >= 0) {
-					// have PRE, now check for POST
-					pt1 = sb.indexOf(CDATA_POST, pt0 + 9);
-					if (pt1 > pt0) {
-						// start here again
-						input.unread(TAG_START);
-						continue;
-					}
+
+			// check for PRE...POST
+			if (pt0 < 0) {
+				// check for the first PRE
+				pt0 = sb.indexOf(CDATA_PRE, pt00);
+			}
+			if (pt0 >= 0) {
+				// have PRE, now check for closest POST
+				pt1 = sb.indexOf(CDATA_POST, pt0 + 9);
+				if (pt1 < pt0) {
 					// still in CDATA
 					skipOpen = true;
+				} else {
+					// remove PRE and POST
+					sb.replace(pt1, pt1 + 3, "").replace(pt0, pt0 + 9, "");
+					// update pointers, now searching only after this text
+					pt00 = pt1 - 9;
+					pt0 = pt1 = -1;
 				}
 			}
 			if (skipOpen) {
