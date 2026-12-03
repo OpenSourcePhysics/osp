@@ -403,23 +403,7 @@ class LibraryTreePanel extends JPanel {
 	}
 
 	private void setCommandField(LibraryTreeNode node, String path, boolean isCollection) {
-		// if not the root, check to see if resource is available
-		browser.setCommandFieldText(path);
-		boolean available = node.isRoot();
-		if (path != null && !available) {
-			if (ResourceLoader.isHTTP(path)) {
-				String uriPath = ResourceLoader.getURIPath(path);
-				available = ResourceLoader.isURLAvailable(uriPath);
-				if (!available) {
-					available = (isCollection ? ResourceLoader.getSearchCacheFile(path)
-							: ResourceLoader.getOSPCacheFile(path, node.record.getProperty(LibraryBrowser.PROPERTY_RECORD_DOWNLOAD_NAME)))
-									.exists();
-				}
-			} else {
-				available = ResourceLoader.getResourceZipURLsOK(ResourceLoader.getURIPath(path)) != null;
-			}
-		}
-		browser.setCommandField(path, node.isRoot(), available);
+		browser.setCommandFieldForNode(node, path, isCollection);
 	}
 
 	private void showEditorData(LibraryTreeNode node, boolean isCollection) {
@@ -2859,18 +2843,23 @@ class LibraryTreePanel extends JPanel {
 		}
 	}
 
-	//////////////unimplemented code///////////
-	
-	
-	/**
-	 *  called by refresh button  -- what is it supposed to do?
-	 */
-	protected void refreshSelectedNode() {
-		// TODO Auto-generated method stub
+	////////////// unimplemented code///////////
 
-	}
+// added briefly and removed in 2019 by Doug
+// commit fb438ff89f996942a678ec1a2dfca4dc473a4238
+// but then removed shortly thereafter
+// all references to this removed 2026.12.03 BH	
+//	/**
+//	 * Refreshes the display of the selected node.
+//	 */
+//	public void refreshSelectedNode() {
+//		LibraryTreeNode node = getSelectedNode();
+//		if (node != null) {
+//			showInfo(node);
+//		}
+//	}
 
-	public LibraryTreeNode addOrReplaceCollectionByName(String name) {
+	  public LibraryTreeNode addOrReplaceCollectionByName(String name) {
 		LibraryCollection root = (LibraryCollection) rootResource;
 		
 		// remove any child node with same name

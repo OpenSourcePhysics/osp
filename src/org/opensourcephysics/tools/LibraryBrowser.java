@@ -40,6 +40,7 @@ import java.util.Set;
 import java.util.Stack;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.zip.ZipEntry;
@@ -136,17 +137,15 @@ public class LibraryBrowser extends JPanel {
 	private static final int maxRecentCollectionSize = 18;
 
 	private static final int width = 900, hight = 560;
-	
+
 	private static final TrackerDLFilter TRACKER_FILTER = new TrackerDLFilter();
 
 	/**
 	 * the only static variable field
 	 */
 	private static LibraryBrowser browser;
-	
-	private static String ospPath;
 
-	
+	private static String ospPath;
 
 	protected final Library library = new Library();
 	protected final LibraryHistory history = new LibraryHistory();
@@ -155,7 +154,6 @@ public class LibraryBrowser extends JPanel {
 	private static Map<String, LibraryResource> searchResourceMap; // path to resource
 	private TreeMap<String, String> searchPathMap; // name to path
 	private static boolean isSearchMapLoaded = false;
-
 
 	/**
 	 * A JFrame was supplied or made here
@@ -170,7 +168,7 @@ public class LibraryBrowser extends JPanel {
 	 * either frame or externalDialog; never null
 	 */
 	private Window window;
-	
+
 	private LibraryManager libraryManager;
 
 	private FilesAndFoldersFilter filesAndFoldersFilter = new FilesAndFoldersFilter();
@@ -178,7 +176,7 @@ public class LibraryBrowser extends JPanel {
 	private JMenuBar menubar;
 
 	private Action commandAction, searchAction, openRecentAction, downloadAction;
-	private PropertyChangeListener treePanelListener; 
+	private PropertyChangeListener treePanelListener;
 	private ActionListener loadCollectionAction;
 
 	private Timer searchTimer;
@@ -216,13 +214,11 @@ public class LibraryBrowser extends JPanel {
 	private boolean textChanged;
 	private boolean webConnected = OSPRuntime.isJS;
 	private boolean checkedWebConnection = OSPRuntime.isJS;
-	
 
 	private final Object lock = new Object();
-	
-	
+
 	/**
-	 * Common entrance point. 
+	 * Common entrance point.
 	 * 
 	 * Get the shared singleton browser, creating one if necessary.
 	 * 
@@ -240,9 +236,9 @@ public class LibraryBrowser extends JPanel {
 	}
 
 	/**
-	 * Alternative entrance point that 
-	 * can set or change the shared singleton browser in the provided JDialog or JFrame, or, if
-	 * none is given, in a shared JFrame.
+	 * Alternative entrance point that can set or change the shared singleton
+	 * browser in the provided JDialog or JFrame, or, if none is given, in a shared
+	 * JFrame.
 	 * 
 	 * Currently only used privately, with null
 	 * 
@@ -278,9 +274,9 @@ public class LibraryBrowser extends JPanel {
 	/**
 	 * Java only
 	 * 
-	 * get the libraryPath, and if the my_library.xml file does not exist, create it.
-	 * In addition, if my_collection.xml does not exist, then 
-	 * create it as well, and add it to my_library.xml.
+	 * get the libraryPath, and if the my_library.xml file does not exist, create
+	 * it. In addition, if my_collection.xml does not exist, then create it as well,
+	 * and add it to my_library.xml.
 	 * 
 	 * 
 	 * @return the path to the my_library.xml
@@ -595,8 +591,7 @@ public class LibraryBrowser extends JPanel {
 		LibraryTreePanel selected = getSelectedTreePanel();
 		if (selected != null)
 			selected.refreshEntryFields();
-		String recentCollectionPath = (OSPRuntime.isJS ? null
-				: getOSPPath() + RECENT_COLLECTION_NAME);
+		String recentCollectionPath = (OSPRuntime.isJS ? null : getOSPPath() + RECENT_COLLECTION_NAME);
 		for (int i = 0; i < tabbedPane.getTabCount(); i++) {
 			LibraryTreePanel treePanel = getTreePanel(i);
 			if (!treePanel.saveChanges(getTabTitle(i)))
@@ -714,7 +709,7 @@ public class LibraryBrowser extends JPanel {
 		space = BorderFactory.createEmptyBorder(0, 1, 0, 1);
 		buttonBorder = BorderFactory.createCompoundBorder(space, buttonBorder);
 	}
-	
+
 	protected Border getButtonBorder() {
 		return buttonBorder;
 	}
@@ -792,7 +787,7 @@ public class LibraryBrowser extends JPanel {
 	protected Library getLibrary() {
 		return library;
 	}
-	
+
 	/**
 	 * Gets the library manager for this browser.
 	 * 
@@ -955,47 +950,6 @@ public class LibraryBrowser extends JPanel {
 			return null;
 		});
 
-	}
-
-	/**
-	 * Loads a library resource from a given path.
-	 * 
-	 * @param path the path
-	 * @return the resource, or null if failed
-	 */
-	protected LibraryResource loadResource(String path) {
-		isResourcePathXML = false;
-
-		// BH moving this forward; Java was looking at an "https://..." file
-		// path to check if it was a directory?? SwingJS was allowing it to be a
-		// directory
-		if (LibraryComPADRE.isComPADREPath(path)) {
-			return LibraryComPADRE.getCollection(path);
-		}
-
-		boolean isHTTP = ResourceLoader.isHTTP(path);
-
-		// BH 2020.11.12 presumes file not https here
-		if (!isHTTP)
-			path = ResourceLoader.getNonURIPath(path);
-		// was first:
-		File targetFile = null;
-
-		targetFile = new File(path);
-		if (targetFile.isDirectory()) {
-			return createCollectionFromDirectory(targetFile, targetFile, TRACKER_FILTER);
-		}
-
-		if (!TRACKER_FILTER.accept(targetFile)) {
-			XMLControlElement control = (isHTTP ? new XMLControlElement(path) : new XMLControlElement(targetFile));
-			if (!control.failedToRead() && control.getObjectClass() != null
-					&& LibraryResource.class.isAssignableFrom(control.getObjectClass())) {
-				isResourcePathXML = true;
-				return (LibraryResource) control.loadObject(null);
-			}
-		}
-
-		return createResource(targetFile, targetFile.getParentFile(), TRACKER_FILTER);
 	}
 
 	/**
@@ -1280,11 +1234,11 @@ public class LibraryBrowser extends JPanel {
 		searchAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-	    		String searchTerm = searchField.getText().trim();
-	    		if (searchTerm.length() == 0)
-	    			return;
-	    		searchField.selectAll();
-	    		searchField.setBackground(Color.white);
+				String searchTerm = searchField.getText().trim();
+				if (searchTerm.length() == 0)
+					return;
+				searchField.selectAll();
+				searchField.setBackground(Color.white);
 				workerManager.startSearch(searchTerm);
 			}
 		};
@@ -1350,7 +1304,7 @@ public class LibraryBrowser extends JPanel {
 		treePanelListener = new PropertyChangeListener() {
 			@Override
 			public void propertyChange(PropertyChangeEvent e) {
-				//System.err.println("LibraryBroswer.propertyChange " + e.getPropertyName());
+				// System.err.println("LibraryBroswer.propertyChange " + e.getPropertyName());
 				switch (e.getPropertyName()) {
 				case PROPERTY_LIBRARY_EDITED:
 					// from LibraryTreePanel
@@ -1630,7 +1584,7 @@ public class LibraryBrowser extends JPanel {
 	private String getDownloadName(String name, LibraryResource record) {
 		String target = (record == null ? name : record.getAbsoluteTarget());
 		if (target.indexOf("document/ServeFile.cfm?") >= 0) { //$NON-NLS-1$
-			target = (record == null ? null : record.getProperty(PROPERTY_RECORD_DOWNLOAD_NAME)); //$NON-NLS-1$
+			target = (record == null ? null : record.getProperty(PROPERTY_RECORD_DOWNLOAD_NAME)); // $NON-NLS-1$
 			if (target != null)
 				return target;
 			name = name + ".zip";
@@ -1718,7 +1672,6 @@ public class LibraryBrowser extends JPanel {
 		File cachedFile = ResourceLoader.getSearchCacheFile(path);
 		System.err.println("LB.addTabAndExecute " + treePath + path);
 
-		
 		boolean isCachePath = (!history.haveMetadataLoaderListener && cachedFile.exists());
 		boolean[] isDialogShown = new boolean[] { false };
 		if (!isCachePath && ResourceLoader.isHTTP(path) && !isWebConnected(isDialogShown)
@@ -1775,17 +1728,24 @@ public class LibraryBrowser extends JPanel {
 				cachedFile.delete();
 			}
 			// reload the root resource or directory
-			LibraryResource resource = loadResource(treePanel.pathToRoot);
-			if (resource != null) {
-				boolean isXML = treePanel.pathToRoot.toLowerCase().endsWith(".xml");
-				treePanel.setRootResource(resource, treePanel.pathToRoot, treePanel.rootNode.isEditable(),
-						isXML);
-				refreshTabTitle(treePanel.pathToRoot, treePanel.rootResource);
-				// start background SwingWorker to load metadata and set up search database
-				treePanel.startMetadataWorker(null);
-				refreshGUI(false);
-				return;
-			}
+			String pathToRoot = treePanel.pathToRoot;
+			workerManager.loadResourceAsync(pathToRoot, new Consumer<Object>() {
+
+				@Override
+				public void accept(Object o) {
+					LibraryResource resource = (LibraryResource) o;
+					if (resource != null) {
+						boolean isXML = pathToRoot.toLowerCase().endsWith(".xml");
+						treePanel.setRootResource(resource, treePanel.pathToRoot, treePanel.rootNode.isEditable(),
+								isXML);
+						refreshTabTitle(pathToRoot, treePanel.rootResource);
+						// start background SwingWorker to load metadata and set up search database
+						treePanel.startMetadataWorker(null);
+						refreshGUI(false);
+						return;
+					}
+				}
+			});
 		} else if (node != null) {
 			treePanel.refreshNode(node);
 		}
@@ -1871,7 +1831,7 @@ public class LibraryBrowser extends JPanel {
 			item.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					addToCollections(treePanel.pathToRoot);
+					addToCollections(treePanel.pathToRoot, null);
 				}
 			});
 			popup.addSeparator();
@@ -1975,129 +1935,7 @@ public class LibraryBrowser extends JPanel {
 	}
 
 	protected void processTargetSelection(LibraryResource record, Object hint) {
-		if (record == null)
-			return;
-		String target = record.getAbsoluteTarget();
-		String uriPath = ResourceLoader.getURIPath(target);
-
-		// check for missing web targets
-		if (ResourceLoader.isHTTP(uriPath) && !ResourceLoader.isURLAvailable(uriPath)) {
-			new AsyncDialog().showMessageDialog(frame,
-					ToolsRes.getString("LibraryBrowser.Dialog.NoResources.File") + " \"" + XML.getName(target) + "\" "
-							+ ToolsRes.getString("LibraryBrowser.Dialog.NoResources.Message"),
-					ToolsRes.getString("LibraryBrowser.Dialog.NoResources.Title"), JOptionPane.WARNING_MESSAGE, (e) -> {
-					});
-			return;
-		}
-
-		String ext = (target == null ? "" : target.substring(target.indexOf('.') + 1).toLowerCase());
-		if (target != null) {
-			switch (ext) {
-			default:
-				if (!LibraryResource.URL_TYPE.equals(record.getType()))
-					break;
-				//$FALL-THROUGH$
-			case "pdf":
-			case "html":
-			case "htm":
-				setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-				OSPDesktop.displayURL(uriPath);
-				setCursor(Cursor.getDefaultCursor());
-				return;
-			case "xml":
-				if (record instanceof LibraryCollection)
-					open(target);
-				break;
-			}
-		}
-		// fire the event to TFrame and other listeners
-		String rtype = record.getType();
-		if (rtype.equals(LibraryResource.UNKNOWN_TYPE)) {
-			rtype = LibraryResource.getTypeFromPath(target, null);
-		}
-		if (getPropertyChangeListeners(PROPERTY_LIBRARY_TARGET).length > 0) {
-			switch (rtype) {
-			case LibraryResource.EJS_TYPE:
-			case LibraryResource.URL_TYPE:
-			case LibraryResource.COLLECTION_TYPE:
-				break;
-			default:
-				firePropertyChange(PROPERTY_LIBRARY_TARGET, hint, record); // $NON-NLS-1$
-				break;
-			}
-		} else {
-			// no listeners, so this is a stand-alone library browser
-				String encodedUrl = null;
-				switch (rtype) {
-				case LibraryResource.TRACKER_TYPE:
-				case LibraryResource.VIDEO_TYPE:
-				case LibraryResource.IMAGE_TYPE:
-					startupTracker(target);
-					break;
-				case LibraryResource.EJS_TYPE:
-					if (target == null)
-						break;
-					String tar = target;
-					String name = "&name=" + record.getName();
-					int n = target.indexOf("&name=");
-					if (n > 0) {
-						name = target.substring(n);
-						tar = target.substring(0, n);
-					}
-					encodedUrl = WEB_EJS + OSPRuntime.encodeURIComponent(tar + name);
-					break;
-				case LibraryResource.DATA_TYPE:
-					encodedUrl = DATATOOL_ONLINE + OSPRuntime.encodeURIComponent(target);
-					break;
-				case LibraryResource.URL_TYPE:
-					encodedUrl = DATATOOL_ONLINE + OSPRuntime.encodeURIComponent(target);
-					break;
-				}
-				if (encodedUrl != null)
-					OSPDesktop.displayURL(encodedUrl);
-		}
-
-		// if loading a local file from the recent collection, move the record to top
-		// (most recent)
-		if (hint == HINT_LOAD_RESOURCE) {
-			checkLoadLocalResource(record);
-		}
-	}
-
-	/**
-	 * Check to see if a targeted selection is a local TRZ file.
-	 * 
-	 * @param record
-	 */
-	private void checkLoadLocalResource(LibraryResource record) {
-		String recentCollectionPath = getOSPPath() + RECENT_COLLECTION_NAME;
-		String lctarget = record.getAbsoluteTarget().toLowerCase();
-		int index = getTabIndexFromPath(recentCollectionPath);
-		if (index < 0 || ResourceLoader.isHTTP(lctarget) || !ResourceLoader.isJarZipTrz(lctarget, false))
-			return;
-		LibraryCollection collection = getRecentCollection();
-		LibraryResource child = loadResource(record.getAbsoluteTarget());
-		if (child == null)
-			return;
-		// does collection already have resource with same target?
-		ArrayList<LibraryResource> resArray = collection.getResources();
-		String childTarget = child.getAbsoluteTarget();
-		LibraryResource out = null;
-		for (LibraryResource r : resArray) {
-			if (r.getAbsoluteTarget().equals(childTarget)) {
-				out = r;
-				break;
-			}
-		}
-		if (out != null)
-			collection.removeResource(out);
-		collection.insertResource(child, 0);
-
-		// name child before getting tree path??
-		String prevName = child.getName();
-		List<String> treePath = child.getTreePath(null);
-		child.setName(prevName);
-		getTreePanel(index).loadLocalCollectionMetadata(collection, treePath);
+		workerManager.processTargetSelectionAsyc(record, hint);
 	}
 
 	private void startupTracker(String target) {
@@ -2108,9 +1946,9 @@ public class LibraryBrowser extends JPanel {
 			launched = launchTrackerJar(trackerHome, target);
 		}
 		if (!launched) {
-				String encodedUrl = OSPRuntime.encodeURIComponent(target);
-				// OSPDesktop.displayURL(TRACKER_ONLINE + "\""+encodedUrl+"\"");
-				OSPDesktop.displayURL(TRACKER_ONLINE + encodedUrl);
+			String encodedUrl = OSPRuntime.encodeURIComponent(target);
+			// OSPDesktop.displayURL(TRACKER_ONLINE + "\""+encodedUrl+"\"");
+			OSPDesktop.displayURL(TRACKER_ONLINE + encodedUrl);
 		}
 	}
 
@@ -2121,28 +1959,28 @@ public class LibraryBrowser extends JPanel {
 	protected void setChooserDir(File file) {
 		history.setChooserDir(file.isDirectory() ? file.toString() : file.getParent());
 	}
-	
+
 	/**
 	 * 
-	 * LibraryHistory collects the three special library fields that are really "browser"
-	 * fields -- chooserDir, openTabPaths, and recentTabs --
-	 * which were formerly fields of Library.  
+	 * LibraryHistory collects the three special library fields that are really
+	 * "browser" fields -- chooserDir, openTabPaths, and recentTabs -- which were
+	 * formerly fields of Library.
 	 * 
-	 * These three fields are only written to XML if enabled == true. Which means 
+	 * These three fields are only written to XML if enabled == true. Which means
 	 * only from the exit() method.
 	 * 
-	 * The class is static and protected (package-limited). 
+	 * The class is static and protected (package-limited).
 	 * 
 	 *
 	 * 
 	 */
 	protected static class LibraryHistory {
-		
+
 		/**
 		 * only set true upon exit; checked in Library.save()
 		 */
 		private boolean enabled;
-		
+
 		private String chooserDir;
 		private String[] openTabPaths;
 		private final ArrayList<String> recentTabs = new ArrayList<String>();
@@ -2160,9 +1998,9 @@ public class LibraryBrowser extends JPanel {
 		protected void setEnabled(boolean b) {
 			enabled = b;
 		}
-		
+
 		protected void setOpenTabPaths(String[] paths) {
-				openTabPaths = paths;
+			openTabPaths = paths;
 		}
 
 		protected String[] getOpenTabPaths() {
@@ -2170,7 +2008,7 @@ public class LibraryBrowser extends JPanel {
 		}
 
 		protected void setChooserDir(String path) {
-				chooserDir = path;
+			chooserDir = path;
 		}
 
 		protected String getChooserDir() {
@@ -2230,7 +2068,7 @@ public class LibraryBrowser extends JPanel {
 		}
 
 	}
-	
+
 	protected void doCommand() {
 		if (!openButton.isEnabled())
 			return;
@@ -2491,7 +2329,7 @@ public class LibraryBrowser extends JPanel {
 		fileChooser.showOpenDialog(this, new Runnable() {
 
 			@Override
-			public void run() {				
+			public void run() {
 				File file = fileChooser.getSelectedFile();
 				if (file != null) {
 					setChooserDir(file);
@@ -2576,7 +2414,8 @@ public class LibraryBrowser extends JPanel {
 	}
 
 	private void setRefreshToolTip(boolean isRoot) {
-		refreshButton.setToolTipText(ToolsRes.getString(isRoot ? "LibraryBrowser.Tooltip.Reload" : "LibraryBrowser.Tooltip.Refresh")); //$NON-NLS-1$
+		refreshButton.setToolTipText(
+				ToolsRes.getString(isRoot ? "LibraryBrowser.Tooltip.Reload" : "LibraryBrowser.Tooltip.Refresh")); //$NON-NLS-1$
 	}
 
 	public Window getWindow() {
@@ -2667,7 +2506,6 @@ public class LibraryBrowser extends JPanel {
 		return path;
 	}
 
-
 	/**
 	 * Shows a dialog for the user to choose search targets.
 	 */
@@ -2675,11 +2513,9 @@ public class LibraryBrowser extends JPanel {
 		workerManager.loadSearchPathMap();
 		boolean firstTime = searchTargetChooser == null;
 		if (firstTime) {
-			searchTargetChooser = new ListChooser(
-					ToolsRes.getString("LibraryManager.Title.Search"),
+			searchTargetChooser = new ListChooser(ToolsRes.getString("LibraryManager.Title.Search"),
 					ToolsRes.getString("LibraryBrowser.Dialog.SearchTargets.Text") + ":", (JFrame) null, (e) -> {
-						Set<String> set = 
-						library.getNoSearchSet();
+						Set<String> set = library.getNoSearchSet();
 						set.clear();
 						for (int i = 0; i < searchTargetNames.size(); i++) {
 							String path = searchPathMap.get(searchTargetNames.get(i));
@@ -2687,8 +2523,7 @@ public class LibraryBrowser extends JPanel {
 								set.add(path);
 							}
 						}
-					}
-					);
+					});
 			searchTargetChooser.includeCancelButton(false);
 			searchTargetChooser.setIconImage(((ImageIcon) searchTargetIcon.getBaseIcon()).getImage());
 		}
@@ -2758,25 +2593,32 @@ public class LibraryBrowser extends JPanel {
 	 * 
 	 * @param path the path to the collection
 	 */
-	protected void addToCollections(String path) {
+	protected void addToCollections(String path, Runnable whenDone) {
 		if (library.containsPath(path, true)) {
 			return;
 		}
+		Consumer<String> addCollection = (proposedName) -> {
+			if (proposedName == null)
+				return;
+			if (proposedName.equals("")) { //$NON-NLS-1$
+				proposedName = XML.getName(path); // filename
+			}
+			library.addCollection(path, proposedName);
+			refreshCollectionsMenu();
+			refreshGUI();
+			if (whenDone != null)
+				whenDone.run();
+		};
 		String proposed = getTabTitle(path);
-		if (proposed == null) {
-			LibraryResource collection = loadResource(path);
-			if (collection != null)
-				proposed = collection.getName();
+		if (proposed != null) {
+			addCollection.accept(proposed);
+		} else {
+			workerManager.loadResourceAsync(path, (collection) -> {
+				if (collection != null) {
+				  addCollection.accept(((LibraryResource) collection).getName());
+				}
+			});
 		}
-		if (proposed == null)
-			return;
-		if (proposed.equals("")) { //$NON-NLS-1$
-			proposed = XML.getName(path); // filename
-		}
-
-		library.addCollection(path, proposed);
-		refreshCollectionsMenu();
-		refreshGUI();
 	}
 
 	/**
@@ -2905,7 +2747,8 @@ public class LibraryBrowser extends JPanel {
 	private static String getAboutLibraryBrowserText() {
 		String path = "/org/opensourcephysics/resources/tools/images/compadre_banner.jpg"; //$NON-NLS-1$
 		Resource res = ResourceLoader.getResource(path);
-		return (res == null ? "" : "<p align=\"center\"><img style=\"max-width:100%;height:auto\" src=\"" + res.getURL() + "\"></p>")
+		return (res == null ? ""
+				: "<p align=\"center\"><img style=\"max-width:100%;height:auto\" src=\"" + res.getURL() + "\"></p>")
 				+ "<div style=\"font-family:'Verdana';container-type:inline-size\"><h1 align=\"center\" style=\"font-size:min(2em,4cqw);white-space:nowrap\">Open Source Physics Library Browser</h1>"
 				+ "<p>Use the OSP Library Browser to browse online collections of Tracker projects, EJS simulations and other learning resources.</p><ul> <li>Open a collection by choosing from the Collections menu or entering a URL directly in the toolbar as with a web browser.</li>"
 				+ "<li>Collections are organized and displayed in a tree. Each tree node is a resource or sub-collection. Click a node to learn about the resource or double-click to download and/or open it in Tracker, EJS, DataTool or your web browser.</li>"
@@ -2931,7 +2774,6 @@ public class LibraryBrowser extends JPanel {
 		workerManager.startTabLoading(path, index, null, null);
 		return true;
 	}
-
 
 	/**
 	 * A class to display and handle actions for a ComPADRE tab title.
@@ -2970,10 +2812,9 @@ public class LibraryBrowser extends JPanel {
 		protected void doMouseClicked() {
 			boolean primaryOnly = (normalIcon == contractIcon);
 			if (processTabIconClicked(titleLabel.getText(), primaryOnly)) {
-				setIcons(primaryOnly ? expandIcon : contractIcon,
-						primaryOnly ? heavyExpandIcon : heavyContractIcon);
+				setIcons(primaryOnly ? expandIcon : contractIcon, primaryOnly ? heavyExpandIcon : heavyContractIcon);
 				iconLabel.setToolTipText(primaryOnly ? ToolsRes.getString("LibraryBrowser.Tooltip.Expand") : //$NON-NLS-1$
-				ToolsRes.getString("LibraryBrowser.Tooltip.Contract")); //$NON-NLS-1$
+						ToolsRes.getString("LibraryBrowser.Tooltip.Contract")); //$NON-NLS-1$
 			}
 		}
 
@@ -3131,10 +2972,11 @@ public class LibraryBrowser extends JPanel {
 	void setMetadataLoaderListener(PropertyChangeListener listener) {
 		history.webMetadataLoaderListener = listener;
 	}
-	
+
 	void fireTreePanelPropertyChange(String pathToRoot, File cacheFile) {
 		if (history.webMetadataLoaderListener != null) {
-			history.webMetadataLoaderListener.propertyChange(new PropertyChangeEvent(this, "cacheFile", null, cacheFile));
+			history.webMetadataLoaderListener
+					.propertyChange(new PropertyChangeEvent(this, "cacheFile", null, cacheFile));
 		}
 	}
 
@@ -3164,7 +3006,7 @@ public class LibraryBrowser extends JPanel {
 		return ospPath;
 	}
 
-    static void clearCache() {
+	static void clearCache() {
 		ResourceLoader.clearOSPCache(null, false);
 		LibraryTreePanel.clearMaps();
 	}
@@ -3326,41 +3168,6 @@ public class LibraryBrowser extends JPanel {
 
 	}
 
-	/**
-	 * Entry point when run as an independent application.
-	 * 
-	 * @param args String[] ignored
-	 */
-	public static void main(String[] args) {
-		LibraryBrowser browser = LibraryBrowser.getBrowser();
-		browser.addOSPLibrary(TRACKER_LIBRARY);
-		browser.addOSPLibrary(SHARED_LIBRARY);
-		browser.addComPADRECollection(LibraryComPADRE.EJS_SERVER_TREE + LibraryComPADRE.PRIMARY_ONLY);
-		browser.addComPADRECollection(LibraryComPADRE.TRACKER_SERVER_TREE + LibraryComPADRE.PRIMARY_ONLY);
-		if ((args != null) && (args.length > 0) && (args[0] != null)) {
-			browser.open(args[0]);
-		}
-		browser.exitOnClose = true;
-		Dimension dim = Toolkit.getDefaultToolkit().getScreenSize();
-		int x = (dim.width - browser.getBounds().width) / 2;
-		int y = (dim.height - browser.getBounds().height) / 2;
-		browser.setLocation(x, y);
-		browser.setVisible(true);
-	}
-
-	/**
-	 * Used by Tracker, but doesn't do anything
-	 */
-	public void refreshSelectedNode() {
-		OSPRuntime.trigger(1000, (e) -> {
-			LibraryTreePanel treePanel = getSelectedTreePanel();
-			if (treePanel != null) {
-				treePanel.refreshSelectedNode();
-			}
-		});
-	}
-
-	
 	protected TreeMap<String, String> getSearchPathMap() {
 		workerManager.loadSearchPathMap();
 		return searchPathMap;
@@ -3370,100 +3177,330 @@ public class LibraryBrowser extends JPanel {
 		isSearchMapLoaded = false;
 	}
 
+	public void notifyLoadingRecord(String message) {
+		setMessage(message, Color.YELLOW);
+		setComandButtonEnabled(false);
+	}
+
+	public void setCommandFieldForNode(LibraryTreeNode node, String path, boolean isCollection) {
+		// if not the root, check to see if resource is available
+		setCommandFieldText(path);
+		boolean available = node.isRoot();
+		if (path == null || available) {
+			setCommandField(path, node.isRoot(), available);
+		} else {
+			workerManager.setCommandAsync(node, path, isCollection, new Consumer<Object>() {
+
+				@Override
+				public void accept(Object available) {
+					setCommandField(path, node.isRoot(), ((Boolean) available).booleanValue());
+				}
+
+			});
+		}
+	}
+
+
 	/**
 	 * Collecting all the SwingWorkers here. These include:
 	 * 
-	 * LibraryInitializationWorker    - for faster start-up
+	 * LibraryInitializationWorker - for faster start-up
 	 * 
-	 * LibrarySearchWorker            - handles all asynchronous searching tasks
+	 * LibrarySearchWorker - handles all asynchronous searching tasks
 	 * 
-	 * LibraryTabWorker               - asynchronously loads the browser tabs 
+	 * LibraryTabWorker - asynchronously loads the browser tabs
 	 * 
-	 * @author hanso
+	 * LibraryWebWorker - handles a variety of selection options that require web interactions
+	 * 
+	 * @author Bob Hanson
 	 *
 	 */
-    private class LibraryWorkerManager {
+	private class LibraryWorkerManager {
 
 		private void startLibararyLoader() {
-			System.err.println("LB start initialized worker");
 			new LibraryInitializationWorker().execute();
 		}
 
-    	private void startSearch(String searchTerm) {
-			System.err.println("LB start search worker");
-    		new LibrarySearchWorker(searchTerm).execute();
-    	}
-    	
-    	private void startTabLoading(String path, int index, List<String> treePath, PropertyChangeListener listener) {
+		private void startSearch(String searchTerm) {
+			new LibrarySearchWorker(searchTerm).execute();
+		}
+
+		private void startTabLoading(String path, int index, List<String> treePath, PropertyChangeListener listener) {
 			System.err.println("LB start tab worker " + treePath + " " + path);
-    		new LibraryTabWorker(path, index, treePath, listener).execute();
-    	}
+			new LibraryTabWorker(path, index, treePath, listener).execute();
+		}
 
-    	/**
-    	 * A SwingWorker class to load the Library at startup.
-    	 */
-    	class LibraryInitializationWorker extends OSPRuntime.OSPWorker<Library, Object> {
+		public void setCommandAsync(LibraryTreeNode node, String path, boolean isCollection,
+				Consumer<Object> setAvailable) {
+			new LibraryWebWorker(node, path, isCollection, setAvailable).execute();
+		}
 
-    		@Override
-    		public Library doInBackground() {
+		public void processTargetSelectionAsyc(LibraryResource record, Object hint) {
+			new LibraryWebWorker(record, hint).execute();
+		}
+
+		public void loadResourceAsync(String pathToRoot, Consumer<Object> resourceRefresher) {
+			new LibraryWebWorker(pathToRoot, resourceRefresher).execute();
+		}
+
+		private class LibraryWebWorker extends OSPRuntime.OSPWorker<Void, Void> {
+
+			private String path;
+			private LibraryTreeNode node;
+			private Consumer<Object> consumer;
+			private boolean isCollection;
+			private boolean available;
+			private LibraryResource resource;
+			private String type;
+			private Object hint;
+
+			public LibraryWebWorker(LibraryResource record, Object hint) {
+				this.type = "openRecord";
+				this.resource = record;
+				this.hint = hint;
+			}
+
+			public LibraryWebWorker(String pathToRoot, Consumer<Object> resourceRefresher) {
+				type = "loadResource";
+				this.path = pathToRoot;
+				this.consumer = resourceRefresher;
+			}
+
+			public LibraryWebWorker(LibraryTreeNode node, String path, boolean isCollection,
+					Consumer<Object> setAvailable) {
+				type = "isAvailable";
+				this.node = node;
+				this.path = path;
+				this.isCollection = isCollection;
+				this.consumer = setAvailable;
+			}
+
+			@Override
+			public Void doInBackground() {
 				setMyThread(true);
-    			if (history.libraryPath == null)
-    				return library;
-    			Runnable webChecker = new Runnable() {
-    				@Override
-    				public void run() {
-    					System.err.println("LB webChecker");
+				switch (type) {
+				case "openRecord":
+					processTargetSelectionPvt(resource, hint);
+					break;
+				case "loadResource":
+					// refresh only
+					resource = loadResourcePvt(path);
+					break;
+				case "isAvailable":
+					available = checkResourceAvailableAsycWorker(node, path, isCollection);
+					break;
+				}
+				return null;
+			}
 
-    					boolean[] isDialogShown = new boolean[] { false };
-    					if (!isWebConnected(isDialogShown)) {
-    						if (!isDialogShown[0]
-    								&& ResourceLoader.showWebConnectionDialog() == ResourceLoader.WEB_CONNECTION_RETRY) {
-    							checkedWebConnection = false;
-    							ResourceLoader.clearWebTest();
-    							run();
-    						}
-    					}
-    				}
-    			};
-    			if (!ResourceLoader.isHTTP(history.libraryPath)) {
-    				// load library
-    				loadMyLocalLibrary();
-    				webChecker.run();
-    			} else {
-    				webChecker.run(); // check web connection first
-    				if (isWebConnected(null)) {
-    					library.load(history.libraryPath);
-    				}
-    			}
-    			return library;
-    		}
-
-    		@Override
-    		protected void done() {
-    			try {
-    				// add previously open tabs not available for loading in doInBackground method
-    				// but NOT when refreshing DL search data (non-null metadataLoaderListener)
-    				String[] paths = history.getOpenTabPaths();
-    				if (!history.haveMetadataLoaderListener && paths != null) {
-    					for (String path : paths) {
-    						boolean available = isWebConnected(null) && ResourceLoader.isHTTP(path);
-    						if (available) {
-    							addTabAndExecute(path, null, null);
-    						}
-    					}
-    				}
-    			} catch (Exception ignore) {
-    			}
-    			refreshCollectionsMenu();
-    			refreshRecentMenu();
+			@Override
+			protected void done() {
 				setMyThread(false);
-    		}
-    	}
+				switch (type) {
+				case "openRecord":
+					break;
+				case "loadResource":
+					consumer.accept(resource);
+					break;
+				case "isAvailable":
+					consumer.accept(Boolean.valueOf(available));
+					break;
+				}
+			}
+			
+			private void processTargetSelectionPvt(LibraryResource record, Object hint) {
+				if (record == null)
+					return;
+				String target = record.getAbsoluteTarget();
+				String uriPath = ResourceLoader.getURIPath(target);
+				// check for missing web targets
+				if (ResourceLoader.isHTTP(uriPath) && !ResourceLoader.isURLAvailable(uriPath)) {
+					new AsyncDialog().showMessageDialog(frame,
+							ToolsRes.getString("LibraryBrowser.Dialog.NoResources.File") + " \"" + XML.getName(target) + "\" "
+									+ ToolsRes.getString("LibraryBrowser.Dialog.NoResources.Message"),
+							ToolsRes.getString("LibraryBrowser.Dialog.NoResources.Title"), JOptionPane.WARNING_MESSAGE, (e) -> {
+							});
+					return;
+				}
+
+				String ext = (target == null ? "" : target.substring(target.indexOf('.') + 1).toLowerCase());
+				if (target != null) {
+					switch (ext) {
+					default:
+						if (!LibraryResource.URL_TYPE.equals(record.getType()))
+							break;
+						//$FALL-THROUGH$
+					case "pdf":
+					case "html":
+					case "htm":
+						setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+						OSPDesktop.displayURL(uriPath);
+						setCursor(Cursor.getDefaultCursor());
+						return;
+					case "xml":
+						if (record instanceof LibraryCollection)
+							open(target);
+						break;
+					}
+				}
+				// fire the event to TFrame and other listeners
+				String rtype = record.getType();
+				if (rtype.equals(LibraryResource.UNKNOWN_TYPE)) {
+					rtype = LibraryResource.getTypeFromPath(target, null);
+				}
+				if (getPropertyChangeListeners(PROPERTY_LIBRARY_TARGET).length > 0) {
+					switch (rtype) {
+					case LibraryResource.EJS_TYPE:
+					case LibraryResource.URL_TYPE:
+					case LibraryResource.COLLECTION_TYPE:
+						break;
+					default:
+						LibraryBrowser.this.firePropertyChange(PROPERTY_LIBRARY_TARGET, hint, record); // $NON-NLS-1$
+						break;
+					}
+				} else {
+					// no listeners, so this is a stand-alone library browser
+					String encodedUrl = null;
+					switch (rtype) {
+					case LibraryResource.TRACKER_TYPE:
+					case LibraryResource.VIDEO_TYPE:
+					case LibraryResource.IMAGE_TYPE:
+						startupTracker(target);
+						break;
+					case LibraryResource.EJS_TYPE:
+						if (target == null)
+							break;
+						String tar = target;
+						String name = "&name=" + record.getName();
+						int n = target.indexOf("&name=");
+						if (n > 0) {
+							name = target.substring(n);
+							tar = target.substring(0, n);
+						}
+						encodedUrl = WEB_EJS + OSPRuntime.encodeURIComponent(tar + name);
+						break;
+					case LibraryResource.DATA_TYPE:
+						encodedUrl = DATATOOL_ONLINE + OSPRuntime.encodeURIComponent(target);
+						break;
+					case LibraryResource.URL_TYPE:
+						encodedUrl = DATATOOL_ONLINE + OSPRuntime.encodeURIComponent(target);
+						break;
+					}
+					if (encodedUrl != null)
+						OSPDesktop.displayURL(encodedUrl);
+				}
+
+				// if loading a local file from the recent collection, move the record to top
+				// (most recent)
+				if (hint == HINT_LOAD_RESOURCE) {
+					checkLoadLocalResourcePvt(record);
+				}
+			}
+
+			/**
+			 * Check to see if a targeted selection is a local TRZ file.
+			 * 
+			 * @param record
+			 */
+			private void checkLoadLocalResourcePvt(LibraryResource record) {
+				String recentCollectionPath = getOSPPath() + RECENT_COLLECTION_NAME;
+				String lctarget = record.getAbsoluteTarget().toLowerCase();
+				int index = getTabIndexFromPath(recentCollectionPath);
+				if (index < 0 || ResourceLoader.isHTTP(lctarget) || !ResourceLoader.isJarZipTrz(lctarget, false))
+					return;
+				LibraryCollection collection = getRecentCollection();
+				LibraryResource child = loadResourcePvt(record.getAbsoluteTarget());
+				if (child == null)
+					return;
+				// does collection already have resource with same target?
+				ArrayList<LibraryResource> resArray = collection.getResources();
+				String childTarget = child.getAbsoluteTarget();
+				LibraryResource out = null;
+				for (LibraryResource r : resArray) {
+					if (r.getAbsoluteTarget().equals(childTarget)) {
+						out = r;
+						break;
+					}
+				}
+				if (out != null)
+					collection.removeResource(out);
+				collection.insertResource(child, 0);
+
+				// name child before getting tree path??
+				String prevName = child.getName();
+				List<String> treePath = child.getTreePath(null);
+				child.setName(prevName);
+				getTreePanel(index).loadLocalCollectionMetadata(collection, treePath);
+			}
+
+
+		}
+
+		/**
+		 * A SwingWorker class to load the Library at startup.
+		 */
+		class LibraryInitializationWorker extends OSPRuntime.OSPWorker<Library, Object> {
+
+			@Override
+			public Library doInBackground() {
+				setMyThread(true);
+				if (history.libraryPath == null)
+					return library;
+				Runnable webChecker = new Runnable() {
+					@Override
+					public void run() {
+						System.err.println("LB webChecker");
+
+						boolean[] isDialogShown = new boolean[] { false };
+						if (!isWebConnected(isDialogShown)) {
+							if (!isDialogShown[0] && ResourceLoader
+									.showWebConnectionDialog() == ResourceLoader.WEB_CONNECTION_RETRY) {
+								checkedWebConnection = false;
+								ResourceLoader.clearWebTest();
+								run();
+							}
+						}
+					}
+				};
+				if (!ResourceLoader.isHTTP(history.libraryPath)) {
+					// load library
+					loadMyLocalLibrary();
+					webChecker.run();
+				} else {
+					webChecker.run(); // check web connection first
+					if (isWebConnected(null)) {
+						library.load(history.libraryPath);
+					}
+				}
+				return library;
+			}
+
+			@Override
+			protected void done() {
+				try {
+					// add previously open tabs not available for loading in doInBackground method
+					// but NOT when refreshing DL search data (non-null metadataLoaderListener)
+					String[] paths = history.getOpenTabPaths();
+					if (!history.haveMetadataLoaderListener && paths != null) {
+						for (String path : paths) {
+							boolean available = isWebConnected(null) && ResourceLoader.isHTTP(path);
+							if (available) {
+								addTabAndExecute(path, null, null);
+							}
+						}
+					}
+				} catch (Exception ignore) {
+				}
+				refreshCollectionsMenu();
+				refreshRecentMenu();
+				setMyThread(false);
+			}
+		}
 
 		private class LibrarySearchWorker extends OSPRuntime.OSPWorker<LibraryTreeNode, Object> {
-    		private String searchTerm;
+			private String searchTerm;
 //    		private boolean useRPN = true;
-    		private boolean doLog;
+			private boolean doLog;
 
 //    		// static constants
 //    		private final static String AND = " AND "; //$NON-NLS-1$
@@ -3472,347 +3509,349 @@ public class LibraryBrowser extends JPanel {
 //    		private final static String CLOSING = ")"; //$NON-NLS-1$
 //
 
-    		public LibrarySearchWorker(String searchTerm) {
-    			this.searchTerm = searchTerm;
-    		}
+			public LibrarySearchWorker(String searchTerm) {
+				this.searchTerm = searchTerm;
+			}
 
-    		@Override
-    		public LibraryTreeNode doInBackground() {
+			@Override
+			public LibraryTreeNode doInBackground() {
 				setMyThread(true);
-    			return searchFor(searchTerm.trim(), getSearchTargets());
-    		}
+				return searchFor(searchTerm.trim(), getSearchTargets());
+			}
 
-    		@Override
-    		protected void done() {
-    			try {
-    				searchDone(searchTerm, get());
-    			} catch (Exception e) {
-    				OSPRuntime.beep("LibraryBrowser.Searcher failed " + e.getMessage());
-    			}
-    			Thread.currentThread().setName("LibrarySearchWorker(done)");
-    		}
-    		
-    		private ArrayList<RPNToken> rpnTokens;
+			@Override
+			protected void done() {
+				try {
+					searchDone(searchTerm, get());
+				} catch (Exception e) {
+					OSPRuntime.beep("LibraryBrowser.Searcher failed " + e.getMessage());
+				}
+				setMyThread(false);
+			}
 
-    		/**
-    		 * Searches a set of LibraryResources for resources matching a search phrase.
-    		 * 
-    		 * @param searchPhrase  the phrase to match
-    		 * @param searchTargets a set of LibraryResources to search
-    		 * @return a LibraryTreeNode with the search results, or null if no matches
-    		 *         found
-    		 */
-    		protected LibraryTreeNode searchFor(String searchPhrase, Set<LibraryResource> searchTargets) {
-    		    
-    			if (searchPhrase == null || searchPhrase.trim().equals("")) //$NON-NLS-1$
-    				return null;
+			private ArrayList<RPNToken> rpnTokens;
 
-    			doLog = (OSPLog.getLevelValue() <= Level.FINER.intValue());
-    			Set<LibraryResource> found = new HashSet<>();
+			/**
+			 * Searches a set of LibraryResources for resources matching a search phrase.
+			 * 
+			 * @param searchPhrase  the phrase to match
+			 * @param searchTargets a set of LibraryResources to search
+			 * @return a LibraryTreeNode with the search results, or null if no matches
+			 *         found
+			 */
+			protected LibraryTreeNode searchFor(String searchPhrase, Set<LibraryResource> searchTargets) {
+
+				if (searchPhrase == null || searchPhrase.trim().equals("")) //$NON-NLS-1$
+					return null;
+
+				doLog = (OSPLog.getLevelValue() <= Level.FINER.intValue());
+				Set<LibraryResource> found = new HashSet<>();
 //    			if (useRPN) {
-    				// rpnTokens are now set
-    				RPN rpn = new RPN();
-    				String err = rpn.parse(searchPhrase);
-    				if (err != null) {
-    					System.err.println(err);
-    					return null;
-    				}
+				// rpnTokens are now set
+				RPN rpn = new RPN();
+				String err = rpn.parse(searchPhrase);
+				if (err != null) {
+					System.err.println(err);
+					return null;
+				}
 //    			}
-    			for (LibraryResource target : searchTargets) {
-    				if (target == null)
-    					continue;
-    				if (target instanceof LibraryCollection) {
-    					Set<LibraryResource> set = searchCollectionFor(searchPhrase, (LibraryCollection) target);
-    					if (set == null) {
-    						// there was an error
-    						return null;
-    					}
-    					for (LibraryResource next : set) {
-    						next.collectionPath = target.collectionPath;
-    					}
-    					found.addAll(set);
-    				} else {
-    					searchAddResource(searchPhrase, target, found);
-    				}
-    			}
-    			Iterator<LibraryResource> it = found.iterator();
-    			while (it.hasNext()) {
-    			    LibraryResource next = it.next();
-    			    if (!next.hasSelectedResources(found)) {
-    			        it.remove();
-    			    }
-    			}
-    			if (found.isEmpty())
-    				return null;
-    			TreeSet<LibraryResource> ordered = new TreeSet<>(found);
-    			LibraryTreePanel treePanel = getSearchResultsTreePanel();
-    			treePanel.setShowInfoEnabled(false);
-    			LibraryTreeNode resultsNode = treePanel.addOrReplaceCollectionByName("'" + searchPhrase.toLowerCase() + "' ("+found.size()+")");
-    			// add ComPADRE results first
-    			for (LibraryResource next : ordered) {
-    				if (!next.collectionPath.contains("compadre.org"))
-    					continue;
-    				treePanel.addCollectionResourceSearchResultClone(next, resultsNode, found);
-    			}
-    			// add non-ComPADRE results
-    			for (LibraryResource next : ordered) {
-    				if (next.collectionPath.contains("compadre.org"))
-    					continue;
-    				treePanel.addCollectionResourceSearchResultClone(next, resultsNode, found);
-    			}
-    			if (resultsNode.getChildCount() > 0)
-    				treePanel.scrollToPath(((LibraryTreeNode) resultsNode.getLastChild()).getTreePath(), false);
-    			treePanel.setChanged(false);
-    			FontSizer.setFonts(treePanel);
-    			treePanel.setSelectedNode(resultsNode);
-    			rpnTokens = null;
-    			return resultsNode;
-    		}
+				for (LibraryResource target : searchTargets) {
+					if (target == null)
+						continue;
+					if (target instanceof LibraryCollection) {
+						Set<LibraryResource> set = searchCollectionFor(searchPhrase, (LibraryCollection) target);
+						if (set == null) {
+							// there was an error
+							return null;
+						}
+						for (LibraryResource next : set) {
+							next.collectionPath = target.collectionPath;
+						}
+						found.addAll(set);
+					} else {
+						searchAddResource(searchPhrase, target, found);
+					}
+				}
+				Iterator<LibraryResource> it = found.iterator();
+				while (it.hasNext()) {
+					LibraryResource next = it.next();
+					if (!next.hasSelectedResources(found)) {
+						it.remove();
+					}
+				}
+				if (found.isEmpty())
+					return null;
+				TreeSet<LibraryResource> ordered = new TreeSet<>(found);
+				LibraryTreePanel treePanel = getSearchResultsTreePanel();
+				treePanel.setShowInfoEnabled(false);
+				LibraryTreeNode resultsNode = treePanel
+						.addOrReplaceCollectionByName("'" + searchPhrase.toLowerCase() + "' (" + found.size() + ")");
+				// add ComPADRE results first
+				for (LibraryResource next : ordered) {
+					if (!next.collectionPath.contains("compadre.org"))
+						continue;
+					treePanel.addCollectionResourceSearchResultClone(next, resultsNode, found);
+				}
+				// add non-ComPADRE results
+				for (LibraryResource next : ordered) {
+					if (next.collectionPath.contains("compadre.org"))
+						continue;
+					treePanel.addCollectionResourceSearchResultClone(next, resultsNode, found);
+				}
+				if (resultsNode.getChildCount() > 0)
+					treePanel.scrollToPath(((LibraryTreeNode) resultsNode.getLastChild()).getTreePath(), false);
+				treePanel.setChanged(false);
+				FontSizer.setFonts(treePanel);
+				treePanel.setSelectedNode(resultsNode);
+				rpnTokens = null;
+				return resultsNode;
+			}
 
-    		private boolean searchAddResource(String text, LibraryResource target, Set<LibraryResource> found) {
-    			String toMatch = text.toLowerCase();
-    				// search node name
-    			if (target.getName().toLowerCase().contains(toMatch)) {
-    				found.add(target);
-    				return true;
-    			}
-    			if (target.displayName != null && target.displayName.toLowerCase().contains(toMatch)) {
-    				found.add(target);
-    				return true;
-    			}
-    			// search node type
-    			if (target.getType().toLowerCase().contains(toMatch)) {
-    				found.add(target);
-    				return true;
-    			}
-    			// search metadata
-    			Set<Metadata> metadata = target.getMetadata();
-    			if (metadata != null) {
-    				for (Metadata next : metadata) {
-    					if (next.getData()[1].toLowerCase().contains(toMatch)) {
-    						found.add(target);
-    						return true;
-    					}
-    				}
-    			}
-    			return false;
+			private boolean searchAddResource(String text, LibraryResource target, Set<LibraryResource> found) {
+				String toMatch = text.toLowerCase();
+				// search node name
+				if (target.getName().toLowerCase().contains(toMatch)) {
+					found.add(target);
+					return true;
+				}
+				if (target.displayName != null && target.displayName.toLowerCase().contains(toMatch)) {
+					found.add(target);
+					return true;
+				}
+				// search node type
+				if (target.getType().toLowerCase().contains(toMatch)) {
+					found.add(target);
+					return true;
+				}
+				// search metadata
+				Set<Metadata> metadata = target.getMetadata();
+				if (metadata != null) {
+					for (Metadata next : metadata) {
+						if (next.getData()[1].toLowerCase().contains(toMatch)) {
+							found.add(target);
+							return true;
+						}
+					}
+				}
+				return false;
 			}
 
 			/**
-    		 * Searches a LibraryCollection for matches to a search phrase.
-    		 *
-    		 * @param searchPhrase the phrase
-    		 * @param collection   the LibraryResource
-    		 * @param justOne      TODO
-    		 * @return a List of String[] {where match was found, value in which match was
-    		 *         found}, or null if no match found
-    		 */
-    		protected Set<LibraryResource> searchCollectionFor(String searchPhrase, LibraryCollection collection) {
-    			// deal with logic
+			 * Searches a LibraryCollection for matches to a search phrase.
+			 *
+			 * @param searchPhrase the phrase
+			 * @param collection   the LibraryResource
+			 * @param justOne      TODO
+			 * @return a List of String[] {where match was found, value in which match was
+			 *         found}, or null if no match found
+			 */
+			protected Set<LibraryResource> searchCollectionFor(String searchPhrase, LibraryCollection collection) {
+				// deal with logic
 //    			if (rpnTokens == null)
 //    				return processANDOR(searchPhrase, collection, justOne);
-    			return new RPN().process(rpnTokens, collection);
-    		}
+				return new RPN().process(rpnTokens, collection);
+			}
 
-    		class RPNToken {
-    			private String value;
-    			private int mode;
+			class RPNToken {
+				private String value;
+				private int mode;
 				private int pt;
-    			
-    			RPNToken(int mode, String value, int pt) {
-    				this.mode = mode;
-    				this.value = value;
-    				this.pt = pt;
-    			}
-    			
-    			@Override
-    			public String toString() {
-    				return "[RPNToken " + mode + ":" + value + "]";
-    			}
-    		}
-    		
-    		/**
-    		 * Reverse Polish Notation processor 
-    		 * 
-    		 * allows "xxxx", NOT, &,|,!
-    		 * 
-    		 * also does a syntax check prior to actual searching, returning null if there is a syntax error
-    		 * 
-    		 * @author hanso
-    		 *
-    		 */
-    		class RPN {
-    			/**
-    			 * the operand stack; must be length 1 for successful exit
-    			 */
-    			private Stack<Set<LibraryResource>> xStack = new Stack<>();
-    			/**
-    			 * the operator stack; must be empty for successful exit
-    			 */
-    			private Stack<String> oStack = new Stack<>();
-    			private final static int MODE_XO = 0;
-    			private final static int MODE_X  = 1;
-    			private final static int MODE_O  = 2;
-    			private final static String opEND    = "0-END";
-    			private final static String opOR     = "2-|";
-    			private final static String opAND    = "3-&";
-    			private final static String opNOT    = "4-!";
-    			private final static String opLPAREN = "5-(";
-    			private final static String opRPAREN = "6-)";
-    			private final static String operators = "(|&!)";
-    			private final static String opReplacements = "O|A&N!";
-    			private final static char NOOP = '\0';
-    			private int mode = MODE_XO;
-    			private int stringPt;
-    			private int parenCount = 0;
-    			private LibraryCollection collection;
-    			private Set<LibraryResource> all;
-    			
-    			protected RPN() {
-    			}
-    			
-    			private String parse(String search) {
-    				ArrayList<RPNToken> tokens = rpnTokens = new ArrayList<>();
-    				char op = NOOP;
-    				int pt2;
-    				boolean inQuotes = false;
-    				boolean inString = false;
+
+				RPNToken(int mode, String value, int pt) {
+					this.mode = mode;
+					this.value = value;
+					this.pt = pt;
+				}
+
+				@Override
+				public String toString() {
+					return "[RPNToken " + mode + ":" + value + "]";
+				}
+			}
+
+			/**
+			 * Reverse Polish Notation processor
+			 * 
+			 * allows "xxxx", NOT, &,|,!
+			 * 
+			 * also does a syntax check prior to actual searching, returning null if there
+			 * is a syntax error
+			 * 
+			 * @author hanso
+			 *
+			 */
+			class RPN {
+				/**
+				 * the operand stack; must be length 1 for successful exit
+				 */
+				private Stack<Set<LibraryResource>> xStack = new Stack<>();
+				/**
+				 * the operator stack; must be empty for successful exit
+				 */
+				private Stack<String> oStack = new Stack<>();
+				private final static int MODE_XO = 0;
+				private final static int MODE_X = 1;
+				private final static int MODE_O = 2;
+				private final static String opEND = "0-END";
+				private final static String opOR = "2-|";
+				private final static String opAND = "3-&";
+				private final static String opNOT = "4-!";
+				private final static String opLPAREN = "5-(";
+				private final static String opRPAREN = "6-)";
+				private final static String operators = "(|&!)";
+				private final static String opReplacements = "O|A&N!";
+				private final static char NOOP = '\0';
+				private int mode = MODE_XO;
+				private int stringPt;
+				private int parenCount = 0;
+				private LibraryCollection collection;
+				private Set<LibraryResource> all;
+
+				protected RPN() {
+				}
+
+				private String parse(String search) {
+					ArrayList<RPNToken> tokens = rpnTokens = new ArrayList<>();
+					char op = NOOP;
+					int pt2;
+					boolean inQuotes = false;
+					boolean inString = false;
 					boolean spaceTerminated = false;
-    				mode = MODE_X;
-    				String searchUC = search.toUpperCase();
-    				for (int n = search.length(), pt = 0; pt < n; pt++) {
-    					char c = (op == '\0' ? search.charAt(pt) : op);
-    					if (inQuotes) {
-    						if (c != '"')
-    							continue;
-    						String text = search.substring(stringPt, pt);
-    						tokens.add(new RPNToken(MODE_X, text, -1));
-    						mode = MODE_O;
-    						pt++;
-    						inQuotes = false;
-    						spaceTerminated = false;
-    						continue;
-    					} else if (c == '"') {
-    						if (mode != MODE_X) {
-    							return "Search term error " + search.substring(0, pt + 1);
-    						}
-    						inQuotes = true;
-    						stringPt = pt + 1;
-    						continue;
-    					}
-    					// not in quotes
-    					boolean isOp = (operators.indexOf(c) >= 0);
-    					if (isOp) {
-    						spaceTerminated = false;
-    						op = NOOP;
-    						switch (mode) {
-    						case MODE_X:
-    							if (c == '|' || c == '&' || c == ')') {
-    								// & & or & )
-    								return "Search term error " + search.substring(0, pt + 1);
-    							}
-    							break;
-    						case MODE_O:
-    							// xxxx ! or xxxx (
-    							if (c == '!') {
-        							tokens.add(new RPNToken(MODE_O, opAND, -1));
-    							} else if (c == '(') {
-    								return "Search term error " + search.substring(0, pt + 1);
-    							}
-    							break;
-    						}
-    						mode = MODE_X;
-    						String strOp = null;
-    						switch (c) {
-    						case '&':
-    							strOp = opAND;
-    							break;
-    						case '|':
-    							strOp = opOR;
-    							break;
-    						case '!':
-    							strOp = opNOT;
-    							break;
-    						case '(':
-    							parenCount++;
-    							strOp = opLPAREN;
-    							break;
-    						case ')':
-    							if (--parenCount < 0) {
-    								return "Search term mismatched () " + search.substring(0, pt + 1);
-    							}
-    							strOp = opRPAREN;
-    							mode = MODE_O;
-    							break;
-    						}
-    						if (strOp != null)
-    							tokens.add(new RPNToken(MODE_O, strOp, -1));
-    					} else {
-    						// not an operator
-    						if (inString) {
-    							spaceTerminated = (c == ' ');
-    							if (spaceTerminated || pt + 1 == n || ((c = search.charAt(pt + 1)) == ')')) {
-    								String text = search.substring(stringPt, (c == ' ' ? pt : pt + 1));
-    								tokens.add(new RPNToken(MODE_X, text, (spaceTerminated ? stringPt : -1)));
-    								inString = false;
-    								mode = MODE_O;
-    							}
-    						} else {
-    							// maybe still an operator
-    							switch (c) {
-    							case 'a':
-    							case 'A':
-    								c = 'A';
-    								pt2 = checkOp(searchUC, pt, "AND", 3, n);
-    								break;
-    							case 'n':
-    							case 'N':
-    								c = 'N';
-    								pt2 = checkOp(searchUC, pt, "NOT", 3, n);
-    								break;
-    							case 'o':
-    							case 'O':
-    								c = 'O';
-    								pt2 = checkOp(searchUC, pt, "OR", 2, n);
-    								break;
-    							default:
-    								pt2 = -1;
-    								break;
-    							}
-    							if (pt2 > 0) {
-    								// predefine op
-    								op = opReplacements.charAt(opReplacements.indexOf(c) + 1);
-    								// point to penultimate char of AND OR NOT
-    								pt = pt2 - 2;
-    							} else if (c != ' ') {
-        							int nt = tokens.size() - 1 ;
-        							if (spaceTerminated && nt >= 0) {
-        								RPNToken t = tokens.get(nt);
-        								if (t.mode == MODE_X && t.pt >= 0) {
-        									stringPt = t.pt;
-        									tokens.remove(nt);
-        								}
-        							} else {
-        								stringPt = pt;
-        							}
-    								inString = true;
-    							}
-    						}
-    					}
-    				}
-    				if (inQuotes) {
-    					// x AND "
-    					return "Search term mismatched \" " + search;
-    				}
-    				if (parenCount != 0) {
-    					// x AND "... or x (...
-    					return "Search term mismatched () " + search;
-    				}
-    				tokens.add(new RPNToken(MODE_O, opEND, -1));
-    				System.err.println("LB RPN " + tokens);
-    				return null;
-    			}
-    			
+					mode = MODE_X;
+					String searchUC = search.toUpperCase();
+					for (int n = search.length(), pt = 0; pt < n; pt++) {
+						char c = (op == '\0' ? search.charAt(pt) : op);
+						if (inQuotes) {
+							if (c != '"')
+								continue;
+							String text = search.substring(stringPt, pt);
+							tokens.add(new RPNToken(MODE_X, text, -1));
+							mode = MODE_O;
+							pt++;
+							inQuotes = false;
+							spaceTerminated = false;
+							continue;
+						} else if (c == '"') {
+							if (mode != MODE_X) {
+								return "Search term error " + search.substring(0, pt + 1);
+							}
+							inQuotes = true;
+							stringPt = pt + 1;
+							continue;
+						}
+						// not in quotes
+						boolean isOp = (operators.indexOf(c) >= 0);
+						if (isOp) {
+							spaceTerminated = false;
+							op = NOOP;
+							switch (mode) {
+							case MODE_X:
+								if (c == '|' || c == '&' || c == ')') {
+									// & & or & )
+									return "Search term error " + search.substring(0, pt + 1);
+								}
+								break;
+							case MODE_O:
+								// xxxx ! or xxxx (
+								if (c == '!') {
+									tokens.add(new RPNToken(MODE_O, opAND, -1));
+								} else if (c == '(') {
+									return "Search term error " + search.substring(0, pt + 1);
+								}
+								break;
+							}
+							mode = MODE_X;
+							String strOp = null;
+							switch (c) {
+							case '&':
+								strOp = opAND;
+								break;
+							case '|':
+								strOp = opOR;
+								break;
+							case '!':
+								strOp = opNOT;
+								break;
+							case '(':
+								parenCount++;
+								strOp = opLPAREN;
+								break;
+							case ')':
+								if (--parenCount < 0) {
+									return "Search term mismatched () " + search.substring(0, pt + 1);
+								}
+								strOp = opRPAREN;
+								mode = MODE_O;
+								break;
+							}
+							if (strOp != null)
+								tokens.add(new RPNToken(MODE_O, strOp, -1));
+						} else {
+							// not an operator
+							if (inString) {
+								spaceTerminated = (c == ' ');
+								if (spaceTerminated || pt + 1 == n || ((c = search.charAt(pt + 1)) == ')')) {
+									String text = search.substring(stringPt, (c == ' ' ? pt : pt + 1));
+									tokens.add(new RPNToken(MODE_X, text, (spaceTerminated ? stringPt : -1)));
+									inString = false;
+									mode = MODE_O;
+								}
+							} else {
+								// maybe still an operator
+								switch (c) {
+								case 'a':
+								case 'A':
+									c = 'A';
+									pt2 = checkOp(searchUC, pt, "AND", 3, n);
+									break;
+								case 'n':
+								case 'N':
+									c = 'N';
+									pt2 = checkOp(searchUC, pt, "NOT", 3, n);
+									break;
+								case 'o':
+								case 'O':
+									c = 'O';
+									pt2 = checkOp(searchUC, pt, "OR", 2, n);
+									break;
+								default:
+									pt2 = -1;
+									break;
+								}
+								if (pt2 > 0) {
+									// predefine op
+									op = opReplacements.charAt(opReplacements.indexOf(c) + 1);
+									// point to penultimate char of AND OR NOT
+									pt = pt2 - 2;
+								} else if (c != ' ') {
+									int nt = tokens.size() - 1;
+									if (spaceTerminated && nt >= 0) {
+										RPNToken t = tokens.get(nt);
+										if (t.mode == MODE_X && t.pt >= 0) {
+											stringPt = t.pt;
+											tokens.remove(nt);
+										}
+									} else {
+										stringPt = pt;
+									}
+									inString = true;
+								}
+							}
+						}
+					}
+					if (inQuotes) {
+						// x AND "
+						return "Search term mismatched \" " + search;
+					}
+					if (parenCount != 0) {
+						// x AND "... or x (...
+						return "Search term mismatched () " + search;
+					}
+					tokens.add(new RPNToken(MODE_O, opEND, -1));
+					System.err.println("LB RPN " + tokens);
+					return null;
+				}
+
 				private Set<LibraryResource> process(ArrayList<RPNToken> rpnTokens, LibraryCollection collection) {
 					this.collection = collection;
 					for (int n = rpnTokens.size(), i = 0; i < n; i++) {
@@ -3832,111 +3871,109 @@ public class LibraryBrowser extends JPanel {
 					}
 					return xStack.pop();
 				}
-    			
-    			private void pushOp(String op) {
-    				oStack.push(op);
-    			}
 
+				private void pushOp(String op) {
+					oStack.push(op);
+				}
 
-    			private boolean doOrPushOp(String op) {
-    				// char defines precedence. | < & < !
-    				String lastOp = null;
-    				while (true) {
-    					if (op == opLPAREN || oStack.isEmpty()) {
-    						break;
-    					}
-    					lastOp = oStack.peek();
-    					if (lastOp == opLPAREN && op != opRPAREN)
-    						break;
-    					char clast = lastOp.charAt(0); 
-    					char c = op.charAt(0);
-    					if (clast > c) {
-    						if (!doOp(oStack.pop()))
-    							return false;
-    						continue;
-    					}
-    					break;
-    				}
-    				if (op == opEND) {
-    					return doOp(op);
-    				}
-    				pushOp(op);
-    				return true;
-    			}
+				private boolean doOrPushOp(String op) {
+					// char defines precedence. | < & < !
+					String lastOp = null;
+					while (true) {
+						if (op == opLPAREN || oStack.isEmpty()) {
+							break;
+						}
+						lastOp = oStack.peek();
+						if (lastOp == opLPAREN && op != opRPAREN)
+							break;
+						char clast = lastOp.charAt(0);
+						char c = op.charAt(0);
+						if (clast > c) {
+							if (!doOp(oStack.pop()))
+								return false;
+							continue;
+						}
+						break;
+					}
+					if (op == opEND) {
+						return doOp(op);
+					}
+					pushOp(op);
+					return true;
+				}
 
-    			@SuppressWarnings("unused")
+				@SuppressWarnings("unused")
 				private void showStacks() {
-    				System.out.println("x: " + xStack);
-    				System.out.println("o: " + oStack);
-    			}
-    			
-				private boolean doOp(String op) {
-					//System.out.println("doOp " + op);
-					//showStacks();
-    				Set<LibraryResource> x;
-    				switch (op) {
-    				case opEND:
-    					while (oStack.size() > 0) {
-    						if (!doOrPushOp(oStack.pop()))
-    							return false;
-    					}					 
-    					if (xStack.size() != 1)
-    						return false;
-    					break;
-    				case opAND:
-    					if (xStack.size() < 2)
-    						return false;
-    					x = xStack.pop();
-    					if (xStack.peek().size() > 0)
-    						xStack.peek().retainAll(x);					
-    					break;
-    				case opOR:
-    					if (xStack.size() < 2)
-    						return false;
-    					x = xStack.pop();
-    					xStack.peek().addAll(x);					
-    					break;
-    				case opNOT:
-    					if (xStack.size() < 1)
-    						return false;
-    					if (all == null) {
-    						all = new TreeSet<>();
-    						addWithAllChildren(collection, all);
-    					}
-    					x = xStack.pop();
-    					Set<LibraryResource> x1 = new TreeSet<>(all);
-    					x1.removeAll(x);
-    					xStack.push(x1);
-    					break;
-    				case opRPAREN:					
-    					while (oStack.size() > 0) {
-    						op = oStack.pop();
-    						if (op == opLPAREN) {
-    							break;
-    						}
-    						if (!doOp(op))
-    							return false;
-    					}					 
-    					break;
-    				}
-    				return true;
-    			}
+					System.out.println("x: " + xStack);
+					System.out.println("o: " + oStack);
+				}
 
-    			private int checkOp(String search, int pt, String op, int nchar, int len) {
-    				if (search.indexOf(op, pt) != pt) 
-    					return -1;
-    				pt += nchar;
-    				switch (pt == nchar || pt == search.length() ? ' ' : search.charAt(pt)) {
-    				case ' ':
-    				case '(':
-    					return pt;
-    				default:
-    					return -1;
-    				}
-    			}
-    			
-    			
-    		}
+				private boolean doOp(String op) {
+					// System.out.println("doOp " + op);
+					// showStacks();
+					Set<LibraryResource> x;
+					switch (op) {
+					case opEND:
+						while (oStack.size() > 0) {
+							if (!doOrPushOp(oStack.pop()))
+								return false;
+						}
+						if (xStack.size() != 1)
+							return false;
+						break;
+					case opAND:
+						if (xStack.size() < 2)
+							return false;
+						x = xStack.pop();
+						if (xStack.peek().size() > 0)
+							xStack.peek().retainAll(x);
+						break;
+					case opOR:
+						if (xStack.size() < 2)
+							return false;
+						x = xStack.pop();
+						xStack.peek().addAll(x);
+						break;
+					case opNOT:
+						if (xStack.size() < 1)
+							return false;
+						if (all == null) {
+							all = new TreeSet<>();
+							addWithAllChildren(collection, all);
+						}
+						x = xStack.pop();
+						Set<LibraryResource> x1 = new TreeSet<>(all);
+						x1.removeAll(x);
+						xStack.push(x1);
+						break;
+					case opRPAREN:
+						while (oStack.size() > 0) {
+							op = oStack.pop();
+							if (op == opLPAREN) {
+								break;
+							}
+							if (!doOp(op))
+								return false;
+						}
+						break;
+					}
+					return true;
+				}
+
+				private int checkOp(String search, int pt, String op, int nchar, int len) {
+					if (search.indexOf(op, pt) != pt)
+						return -1;
+					pt += nchar;
+					switch (pt == nchar || pt == search.length() ? ' ' : search.charAt(pt)) {
+					case ' ':
+					case '(':
+						return pt;
+					default:
+						return -1;
+					}
+				}
+
+			}
 
 			private Set<LibraryResource> searchCollectionText(String text, LibraryCollection collection) {
 				// no AND OR NOT ( )
@@ -3956,13 +3993,13 @@ public class LibraryBrowser extends JPanel {
 						if (record instanceof LibraryCollection) {
 							found.addAll(searchCollectionText(text, (LibraryCollection) record));
 						} else {
-							searchAddResource(text, record, found); 
+							searchAddResource(text, record, found);
 						}
 					}
 				}
 				return found;
 			}
-    		
+
 			private void addWithAllChildren(LibraryResource resource, Set<LibraryResource> found) {
 				ArrayList<LibraryResource> children = resource.getResources();
 				// BH TEST for now, skipping the Collection itself
@@ -4181,345 +4218,442 @@ public class LibraryBrowser extends JPanel {
 //    		}
 //
 //
-    	}
+		}
 
-    	/**
-    	 * Loads search collections into the search resource map. Note this loads only
-    	 * those collections NOT in the library.noSearchSet. Once a collection is added
-    	 * to the map it stays.
-    	 */
-    	private void loadSearchResourceMap() {
-    		loadSearchPathMap();
-    		// add local search cache files first when running in Java
-    		/** @j2sIgnore */
-    		{
-    			List<File> cacheFiles = ResourceLoader.getSearchFileList();
-    			for (String nextPath : searchPathMap.values()) {
-    				File cacheFile = ResourceLoader.getSearchCacheFile(nextPath);
-    				if (cacheFiles.contains(cacheFile) && !library.getNoSearchSet().contains(nextPath)
-    						&& (searchResourceMap == null || !searchResourceMap.keySet().contains(nextPath))) {
-    					// cache file should be included in searchResourceMap but is not
-    					XMLControl control = new XMLControlElement(cacheFile);
-    					if (!control.failedToRead() && LibraryResource.class.isAssignableFrom(control.getObjectClass())) {
-    						LibraryResource resource = (LibraryResource) control.loadObject(null);
-    						resource.collectionPath = control.getString("real_path"); //$NON-NLS-1$
-    						addSearchResource(resource);
-    					}
-    				}
-    			}
-    		}
-    		// add searchable web files for both Java and JS
-    		TreeSet<String> paths = library.getAllPaths();
-    		XMLControl control;
-    		Set<String> set = library.getNoSearchSet();
-    		for (String path : paths) {
-    			if (!ResourceLoader.isHTTP(path) || set.contains(path))
-    				continue;
-    			if (searchResourceMap == null || !searchResourceMap.keySet().contains(path)) {
-    				// determine cache path name and try to load from WEB_SEARCH_BASE_PATH
-    				File f = ResourceLoader.getSearchCacheFile(path);
-    				String searchPath = WEB_SEARCH_BASE_PATH + f.getName();
-    				control = new XMLControlElement(searchPath);
-    				if (!control.failedToRead() && LibraryResource.class.isAssignableFrom(control.getObjectClass())) {
-    					LibraryCollection collection = (LibraryCollection) control.loadObject(null);
-    					collection.collectionPath = path;
-    					workerManager.addSearchResource(collection);
-    				}
-    			}
-    		}
+		/**
+		 * Loads search collections into the search resource map. Note this loads only
+		 * those collections NOT in the library.noSearchSet. Once a collection is added
+		 * to the map it stays.
+		 */
+		private void loadSearchResourceMap() {
+			loadSearchPathMap();
+			// add local search cache files first when running in Java
+			/** @j2sIgnore */
+			{
+				List<File> cacheFiles = ResourceLoader.getSearchFileList();
+				for (String nextPath : searchPathMap.values()) {
+					File cacheFile = ResourceLoader.getSearchCacheFile(nextPath);
+					if (cacheFiles.contains(cacheFile) && !library.getNoSearchSet().contains(nextPath)
+							&& (searchResourceMap == null || !searchResourceMap.keySet().contains(nextPath))) {
+						// cache file should be included in searchResourceMap but is not
+						XMLControl control = new XMLControlElement(cacheFile);
+						if (!control.failedToRead()
+								&& LibraryResource.class.isAssignableFrom(control.getObjectClass())) {
+							LibraryResource resource = (LibraryResource) control.loadObject(null);
+							resource.collectionPath = control.getString("real_path"); //$NON-NLS-1$
+							addSearchResource(resource);
+						}
+					}
+				}
+			}
+			// add searchable web files for both Java and JS
+			TreeSet<String> paths = library.getAllPaths();
+			XMLControl control;
+			Set<String> set = library.getNoSearchSet();
+			for (String path : paths) {
+				if (!ResourceLoader.isHTTP(path) || set.contains(path))
+					continue;
+				if (searchResourceMap == null || !searchResourceMap.keySet().contains(path)) {
+					// determine cache path name and try to load from WEB_SEARCH_BASE_PATH
+					File f = ResourceLoader.getSearchCacheFile(path);
+					String searchPath = WEB_SEARCH_BASE_PATH + f.getName();
+					control = new XMLControlElement(searchPath);
+					if (!control.failedToRead() && LibraryResource.class.isAssignableFrom(control.getObjectClass())) {
+						LibraryCollection collection = (LibraryCollection) control.loadObject(null);
+						collection.collectionPath = path;
+						workerManager.addSearchResource(collection);
+					}
+				}
+			}
 
-    	}
+		}
 
-    	/**
-    	 * Adds a searchable collection to the search resource map.
-    	 */
-    	private void addSearchResource(LibraryResource resource) {
-    		if (searchResourceMap == null)
-    			searchResourceMap = new HashMap<>();
-    		String s = resource.collectionPath;
-    		if (s != null && s.length() > 0) {
-    			String path = resource.getBasePath();
-    			if (path == "") {
-    				resource.setBasePath(XML.getDirectoryPath(s) + "/");
-    			}
-    			setSearchChildBasePaths(resource);
-    			searchResourceMap.put(s, resource);
-    		}
-    	}
+		public boolean checkResourceAvailableAsycWorker(LibraryTreeNode node, String path, boolean isCollection) {
+			boolean available;
+			if (ResourceLoader.isHTTP(path)) {
+				String uriPath = ResourceLoader.getURIPath(path);
+				available = ResourceLoader.isURLAvailable(uriPath);
+				if (!available) {
+					available = (isCollection ? ResourceLoader.getSearchCacheFile(path)
+							: ResourceLoader.getOSPCacheFile(path,
+									node.record.getProperty(LibraryBrowser.PROPERTY_RECORD_DOWNLOAD_NAME))).exists();
+				}
+			} else {
+				available = ResourceLoader.getResourceZipURLsOK(ResourceLoader.getURIPath(path)) != null;
+			}
+			return available;
+		}
 
-    	private void setSearchChildBasePaths(LibraryResource resource) {
-    		ArrayList<LibraryResource> children = resource.getResources();
-    		if (children == null) {
-    			resource.setBasePath(resource.getInheritedBasePath());
-    		} else {
-    			for (LibraryResource child : children) {
-    				setSearchChildBasePaths(child);
-    			}
-    		}
-    	}
+		/**
+		 * Adds a searchable collection to the search resource map.
+		 */
+		private void addSearchResource(LibraryResource resource) {
+			if (searchResourceMap == null)
+				searchResourceMap = new HashMap<>();
+			String s = resource.collectionPath;
+			if (s != null && s.length() > 0) {
+				String path = resource.getBasePath();
+				if (path == "") {
+					resource.setBasePath(XML.getDirectoryPath(s) + "/");
+				}
+				setSearchChildBasePaths(resource);
+				searchResourceMap.put(s, resource);
+			}
+		}
 
-    	/**
-    	 * Loads all searchable paths into the search path map.
-    	 */
-    	protected void loadSearchPathMap() {
-    		if (isSearchMapLoaded)
-    			return;
-    		isSearchMapLoaded = true;
+		private void setSearchChildBasePaths(LibraryResource resource) {
+			ArrayList<LibraryResource> children = resource.getResources();
+			if (children == null) {
+				resource.setBasePath(resource.getInheritedBasePath());
+			} else {
+				for (LibraryResource child : children) {
+					setSearchChildBasePaths(child);
+				}
+			}
+		}
 
-    		List<File> temp = (OSPRuntime.isJS ? null : new ArrayList<File>());
+		/**
+		 * Loads all searchable paths into the search path map.
+		 */
+		protected void loadSearchPathMap() {
+			if (isSearchMapLoaded)
+				return;
+			isSearchMapLoaded = true;
 
-    		if (searchPathMap == null)
-    			searchPathMap = new TreeMap<>();
-    		searchPathMap.clear();
-    		TreeSet<String> paths = library.getAllPaths();
-    		for (String path : paths) {
-    			if (path.contains("EJS") || !ResourceLoader.isHTTP(path))
-    				continue;
+			List<File> temp = (OSPRuntime.isJS ? null : new ArrayList<File>());
 
-    			String name = library.getAllPathsToNameMap().get(path);
-    			if (LibraryComPADRE.isComPADREPath(path))
-    				name = "ComPADRE " + name;
-    			searchPathMap.put(name, path);
-    			if (temp != null)
-    				temp.add(ResourceLoader.getSearchCacheFile(path));
-    		}
+			if (searchPathMap == null)
+				searchPathMap = new TreeMap<>();
+			searchPathMap.clear();
+			TreeSet<String> paths = library.getAllPaths();
+			for (String path : paths) {
+				if (path.contains("EJS") || !ResourceLoader.isHTTP(path))
+					continue;
 
-    		if (temp != null) {
-    			// in Java, add local cached files if not included above
-    			List<File> files = ResourceLoader.getSearchFileList();
-    			for (int i = 0; i < files.size(); i++) {
-    				File next = files.get(i);
-    				if (!temp.contains(next)) {
-    					XMLControl control = new XMLControlElement(next.getPath());
-    					String name = control.getString("name");
-    					if (name != null) {
-    						String realPath = control.getString("real_path");
-    						searchPathMap.put(name, realPath == null ? next.getPath() : realPath);
-    					}
-    				}
-    			}
-    		}
+				String name = library.getAllPathsToNameMap().get(path);
+				if (LibraryComPADRE.isComPADREPath(path))
+					name = "ComPADRE " + name;
+				searchPathMap.put(name, path);
+				if (temp != null)
+					temp.add(ResourceLoader.getSearchCacheFile(path));
+			}
 
-    		searchTargetPaths = new ArrayList<>();
-    		searchTargetNames = new ArrayList<>();
-    		for (String name : searchPathMap.keySet()) {
-    			String path = searchPathMap.get(name);
-    			searchTargetNames.add(name);
-    			searchTargetPaths.add(path);
-    			if (OSPRuntime.isJS) {
-    				// search current tabs and ComPADRE targets by default
-    				if (getTabIndexFromPath(path) > -1 || name.startsWith("ComPADRE")) {
-    					library.getNoSearchSet().remove(path);
-    				}
-    			}
-    		}
-    	}
-    	
-    	protected void searchDone(String searchTerm, LibraryTreeNode resultsTreeNode) {
-    		if (resultsTreeNode == null) {
-    			notifySearchNotFound(searchTerm);
-    			setShowInfoEnabled(true);      		
-    			return;
-    		}
-    		LibraryTreePanel treePanel = getSearchResultsTreePanel();
-    		String title = treePanel.getCollection().getName();
-    		int i = getTabIndexFromTitle(title);
-    		synchronized (tabbedPane) {
-    			if (i == -1)
-    				tabbedPane.addTab(title, treePanel);
-    			tabbedPane.setSelectedComponent(treePanel);
-    		}
-    		LibraryTreePanel.removeHTMLPaneNode(resultsTreeNode);
-    		refreshGUI();
-			setShowInfoEnabled(true);      		
-    		treePanel.refreshModel(resultsTreeNode);		
-    	}
+			if (temp != null) {
+				// in Java, add local cached files if not included above
+				List<File> files = ResourceLoader.getSearchFileList();
+				for (int i = 0; i < files.size(); i++) {
+					File next = files.get(i);
+					if (!temp.contains(next)) {
+						XMLControl control = new XMLControlElement(next.getPath());
+						String name = control.getString("name");
+						if (name != null) {
+							String realPath = control.getString("real_path");
+							searchPathMap.put(name, realPath == null ? next.getPath() : realPath);
+						}
+					}
+				}
+			}
 
-    	private void setShowInfoEnabled(boolean b) {
-    		if (searchResultsTreePanel != null)
-    			searchResultsTreePanel.setShowInfoEnabled(b);
+			searchTargetPaths = new ArrayList<>();
+			searchTargetNames = new ArrayList<>();
+			for (String name : searchPathMap.keySet()) {
+				String path = searchPathMap.get(name);
+				searchTargetNames.add(name);
+				searchTargetPaths.add(path);
+				if (OSPRuntime.isJS) {
+					// search current tabs and ComPADRE targets by default
+					if (getTabIndexFromPath(path) > -1 || name.startsWith("ComPADRE")) {
+						library.getNoSearchSet().remove(path);
+					}
+				}
+			}
+		}
+
+		protected void searchDone(String searchTerm, LibraryTreeNode resultsTreeNode) {
+			if (resultsTreeNode == null) {
+				notifySearchNotFound(searchTerm);
+				setShowInfoEnabled(true);
+				return;
+			}
+			LibraryTreePanel treePanel = getSearchResultsTreePanel();
+			String title = treePanel.getCollection().getName();
+			int i = getTabIndexFromTitle(title);
+			synchronized (tabbedPane) {
+				if (i == -1)
+					tabbedPane.addTab(title, treePanel);
+				tabbedPane.setSelectedComponent(treePanel);
+			}
+			LibraryTreePanel.removeHTMLPaneNode(resultsTreeNode);
+			refreshGUI();
+			setShowInfoEnabled(true);
+			treePanel.refreshModel(resultsTreeNode);
+		}
+
+		private void setShowInfoEnabled(boolean b) {
+			if (searchResultsTreePanel != null)
+				searchResultsTreePanel.setShowInfoEnabled(b);
 		}
 
 		protected void notifySearchNotFound(String searchTerm) {
-    		OSPRuntime.beep("LibraryBrowser " + searchTerm + " not found");
-    		// give visual cue, too
-    		setSearchText(ToolsRes.getString("LibraryBrowser.Search.NotFound"), "notifySearchNotFound"); //$NON-NLS-1$
-    		JTextField f = searchField;
-    		Color color = f.getForeground();
-    		f.setForeground(Color.RED);
-    		f.setBackground(Color.white);
-    		if (searchTimer == null) {
-    			searchTimer = OSPRuntime.trigger(1000, (e) -> {
-    				setSearchText(searchTerm, "timerTrigger");
-    				f.setForeground(color);
-    				f.selectAll();
-    				f.setBackground(Color.white);
-    			});
-    		} else {
-    			searchTimer.restart();
-    		}
+			OSPRuntime.beep("LibraryBrowser " + searchTerm + " not found");
+			// give visual cue, too
+			setSearchText(ToolsRes.getString("LibraryBrowser.Search.NotFound"), "notifySearchNotFound"); //$NON-NLS-1$
+			JTextField f = searchField;
+			Color color = f.getForeground();
+			f.setForeground(Color.RED);
+			f.setBackground(Color.white);
+			if (searchTimer == null) {
+				searchTimer = OSPRuntime.trigger(1000, (e) -> {
+					setSearchText(searchTerm, "timerTrigger");
+					f.setForeground(color);
+					f.selectAll();
+					f.setBackground(Color.white);
+				});
+			} else {
+				searchTimer.restart();
+			}
 
-    	}
+		}
 
-    	/////////////////////////////// loader
-    	
-    	
-    	////////////////// LibraryTabLoadingWorker /////////////////
-    	
-    	/**
-    	 * A SwingWorker class to load tabs.
-    	 */
-    	private class LibraryTabWorker extends OSPRuntime.OSPWorker<LibraryTreePanel, Object> {
+		protected void setSearchText(String search, String by) {
+			searchField.setText(search);
+		}
 
-    		int index;
-    		List<String> treePath;
-    		String path;
+		/////////////////////////////// loader
 
+		////////////////// LibraryTabLoadingWorker /////////////////
 
-    		LibraryTabWorker(String pathToAdd, int tabIndex, List<String> treePath, PropertyChangeListener listener) {
-    			path = pathToAdd;
-    			index = tabIndex;
-    			this.treePath = treePath;
+		/**
+		 * A SwingWorker class to load tabs.
+		 */
+		private class LibraryTabWorker extends OSPRuntime.OSPWorker<LibraryTreePanel, Object> {
+
+			int index;
+			List<String> treePath;
+			String path;
+
+			LibraryTabWorker(String pathToAdd, int tabIndex, List<String> treePath, PropertyChangeListener listener) {
+				path = pathToAdd;
+				index = tabIndex;
+				this.treePath = treePath;
 				System.err.println("LB LibraryTabWorker for  " + treePath);
-        		if (listener != null)
-        			addPropertyChangeListener(listener);
-    		}
+				if (listener != null)
+					addPropertyChangeListener(listener);
+			}
 
-    		@Override
-    		public LibraryTreePanel doInBackground() {
+			@Override
+			public LibraryTreePanel doInBackground() {
 				setMyThread(true);
-    			setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-    			String realPath = path;
-    			File cachedFile = ResourceLoader.getSearchCacheFile(path);
-    			// ALWAYS open web collections if metadataLoaderListener is non-null
-    			// since it is non-null only when refreshing metadata for JS
-    			if (history.webMetadataLoaderListener == null && cachedFile.exists() && ResourceLoader.isHTTP(path)) {
-    				realPath = cachedFile.getAbsolutePath();
-    			}
-    			// BH 2020.04.14 added to speed up zip file checking
-    			boolean doCache = OSPRuntime.doCacheZipContents;
-    			OSPRuntime.doCacheZipContents = true;
-    			LibraryResource resource = loadResource(realPath);
-    			OSPRuntime.doCacheZipContents = doCache;
-    			if (!doCache)
-    				ResourceLoader.clearZipCache();
+				setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+				String realPath = path;
+				File cachedFile = ResourceLoader.getSearchCacheFile(path);
+				// ALWAYS open web collections if metadataLoaderListener is non-null
+				// since it is non-null only when refreshing metadata for JS
+				if (history.webMetadataLoaderListener == null && cachedFile.exists() && ResourceLoader.isHTTP(path)) {
+					realPath = cachedFile.getAbsolutePath();
+				}
+				// BH 2020.04.14 added to speed up zip file checking
+				boolean doCache = OSPRuntime.doCacheZipContents;
+				OSPRuntime.doCacheZipContents = true;
+				LibraryResource resource = loadResourcePvt(realPath);
+				OSPRuntime.doCacheZipContents = doCache;
+				if (!doCache)
+					ResourceLoader.clearZipCache();
 
-    			boolean isTRZ = (ResourceLoader.isJarZipTrz(path.toLowerCase(), false));
-    			boolean isLocal = (!ResourceLoader.isHTTP(realPath));
+				boolean isTRZ = (ResourceLoader.isJarZipTrz(path.toLowerCase(), false));
+				boolean isLocal = (!ResourceLoader.isHTTP(realPath));
 
-    			if (resource != null) {
-    				LibraryTreePanel treePanel = null;
-    				if (isTRZ) {
-    					// look for html in TRZ files
-    					Map<String, ZipEntry> contents = ResourceLoader.getZipContents(realPath, true);
-    					if (contents != null) {
-    						// determine baseName
-    						String baseName = XML.stripExtension(XML.getName(realPath)); // first guess: filename
-    						for (String next : contents.keySet()) {
-    							if (next.indexOf("_thumbnail") > -1) {
-    								String thumb = XML.getName(next);
-    								baseName = thumb.substring(0, thumb.indexOf("_thumbnail"));
-    								resource.setName(baseName); // do we want this?
-    								break;
-    							}
-    						}
-    						for (String next : contents.keySet()) {
-    							if (next.endsWith(".html") || next.endsWith(".htm")) { //$NON-NLS-1$ //$NON-NLS-2$
-    								String nextName = XML.getName(next);
-    								if (XML.stripExtension(nextName).equals(baseName + "_info")) { //$NON-NLS-1$
-    									// set html path to info html
-    									String trzName = XML.getName(realPath);
-    									resource.setHTMLPath(trzName + "!/" + next);
-    									break;
-    								}
-    							}
-    						}
-    					}
-    					if (isLocal) {
-    						// open local files in the recentCollection instead of in their own tab
-    						String recentCollectionPath = getOSPPath() + RECENT_COLLECTION_NAME;
-    						path = recentCollectionPath;
-    						LibraryCollection collection = getRecentCollection();
-    						// does collection already have resource with same target?
-    						LibraryResource duplicate = null;
-    						for (LibraryResource next: collection.getResources()) {
-    							if (next.getTarget().equals(resource.getTarget())) {
-    								duplicate = next;
-    								break;
-    							}
-    						}
-    						if (collection.insertResource(resource, 0)) {
-    							if (duplicate != null) {
-    								collection.removeResource(duplicate);
-    							}
-    							// remove excess nodes from recent collection
-    							ArrayList<LibraryResource> resources = collection.getResources();
-    							for (int i = resources.size(); --i >= maxRecentCollectionSize;) {
-    								collection.removeResource(resources.get(i));
-    							}
-    							resource.collectionPath = recentCollectionPath;
-    						}
-    						treePath = resource.getTreePath(null);
-    						index = getTabIndexFromPath(recentCollectionPath);
-    						resource = collection;
-    					}
-    				}
-    				treePanel = index < 0 ? createLibraryTreePanel() : getTreePanel(index);
-    				if (isLocal && isTRZ) {
-    					// tab is non-editable XML
-    					treePanel.setRootResource(resource, path, false, true);
-    				} else {
-    					// tab is editable only if it is a local XML file
-    					// and if running in Java, not the recent collection and not in the search cache
-    					boolean editable = !ResourceLoader.isHTTP(path) && path.toLowerCase().endsWith(".xml"); //$NON-NLS-1$
-    					/** @j2sIgnore */
-    					{
-    						if (path.equals(getOSPPath() + RECENT_COLLECTION_NAME)) {
-    							editable = false;
-    							resource.collectionPath = path;
-    						}
-    						if (ResourceLoader.isSearchPath(path))
-    							editable = false;
-    					}
-    					treePanel.setRootResource(resource, path, editable, isResourcePathXML);
-    				}
-    				return treePanel;
-    			}
-    			return null;
-    		}
+				if (resource != null) {
+					LibraryTreePanel treePanel = null;
+					if (isTRZ) {
+						// look for html in TRZ files
+						Map<String, ZipEntry> contents = ResourceLoader.getZipContents(realPath, true);
+						if (contents != null) {
+							// determine baseName
+							String baseName = XML.stripExtension(XML.getName(realPath)); // first guess: filename
+							for (String next : contents.keySet()) {
+								if (next.indexOf("_thumbnail") > -1) {
+									String thumb = XML.getName(next);
+									baseName = thumb.substring(0, thumb.indexOf("_thumbnail"));
+									resource.setName(baseName); // do we want this?
+									break;
+								}
+							}
+							for (String next : contents.keySet()) {
+								if (next.endsWith(".html") || next.endsWith(".htm")) { //$NON-NLS-1$ //$NON-NLS-2$
+									String nextName = XML.getName(next);
+									if (XML.stripExtension(nextName).equals(baseName + "_info")) { //$NON-NLS-1$
+										// set html path to info html
+										String trzName = XML.getName(realPath);
+										resource.setHTMLPath(trzName + "!/" + next);
+										break;
+									}
+								}
+							}
+						}
+						if (isLocal) {
+							// open local files in the recentCollection instead of in their own tab
+							String recentCollectionPath = getOSPPath() + RECENT_COLLECTION_NAME;
+							path = recentCollectionPath;
+							LibraryCollection collection = getRecentCollection();
+							// does collection already have resource with same target?
+							LibraryResource duplicate = null;
+							for (LibraryResource next : collection.getResources()) {
+								if (next.getTarget().equals(resource.getTarget())) {
+									duplicate = next;
+									break;
+								}
+							}
+							if (collection.insertResource(resource, 0)) {
+								if (duplicate != null) {
+									collection.removeResource(duplicate);
+								}
+								// remove excess nodes from recent collection
+								ArrayList<LibraryResource> resources = collection.getResources();
+								for (int i = resources.size(); --i >= maxRecentCollectionSize;) {
+									collection.removeResource(resources.get(i));
+								}
+								resource.collectionPath = recentCollectionPath;
+							}
+							treePath = resource.getTreePath(null);
+							index = getTabIndexFromPath(recentCollectionPath);
+							resource = collection;
+						}
+					}
+					treePanel = index < 0 ? createLibraryTreePanel() : getTreePanel(index);
+					if (isLocal && isTRZ) {
+						// tab is non-editable XML
+						treePanel.setRootResource(resource, path, false, true);
+					} else {
+						// tab is editable only if it is a local XML file
+						// and if running in Java, not the recent collection and not in the search cache
+						boolean editable = !ResourceLoader.isHTTP(path) && path.toLowerCase().endsWith(".xml"); //$NON-NLS-1$
+						/** @j2sIgnore */
+						{
+							if (path.equals(getOSPPath() + RECENT_COLLECTION_NAME)) {
+								editable = false;
+								resource.collectionPath = path;
+							}
+							if (ResourceLoader.isSearchPath(path))
+								editable = false;
+						}
+						treePanel.setRootResource(resource, path, editable, isResourcePathXML);
+					}
+					return treePanel;
+				}
+				return null;
+			}
 
-    		@Override
-    		protected void done() {
-    			try {
-    				LibraryTreePanel treePanel = get();
-    				if (treePanel != null) {
-    					treePanel.setFontLevel(FontSizer.getLevel());
+			@Override
+			protected void done() {
+				try {
+					LibraryTreePanel treePanel = get();
+					if (treePanel != null) {
+						treePanel.setFontLevel(FontSizer.getLevel());
 
-    					if (index < 0) {
-    						tabbedPane.addTab("", treePanel); //$NON-NLS-1$
-    						index = tabbedPane.getTabCount() - 1;
-    					}
-    					refreshTabTitle(path, treePanel.rootResource);
-    					tabbedPane.setToolTipTextAt(index, path);
-    					treePanel.updateTree(treePath);
-    					setProgress(index);
-    				} else {
-    					warnNotLoaded(path);
-    					history.removeRecent(path);
-    					refreshRecentMenu();
-    					setProgress(-1);
-    				}
-    			} catch (Exception ignore) {
-    			}
-    			setCursor(Cursor.getDefaultCursor());
+						if (index < 0) {
+							tabbedPane.addTab("", treePanel); //$NON-NLS-1$
+							index = tabbedPane.getTabCount() - 1;
+						}
+						refreshTabTitle(path, treePanel.rootResource);
+						tabbedPane.setToolTipTextAt(index, path);
+						treePanel.updateTree(treePath);
+						setProgress(index);
+					} else {
+						warnNotLoaded(path);
+						history.removeRecent(path);
+						refreshRecentMenu();
+						setProgress(-1);
+					}
+				} catch (Exception ignore) {
+				}
+				setCursor(Cursor.getDefaultCursor());
 				setMyThread(false);
-    		}
-    	}
-    	
-    }
+			}
+		}
+		
+		/**
+		 * Loads a library resource from a given path from a LibraryWorker.
+		 * 
+		 * @param path the path
+		 * @return the resource, or null if failed
+		 */
+		private LibraryResource loadResourcePvt(String path) {
+			isResourcePathXML = false;
 
-    ////////////Unimplemented code ///////////
-    
+			// BH moving this forward; Java was looking at an "https://..." file
+			// path to check if it was a directory?? SwingJS was allowing it to be a
+			// directory
+			if (LibraryComPADRE.isComPADREPath(path)) {
+				return LibraryComPADRE.getCollection(path);
+			}
+
+			boolean isHTTP = ResourceLoader.isHTTP(path);
+
+			// BH 2020.11.12 presumes file not https here
+			if (!isHTTP)
+				path = ResourceLoader.getNonURIPath(path);
+			// was first:
+			File targetFile = null;
+
+			targetFile = new File(path);
+			if (targetFile.isDirectory()) {
+				return createCollectionFromDirectory(targetFile, targetFile, TRACKER_FILTER);
+			}
+
+			if (!TRACKER_FILTER.accept(targetFile)) {
+				XMLControlElement control = (isHTTP ? new XMLControlElement(path) : new XMLControlElement(targetFile));
+				if (!control.failedToRead() && control.getObjectClass() != null
+						&& LibraryResource.class.isAssignableFrom(control.getObjectClass())) {
+					isResourcePathXML = true;
+					return (LibraryResource) control.loadObject(null);
+				}
+			}
+
+			return createResource(targetFile, targetFile.getParentFile(), TRACKER_FILTER);
+		}
+
+
+
+	} // End o LibraryWorkerManager
+
+	/**
+	 * Entry point when run as an independent application.
+	 * 
+	 * @param args String[] ignored
+	 */
+	public static void main(String[] args) {
+		LibraryBrowser browser = LibraryBrowser.getBrowser();
+		browser.addOSPLibrary(TRACKER_LIBRARY);
+		browser.addOSPLibrary(SHARED_LIBRARY);
+		browser.addComPADRECollection(LibraryComPADRE.EJS_SERVER_TREE + LibraryComPADRE.PRIMARY_ONLY);
+		browser.addComPADRECollection(LibraryComPADRE.TRACKER_SERVER_TREE + LibraryComPADRE.PRIMARY_ONLY);
+		if ((args != null) && (args.length > 0) && (args[0] != null)) {
+			browser.open(args[0]);
+		}
+		browser.exitOnClose = true;
+		Dimension dim = Toolkit.getDefaultToolkit().getScreenSize();
+		int x = (dim.width - browser.getBounds().width) / 2;
+		int y = (dim.height - browser.getBounds().height) / 2;
+		browser.setLocation(x, y);
+		browser.setVisible(true);
+	}
+
+//	/**
+//	 2019 references to used by Tracker, but doesn't do anything
+//	 since 2019.
+//	*/
+//	public void refreshSelectedNode() {
+//		OSPRuntime.trigger(1000, (e) -> {
+//			LibraryTreePanel treePanel = getSelectedTreePanel();
+//			if (treePanel != null) {
+//				treePanel.refreshSelectedNode();
+//			}
+//		});
+//	}
+//
+	//////////// Unimplemented code ///////////
+
 	private boolean launchTrackerJar(String trackerHome, String target) {
 		trackerHome = XML.forwardSlash(trackerHome);
 		// launch local Tracker
@@ -4544,16 +4678,5 @@ public class LibraryBrowser extends JPanel {
 		}
 		return false;
 	}
-
-
-	protected void setSearchText(String search, String by) {
-		searchField.setText(search);
-	}
-
-	public void notifyLoadingRecord(String message) {
-		setMessage(message, Color.YELLOW);
-		setComandButtonEnabled(false);
-	}
-	
 
 }
