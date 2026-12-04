@@ -215,26 +215,38 @@ public abstract class MovieVideo extends VideoAdapter {
 	/**
 	 * Set frameCount, startTimes, and rawDuration if available from the control.
 	 * 
-	 * Ignore if the saved platform string is "Java" and 
+	 * Requires complete frame timing; otherwise the video must be analyzed.
+	 * Ignore Java timing when loading in Java.
 	 * 
 	 * @param control
 	 * @return null if cannot be set (older versions)
 	 */
 	protected XMLControl setFromControl(XMLControl control) {
 		int count = control.getInt("frame_count");
-		if (count == Integer.MIN_VALUE)
+		if (count <= 0)
 			return null;
 		String platform = control.getString("platform");
-		if (!OSPRuntime.isJS && platform.equals(PLATFORM_JAVA)) {
-			//System.out.println("MovieVideo.setFromControl ignored; platform=" + getPlatform());
+		if (!OSPRuntime.isJS && PLATFORM_JAVA.equals(platform))
 			return null;
+		double[] times = (double[]) control.getObject("start_times");
+		double duration = control.getDouble("duration");
+		int rate = control.getInt("frame_rate");
+		// CVVideo exports can include a frame count without timestamps. Reject
+		// incomplete timing before changing any fields so the browser analyzes
+		// the video instead of finalizing an empty frame scan.
+		if (times == null || times.length != count || Double.isNaN(duration) || Double.isInfinite(duration)
+				|| duration <= 0 || rate <= 0)
+			return null;
+		for (int i = 0; i < count; i++) {
+			if (Double.isNaN(times[i]) || Double.isInfinite(times[i]) || times[i] < 0
+					|| (i > 0 && times[i] <= times[i - 1]))
+				return null;
 		}
 		sourcePlatform = (platform == null ? "unknown" : platform);
 		frameCount = count;
-		startTimesMS = (double[]) control.getObject("start_times"); // may be null--see Loader.saveObject() below
-		rawDuration = control.getDouble("duration");
-		nominalFrameRate = control.getInt("frame_rate");
-		//System.out.println("MovieVideo.setFromControl from " + sourcePlatform + " " + rawDuration + " " + frameCount + " " + frameRate);
+		startTimesMS = times;
+		rawDuration = duration;
+		nominalFrameRate = rate;
 		return control;
 	}
 

@@ -3335,6 +3335,8 @@ public class LibraryBrowser extends JPanel {
 					case "htm":
 						setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 						OSPDesktop.displayURL(uriPath);
+						if (OSPRuntime.isJS)
+							setVisible(false);
 						setCursor(Cursor.getDefaultCursor());
 						return;
 					case "xml":
