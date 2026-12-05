@@ -22,7 +22,6 @@ import java.util.function.Function;
 
 import javax.imageio.ImageIO;
 import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
 
@@ -803,7 +802,7 @@ public class LibraryTreeNode extends DefaultMutableTreeNode implements Comparabl
 	/**
 	 * A SwingWorker class to create new thumbnails.
 	 */
-	class ThumbnailLoader extends SwingWorker<File, Object> {
+	class ThumbnailLoader extends OSPRuntime.OSPWorker<File, Object> {
 		String thumbPath, sourcePath;
 		File thumbFile;
 
@@ -815,7 +814,7 @@ public class LibraryTreeNode extends DefaultMutableTreeNode implements Comparabl
 
 		@Override
 		public File doInBackground() {
-			Thread.currentThread().setName("LibraryNodeThumbnailWorker");
+			setMyThread(true);
 			runMe();
 			return null;
 		}
@@ -901,11 +900,11 @@ public class LibraryTreeNode extends DefaultMutableTreeNode implements Comparabl
 				} catch (Exception ignore) {
 				}
 			});
-			Thread.currentThread().setName("LibraryNodeThumbnailWorker(done)");
 		}
 
 		@Override
 		protected void done() {
+			setMyThread(false);
 			// fires too early for asynchronous file loading
 		}
 	}

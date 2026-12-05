@@ -69,11 +69,7 @@ public final class XMLPropertyElement extends XMLNode implements XMLProperty {
 		writeNullFinalElement = writeNullFinalArrayElement;
 		switch (type) {
 		case TYPE_STRING: //$NON-NLS-1$
-			if (XML.requiresCDATA((String) value)) {
-				content.add(XML.CDATA_PRE + ((String) value).replace("]]>", "]]]]><![CDATA[>") + XML.CDATA_POST);
-			} else {
-				content.add(value.toString());
-			}
+			content.add(value);//XML.encodeCDATA((String) value));
 			break;
 		case TYPE_INT:
 		case TYPE_DOUBLE:
@@ -266,8 +262,6 @@ public final class XMLPropertyElement extends XMLNode implements XMLProperty {
 				stringValue = stringValue.equals("true") ? "true" : "false"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 				break;
 			case TYPE_STRING:
-				stringValue = XML.CDATA_PRE + stringValue.replace("]]>", "]]]]><![CDATA[>") + XML.CDATA_POST;
-				break;
 			case TYPE_OBJECT:
 			case TYPE_ARRAY:
 			case TYPE_COLLECTION:
@@ -288,19 +282,19 @@ public final class XMLPropertyElement extends XMLNode implements XMLProperty {
 	@Override
 	public String toString() {
 		// write the opening tag with attributes
-		StringBuffer xml = new StringBuffer(
-				XML.NEW_LINE + indent(getLevel()) + "<property name=\"" + name + "\" type=\"" + XMLProperty.getTypeName(type) + "\""); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-		switch(type) {
+		StringBuffer xml = new StringBuffer(XML.NEW_LINE + indent(getLevel()) + "<property name=\"" + name //$NON-NLS-1$
+				+ "\" type=\"" + XMLProperty.getTypeName(type) + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+		switch (type) {
 		case TYPE_ARRAY:
 		case TYPE_WRAPPED_ARRAY:
-		case TYPE_COLLECTION: 
+		case TYPE_COLLECTION:
 			xml.append(" class=\"" + className + "\""); //$NON-NLS-1$ //$NON-NLS-2$
 			break;
 		}
 		// write the content
 		List<Object> c = content;
 		// special case: null object
-		if (type == TYPE_OBJECT && c.isEmpty()) { //$NON-NLS-1$
+		if (type == TYPE_OBJECT && c.isEmpty()) { // $NON-NLS-1$
 			// BH! Q this was getPropertyContents(), but that is NOT a clone!
 			c = new ArrayList<>();
 			c.add("null"); //$NON-NLS-1$
@@ -317,7 +311,7 @@ public final class XMLPropertyElement extends XMLNode implements XMLProperty {
 		while (it.hasNext()) {
 			Object next = it.next();
 			hasChildren = hasChildren || (next instanceof XMLProperty);
-			xml.append(next);
+			xml.append(type == TYPE_STRING ? XML.XMLParser.encodeCDATA((String) next) : next);
 		}
 		// write the closing tag
 		if (hasChildren) {

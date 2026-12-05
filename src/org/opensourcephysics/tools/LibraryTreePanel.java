@@ -66,7 +66,6 @@ import javax.swing.JTree;
 import javax.swing.ListCellRenderer;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import javax.swing.SwingWorker;
 import javax.swing.ToolTipManager;
 import javax.swing.border.Border;
 import javax.swing.event.DocumentEvent;
@@ -125,7 +124,7 @@ class LibraryTreePanel extends JPanel {
 	protected LibraryTreeNode rootNode;
 	protected LibraryResource rootResource; // the root resource or collection displayed by this panel
 
-	private final LibraryTreeWorker worker = new LibraryTreeWorker();
+	private final LibraryTreeWorkerManager worker = new LibraryTreeWorkerManager();
 	
 	private LibraryBrowser browser;
 	private DefaultTreeModel treeModel;
@@ -404,24 +403,7 @@ class LibraryTreePanel extends JPanel {
 	}
 
 	private void setCommandField(LibraryTreeNode node, String path, boolean isCollection) {
-		// if not the root, check to see if resource is available
-		browser.setCommandFieldText(path);
-		boolean available = node.isRoot();
-		if (path != null && !available) {
-			if (ResourceLoader.isHTTP(path)) {
-				String uriPath = ResourceLoader.getURIPath(path);
-				available = ResourceLoader.isURLAvailable(uriPath);
-//				available = browser.isWebConnected(null);
-				if (!available) {
-					available = (isCollection ? ResourceLoader.getSearchCacheFile(path)
-							: ResourceLoader.getOSPCacheFile(path, node.record.getProperty(LibraryBrowser.PROPERTY_RECORD_DOWNLOAD_NAME)))
-									.exists();
-				}
-			} else {
-				available = ResourceLoader.getResourceZipURLsOK(ResourceLoader.getURIPath(path)) != null;
-			}
-		}
-		browser.setCommandField(path, node.isRoot(), available);
+		browser.setCommandFieldForNode(node, path, isCollection);
 	}
 
 	private void showEditorData(LibraryTreeNode node, boolean isCollection) {
@@ -1867,7 +1849,7 @@ class LibraryTreePanel extends JPanel {
 		worker.cancelMedataWorker();
 	}
 
-	private class LibraryTreeWorker {
+	private class LibraryTreeWorkerManager {
 
 		private LibraryTreeMetadataWorker metadataWorker;
 
@@ -1900,19 +1882,18 @@ class LibraryTreePanel extends JPanel {
 		 * A SwingWorker class to load metadata and set up the search map for this tree
 		 * panel.
 		 */
-		private class LibraryTreeMetadataWorker extends SwingWorker<Void, Void> {
+		private class LibraryTreeMetadataWorker extends OSPRuntime.OSPWorker<Void, Void> {
 
-			boolean canceled = false;
-			List<String> treePath;
+			private List<String> treePath;
 
 			LibraryTreeMetadataWorker(List<String> treePath) {
-				this.treePath = treePath;
+				this.treePath = treePath;			
 			}
 
 			@Override
 			public Void doInBackground() {
-    			Thread.currentThread().setName("LibraryTreeMetadataWorker");
 				if (!OSPRuntime.isJS) {
+					setMyThread(true);
 					setupAndRunLoaders();
 				}
 				return null;
@@ -1920,7 +1901,9 @@ class LibraryTreePanel extends JPanel {
 
 			@Override
 			protected void done() {
-    			Thread.currentThread().setName("LibraryTreeNodeWorker(done)");
+				if (!OSPRuntime.isJS) {
+					setMyThread(false);
+				}
 			}
 
 			void cancel() {
@@ -1968,6 +1951,7 @@ class LibraryTreePanel extends JPanel {
 //							if (OSPRuntime.doCacheLibaryRecord) {
 						File cacheFile = ResourceLoader.getSearchCacheFile(pathToRoot);
 						XMLControl control = new XMLControlElement(rootNode.record);
+						System.err.println("LTW for\n " + pathToRoot + "\n " + cacheFile.getAbsolutePath());
 						control.setValue("real_path", pathToRoot); //$NON-NLS-1$
 						control.write(cacheFile.getAbsolutePath());
 //							}
@@ -1998,10 +1982,10 @@ class LibraryTreePanel extends JPanel {
 		/**
 		 * A SwingWorker class to load the HTML and metadata for an individual node.
 		 */
-		private class LibraryTreeNodeWorker extends SwingWorker<Void, Void> {
+		private class LibraryTreeNodeWorker extends OSPRuntime.OSPWorker<Void,Void> {
 
-			LibraryTreeNode node;
 			boolean hasNewChildren = false;
+			private LibraryTreeNode node;
 
 			LibraryTreeNodeWorker(LibraryTreeNode treeNode) {
 				node = treeNode;
@@ -2009,7 +1993,7 @@ class LibraryTreePanel extends JPanel {
 
 			@Override
 			public Void doInBackground() {
-    			Thread.currentThread().setName("LibraryTreeNodeWorker");
+				setMyThread(true);
 				loadNodeAsync(node);
 				return null;
 			}
@@ -2221,16 +2205,16 @@ class LibraryTreePanel extends JPanel {
 
 			@Override
 			protected void done() {
-				// see doneAync
+				setMyThread(false);
 			}
 		}
 
 		/**
 		 * A SwingWorker class to show the HTMLPane for a node.
 		 */
-		private class LibraryPanelHTMLDisplayWorker extends SwingWorker<HTMLPane, Void> {
+		private class LibraryPanelHTMLDisplayWorker extends OSPRuntime.OSPWorker<HTMLPane, Void> {
 
-			LibraryTreeNode node;
+			private LibraryTreeNode node;
 
 			LibraryPanelHTMLDisplayWorker(LibraryTreeNode treeNode) {
 				node = treeNode;
@@ -2238,6 +2222,7 @@ class LibraryTreePanel extends JPanel {
 
 			@Override
 			public HTMLPane doInBackground() {
+				setMyThread(true);
     			Thread.currentThread().setName("LibraryPaneHTMLDisplayWorker");
 				try {
 					HTMLPane htmlPane = htmlPanesByNode.get(node);
@@ -2257,6 +2242,7 @@ class LibraryTreePanel extends JPanel {
 
 			@Override
 			protected void done() {
+				setMyThread(false);
 				// replaced by whenDone() for asynchronous file loading
 			}
 		}
@@ -2857,18 +2843,23 @@ class LibraryTreePanel extends JPanel {
 		}
 	}
 
-	//////////////unimplemented code///////////
-	
-	
-	/**
-	 *  called by refresh button  -- what is it supposed to do?
-	 */
-	protected void refreshSelectedNode() {
-		// TODO Auto-generated method stub
+	////////////// unimplemented code///////////
 
-	}
+// added briefly and removed in 2019 by Doug
+// commit fb438ff89f996942a678ec1a2dfca4dc473a4238
+// but then removed shortly thereafter
+// all references to this removed 2026.12.03 BH	
+//	/**
+//	 * Refreshes the display of the selected node.
+//	 */
+//	public void refreshSelectedNode() {
+//		LibraryTreeNode node = getSelectedNode();
+//		if (node != null) {
+//			showInfo(node);
+//		}
+//	}
 
-	public LibraryTreeNode addOrReplaceCollectionByName(String name) {
+	  public LibraryTreeNode addOrReplaceCollectionByName(String name) {
 		LibraryCollection root = (LibraryCollection) rootResource;
 		
 		// remove any child node with same name

@@ -553,6 +553,8 @@ public class JSMovieVideo extends MovieVideo implements AsyncVideoI {
 				case STATE_FIND_FRAMES_DONE:
 					helper.setState(STATE_IDLE);
 					v.finalizeLoading();
+					if (v.err != null)
+						return false;
 					v.frameTimes = null;
 					thisFrame = -1;
 					v.progress = VideoIO.PROGRESS_VIDEO_READY;
@@ -667,13 +669,18 @@ public class JSMovieVideo extends MovieVideo implements AsyncVideoI {
 		// throw IOException if no frames were loaded
 		if (startTimesMS == null) {
 			if (frameTimes.size() == 0) {
-				firePropertyChange(PROPERTY_VIDEO_PROGRESS, fileName, frame);
-				dispose();
 				err = "no frames"; //$NON-NLS-1$
+				progress = VideoIO.PROGRESS_VIDEO_CANCELED;
+				VideoIO.setCanceled(true);
+				firePropertyChange(PROPERTY_VIDEO_PROGRESS, fileName, null);
+				dispose();
+				return;
 			}
 
 			// set initial video clip properties
 			setFrameCount(frameTimes.size());
+		} else {
+			setFrameCount(frameCount);
 		}
 		OSPLog.debug("JSMovieVideo " + size + "\n duration:" + rawDuration + " act. frameCount:" + frameCount);
 		startFrameNumber = 0;

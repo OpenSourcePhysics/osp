@@ -465,14 +465,14 @@ class LibraryManager extends JDialog {
 				}
 			}
 			if (isResource) {
-				System.out.println("LM OK " + path);
-				browser.addToCollections(path);
-				ListModel<String> model = collectionList.getModel();
-				collectionList.setModel(model);
-				refreshGUI();
-				collectionList.repaint();
-				collectionList.setSelectedIndex(library.getPathToNameMap().size() - 1);
-				browser.refreshCollectionsMenu();
+				browser.addToCollections(path, () -> {
+					ListModel<String> model = collectionList.getModel();
+					collectionList.setModel(model);
+					refreshGUI();
+					collectionList.repaint();
+					collectionList.setSelectedIndex(library.getPathToNameMap().size() - 1);
+					browser.refreshCollectionsMenu();
+				});
 				return;
 			}
 		}

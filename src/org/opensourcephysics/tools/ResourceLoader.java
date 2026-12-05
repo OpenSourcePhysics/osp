@@ -12,7 +12,6 @@ import java.applet.AudioClip;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.Image;
-import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
@@ -70,6 +69,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+
 import org.opensourcephysics.controls.OSPLog;
 import org.opensourcephysics.controls.XML;
 import org.opensourcephysics.display.DisplayRes;
@@ -1924,28 +1924,37 @@ public class ResourceLoader {
 		//OSPLog.debug("ResourceLoader checking for " + urlPath);
 		URL url = null;
 		HttpURLConnection urlConnect = null;
+		String msg = null;
+		int responseCode = -1;
 		try {
 			// make a URL, open a connection, get content
 			url = new URL(urlPath);
 			urlConnect = (HttpURLConnection) url.openConnection();
-			urlConnect.setConnectTimeout(OSPRuntime.WEB_CONNECTED_TEST_JAVA_TIMEOUT_MS);
-			urlConnect.getContent();
-		} catch (Exception ex) {
-			String msg = ex.getMessage();
-			if (msg.indexOf("no content-type") < 0) {
-				OSPLog.debug("ResourceLoader failed to read " + url + " " + ex);
-				if (isWebTest)
-					webTestOK = Boolean.FALSE;
-				if (urlConnect != null)
-					urlConnect.disconnect();
-				return false;
+			urlConnect.setRequestMethod("HEAD");
+			urlConnect.setConnectTimeout(OSPRuntime.WEB_CONNECTED_TEST_JAVA_CONNECT_TIMEOUT_MS);
+			urlConnect.setReadTimeout(OSPRuntime.WEB_CONNECTED_TEST_JAVA_READ_TIMEOUT_MS);
+			urlConnect.setInstanceFollowRedirects(true);
+			responseCode = urlConnect.getResponseCode();
+			System.err.println("ResourceLoader.isResourceAvailable " + responseCode + " " + url);
+			if (responseCode != 200) {
+				msg = "responseCode " + responseCode;
 			}
-		} 
+			
+		} catch (Exception ex) {
+			msg = ex.getMessage();
+			System.err.println("ResourceLoader.isResourceAvailable " + url + " " + msg);
+		} finally {
+			if (urlConnect != null)
+				urlConnect.disconnect();			
+		}
+		if (msg != null && msg.indexOf("no content-type") < 0) {
+			OSPLog.debug("ResourceLoader failed to read " + url + " " + msg);
+			if (isWebTest)
+				webTestOK = Boolean.FALSE;
+			return false;
+		}
 		if (isWebTest)
-			webTestOK = Boolean.TRUE;
-	
-		if (urlConnect != null)
-			urlConnect.disconnect();
+			webTestOK = Boolean.TRUE;	
 		return true;
 	}
 
@@ -3495,6 +3504,7 @@ public class ResourceLoader {
 				return null;
 			});
 		}
+
 }
 
 /*
