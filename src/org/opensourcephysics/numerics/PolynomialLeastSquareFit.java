@@ -7,6 +7,8 @@
 
 package org.opensourcephysics.numerics;
 
+import java.util.Arrays;
+
 import org.opensourcephysics.display.Dataset;
 
 /**
@@ -27,8 +29,8 @@ public class PolynomialLeastSquareFit extends Polynomial {
    * @param degree int the degree of the polynomial
    */
   public PolynomialLeastSquareFit(double[] xd, double[] yd, int degree) {
-    super(new double[degree+1]);
-    int ncoef = degree+1;
+    super(new double[degree + 1]);
+    int ncoef = degree + 1;
     systemMatrix = new double[ncoef][ncoef];
     systemConstants = new double[ncoef];
     // added by Doug Brown 12/1/05
@@ -54,58 +56,141 @@ public class PolynomialLeastSquareFit extends Polynomial {
    * @param yd double[]
    */
   public void fitData(double[] xd, double[] yd) {
-    if(xd.length!=yd.length) {
+    if (xd.length != yd.length) {
       throw new IllegalArgumentException("Arrays must be of equal length."); //$NON-NLS-1$
-    }    
+    }
     // return if data array too short
-    if(xd.length<degree()+1) {
+    if (xd.length < degree() + 1) {
       return;
     }
     // return if too few unique data points (xy pairs)
-    if (Dataset.getUniquePointCount(xd, yd) < degree()+1) {
+    if (Dataset.getUniquePointCount(xd, yd) < degree() + 1) {
       return;
     }
-    // clear old matrix data
-    for(int i = 0; i<systemConstants.length; i++) {
-      systemConstants[i] = 0;
-      for(int j = 0; j<systemConstants.length; j++) {
-        systemMatrix[i][j] = 0;
-      }
+
+    // compute means and max absolute deviations: u = (x - xMean) / hx
+    double xMean = 0, yMean = 0;
+    for (int i = 0, n = xd.length; i < n; i++) {
+      xMean += xd[i];
+      yMean += yd[i];
     }
-    // fill matrix with new data
-    for(int i = 0, n = xd.length; i<n; i++) {
-      double xp1 = 1;
-      for(int j = 0; j<systemConstants.length; j++) {
-        systemConstants[j] += xp1*yd[i];
+    xMean /= xd.length;
+    yMean /= xd.length;
+
+    double hx = 0, hy = 0;
+    for (int i = 0, n = xd.length; i < n; i++) {
+      hx = Math.max(hx, Math.abs(xd[i] - xMean));
+      hy = Math.max(hy, Math.abs(yd[i] - yMean));
+    }
+    if (hx == 0) {
+      return;
+    }
+    if (hy == 0) {
+      Arrays.fill(coefficients, 0);
+      coefficients[0] = yMean;
+      return;
+    }
+
+    // build and solve normalized system, then convert back to original scale
+    buildSystem(xd, yd, xMean, yMean, hx, hy);
+    if (computeCoefficients()) {
+      coefficients = unnormalizeCoefficients(coefficients, xMean, yMean, hx, hy);
+    } else {
+      // fallback to unnormalized system
+      buildSystem(xd, yd, 0.0, 0.0, 1.0, 1.0);
+      computeCoefficients();
+    }
+  }
+
+  /**
+   * Clears and populates systemMatrix and systemConstants using shifted and scaled coordinates:
+   * u = (x - xMean) / hx, v = (y - yMean) / hy.
+   */
+  private void buildSystem(double[] xd, double[] yd, double xMean, double yMean, double hx, double hy) {
+    Arrays.fill(systemConstants, 0.0);
+    for (double[] row : systemMatrix) {
+      Arrays.fill(row, 0.0);
+    }
+
+    for (int i = 0, n = xd.length; i < n; i++) {
+      double u = (xd[i] - xMean) / hx;
+      double v = (yd[i] - yMean) / hy;
+      double xp1 = 1.0;
+      for (int j = 0; j < systemConstants.length; j++) {
+        systemConstants[j] += xp1 * v;
         double xp2 = xp1;
-        for(int k = 0; k<=j; k++) {
+        for (int k = 0; k <= j; k++) {
           systemMatrix[j][k] += xp2;
-          xp2 *= xd[i];
+          xp2 *= u;
         }
-        xp1 *= xd[i];
+        xp1 *= u;
       }
     }
-    // compute coefficients
-    computeCoefficients();
   }
 
   /**
    * Computes the polynomial coefficients.
    */
-  protected void computeCoefficients() {
-    for(int i = 0; i<systemConstants.length; i++) {
-      for(int j = i+1; j<systemConstants.length; j++) {
+  protected boolean computeCoefficients() {
+    for (int i = 0; i < systemConstants.length; i++) {
+      for (int j = i + 1; j < systemConstants.length; j++) {
         systemMatrix[i][j] = systemMatrix[j][i];
       }
     }
     LUPDecomposition lupSystem = new LUPDecomposition(systemMatrix);
     double[][] components = lupSystem.inverseMatrixComponents();
-    if (components == null)
-    	return;
+    if (components == null) {
+      return false;
+    }
     LUPDecomposition.symmetrizeComponents(components);
     coefficients = lupSystem.solve(systemConstants);
+    return true;
   }
 
+  /**
+   * Converts normalized polynomial coefficients back to the original (x, y) scale.
+   *
+   * @param normCoeffs Solved coefficients in ascending power order:
+   *                   v = normCoeffs[0] + normCoeffs[1]*u + normCoeffs[2]*u^2 + ...
+   * @param xMean      Mean of original x values
+   * @param yMean      Mean of original y values
+   * @param hx         max(|x - xMean|)
+   * @param hy         max(|y - yMean|)
+   * @return Unnormalized coefficients in ascending power order:
+   *         y = coeffs[0] + coeffs[1]*x + coeffs[2]*x^2 + ...
+   */
+  public static double[] unnormalizeCoefficients(
+      double[] normCoeffs, double xMean, double yMean, double hx, double hy) {
+    int n = normCoeffs.length;
+    double[] unnormCoeffs = new double[n];
+
+    // holds polynomial coefficients of (x - xMean)^k in ascending powers of x
+    double[] termPoly = new double[n];
+    termPoly[0] = 1.0;
+
+    double hxPow = 1.0; // tracks hx^k
+
+    for (int k = 0; k < n; k++) {
+      double scale = (normCoeffs[k] * hy) / hxPow;
+
+      // accumulate contribution of c_k * hy * ((x - xMean) / hx)^k
+      for (int m = 0; m <= k; m++) {
+        unnormCoeffs[m] += scale * termPoly[m];
+      }
+
+      // multiply termPoly by (x - xMean) to prepare (x - xMean)^(k + 1)
+      if (k + 1 < n) {
+        for (int m = k + 1; m >= 1; m--) {
+          termPoly[m] = termPoly[m - 1] - xMean * termPoly[m];
+        }
+        termPoly[0] *= -xMean;
+        hxPow *= hx;
+      }
+    }
+
+    unnormCoeffs[0] += yMean;
+    return unnormCoeffs;
+  }
 }
 
 /*
