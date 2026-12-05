@@ -7,6 +7,8 @@
 
 package org.opensourcephysics.numerics;
 
+import org.opensourcephysics.display.Dataset;
+
 /**
  * Polynomial least square fit without any error estimation.
  *
@@ -54,9 +56,13 @@ public class PolynomialLeastSquareFit extends Polynomial {
   public void fitData(double[] xd, double[] yd) {
     if(xd.length!=yd.length) {
       throw new IllegalArgumentException("Arrays must be of equal length."); //$NON-NLS-1$
-    }
+    }    
     // return if data array too short
     if(xd.length<degree()+1) {
+      return;
+    }
+    // return if too few unique data points (xy pairs)
+    if (Dataset.getUniquePointCount(xd, yd) < degree()+1) {
       return;
     }
     // clear old matrix data

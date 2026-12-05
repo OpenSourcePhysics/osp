@@ -26,8 +26,10 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Set;
 import java.util.StringTokenizer;
 
 import javax.swing.event.TableModelEvent;
@@ -1787,6 +1789,16 @@ public class Dataset extends DataTable.DataModel implements Measurable, LogMeasu
 			}
 		}
 		return nans;
+	}
+
+	public static int getUniquePointCount(double[] x, double[] y) {
+    Set<Point2D.Double> uniquePairs = new HashSet<>();
+    for (int i = 0; i < Math.min(x.length, y.length); i++) {
+    	if (Double.isNaN(x[i]) || Double.isNaN(y[i]))
+    		continue;
+      uniquePairs.add(new Point2D.Double(x[i], y[i]));
+    }
+    return uniquePairs.size();
 	}
 
 	/**

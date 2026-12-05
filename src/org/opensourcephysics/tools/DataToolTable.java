@@ -2941,11 +2941,6 @@ public class DataToolTable extends DataTable {
 
 	}
 
-	public boolean isFitFittable(KnownFunction fit, boolean allowNone) {
-		int n = selectedData.getHighlightCount();
-		return (n == 0 ? allowNone : n >= fit.getParameterCount() );
-	}
-
 	public void moveColumn(String var, int col) {
 		for (int i = 0, n = dataTableModel.getColumnCount(); i < n; i++) {
 			if (var.equals(getColumnName(i))) {

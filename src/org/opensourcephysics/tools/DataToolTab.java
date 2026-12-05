@@ -3119,10 +3119,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			if (fitTimer != null) {
 				if (isFitterVisible() && !plotAxes.getScaleSetter().isVisible()
 						&& curveFitter.isAutoFit() && DataToolTab.this.dataTool.isVisible()) {
-					curveFitter.fit(curveFitter.fit);
-//				plot.refreshArea();
-//				plot.refreshMeasurements();
-//				plot.repaint();
+					curveFitter.checkFit(curveFitter.fit, false);
 				}
 				else 
 					plot.repaint();
@@ -3557,10 +3554,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		@Override
 		protected void paintDrawableList(Graphics g, ArrayList<Drawable> tempList) {
 			String s = message;
-			if (tempList.contains(curveFitter.getDrawer())) {
-				boolean auto = curveFitter.isAutoFit();
-				boolean inactive = (mouseState == STATE_INACTIVE);
-				curveFitter.setFitVisible(!auto || dataTable.isFitFittable(curveFitter.fit, inactive));
+			if (curveFitter.getDrawer().isVisible() && tempList.contains(curveFitter.getDrawer())) {
 				double[] ylimits = curveFitter.getDrawer().getYRange();
 				if (ylimits[0] != ylimits[1] && (ylimits[0] >= this.getYMax() || ylimits[1] <= this.getYMin())) {
 					s = ToolsRes.getString("DataToolTab.Plot.Message.FitNotVisible")

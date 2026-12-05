@@ -229,12 +229,12 @@ public class UncertainFunctionDrawer extends FunctionDrawer {
    */
   @Override
   public void draw(DrawingPanel panel, Graphics g) {
+	  if (!isVisible())
+		  return;
     if (!isUncertain()) {
     	super.draw(panel, g);
     	return;
     }
-	  if (!enabled )
-		  return;
     if(!measured) {
       checkRange(panel);
     }

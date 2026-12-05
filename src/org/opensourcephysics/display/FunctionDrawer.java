@@ -33,11 +33,26 @@ public class FunctionDrawer implements Drawable, Measurable, Function {
   protected boolean measured = false; // set to true if function has been initialized.
   public Color color = Color.black;
   public boolean functionChanged = false;
-  protected boolean enabled = true;
+  private boolean visible = true;
 
-  public void setEnabled(boolean b) {
-	  enabled = b;
+  /**
+   * Sets the visibility.
+   *
+   * @param vis the desired visibility
+   */
+  public void setVisible(boolean vis) {
+	  visible = vis;
   }
+  
+  /**
+   * Gets the visibility.
+   *
+   * @return true if visible.
+   */
+  public boolean isVisible() {
+	  return visible;
+  }
+  
   /**
    * Constructs a FunctionDrawer with optimum resolution.
    *
@@ -195,7 +210,7 @@ public class FunctionDrawer implements Drawable, Measurable, Function {
    */
   @Override
   public void draw(DrawingPanel panel, Graphics g) {
-	  if (!enabled )
+	  if (!isVisible() )
 		  return;
     if(!measured) {
       checkRange(panel);
