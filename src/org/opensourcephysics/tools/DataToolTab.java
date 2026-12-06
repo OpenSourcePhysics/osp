@@ -3132,7 +3132,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 	void refreshFit() {
 		if (fitTimer == null) {
-			fitTimer = OSPRuntime.trigger(fitDelayMS, fitTimerAction);
+//			fitTimer = OSPRuntime.trigger(fitDelayMS, fitTimerAction);
 		} else {
 			fitTimer.restart();
 		}
