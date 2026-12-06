@@ -9,6 +9,7 @@ package org.opensourcephysics.display;
 
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 
 import org.opensourcephysics.controls.XML;
@@ -29,6 +30,7 @@ public class DataFunction extends Dataset implements FObject {
 // instance fields
 	DatasetManager datasetManager;
 	ParsedMultiVarFunction myFunction;
+	BitSet myFunctions;
 	String expression;
 	String inputString; // recent attempted function string, successful or not
 	int varCount;
@@ -82,6 +84,7 @@ public class DataFunction extends Dataset implements FObject {
 			if (vnames == null)
 				vnames = getVarNames();
 			myFunction = new ParsedMultiVarFunction(e, vnames, false);
+			myFunctions = myFunction.getFunctions();
 			expression = e;
 			inputString = e;
 			refreshFunctionData();
