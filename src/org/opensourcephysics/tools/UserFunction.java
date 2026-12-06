@@ -32,7 +32,7 @@ public class UserFunction extends Function.DVal implements FObject, KnownFunctio
 			"`", "~", "#" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 	// instance fields
 	protected Function.DVal[] dvals = new Function.DVal[20];
-	protected int nParams = 0;
+	protected int nParams;
 	//protected String[] functionNames = new String[0];
 	protected String[] vars = { "x" }; //$NON-NLS-1$
 	protected UserFunction[] references = new UserFunction[0];
@@ -855,6 +855,7 @@ public class UserFunction extends Function.DVal implements FObject, KnownFunctio
 		uf.polynomial = poly;
 		uf.dvals = poly.dvals;
 		uf.myFunction = poly;
+		uf.nParams = uf.dvals.length;
 		uf.clearExpr = poly.toString();
 		return uf;
 	}

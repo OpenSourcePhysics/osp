@@ -1397,7 +1397,6 @@ public class DatasetCurveFitter extends JPanel {
 
 		private FitState state = null;
 		private double[] x, y;
-		private boolean isTest;
 
 		public Fitter(DatasetCurveFitter datasetCurveFitter, KnownFunction f) {
 			gui = datasetCurveFitter;
@@ -1522,6 +1521,8 @@ public class DatasetCurveFitter extends JPanel {
 
 			public double evaluate(double x) {
 				ensureSyncedValues();
+				
+				System.err.println(uf.nParams + " " + uf + Arrays.toString(uf.dvals));
 				return uf.evaluate(x);
 			}
 
@@ -1587,11 +1588,12 @@ public class DatasetCurveFitter extends JPanel {
 		private double fit(double[] x, double[] y, boolean isAutofitAction) {
 			this.x = x;
 			this.y = y;
-			isTest = (state != null && state != initialState);
+			boolean isTest = (state != null && state != initialState);
 			if (isAutofitAction || !isTest) {
 				initializeState();
 			}
-			state = fixedParams.get(fit);
+			if (!state.isUncertaintyTest)
+				state = fixedParams.get(fit);
 
 			// see if all parameters are fixed--no fitting possible!
 			boolean nothingToTest = (state.dim == 0);
@@ -1600,7 +1602,7 @@ public class DatasetCurveFitter extends JPanel {
 				setUncertainties(null);
 				gui.updateFitLevelsExhausted();
 			} else {
-				devSq = doTheFit();
+				devSq = doTheFit(isTest);
 			}
 			setLinearCorrelation(null);
 			if (devSq < 0) {
@@ -1654,10 +1656,11 @@ public class DatasetCurveFitter extends JPanel {
 
 		/**
 		 * Carry out the actual fit, either a polynomial fit or a Hessian fit. 
+		 * @param isTest 
 		 * 
 		 * @return square of the deviation, or -1 if not completed.
 		 */
-		private double doTheFit() {
+		private double doTheFit(boolean isTest) {
 			double devSq = -1;
 			// get deviation before fitting
 			double prevDevSq = getDevSquared();
@@ -1667,8 +1670,7 @@ public class DatasetCurveFitter extends JPanel {
 				if (!isTest) {
 					// fit is not a test function
 					if (isAutoFit) {
-						double[][] sigmas = getUncertainties();
-						setUncertainties(sigmas);
+						setUncertainties(getUncertainties());
 					} else {
 						setUncertainties(null);
 					}
@@ -2081,7 +2083,7 @@ public class DatasetCurveFitter extends JPanel {
 
 			int[] fittedParamIndex = new int[allParamCount];
 			for (int i = 0; i < allParamCount; i++) {
-				fittedParamIndex[i] = (state.bsFixed.get(i) ? i : -1);
+				fittedParamIndex[i] = (state.bsFixed.get(i) ? -1 : i);
 			}
 
 			ArrayList<double[]> results = new ArrayList<double[]>();
@@ -2117,10 +2119,11 @@ public class DatasetCurveFitter extends JPanel {
 						FitState test = getFixedParameterTestState(state0, i, paramVal);
 						// fit the test function to minimize its chi squared
 						setState(test, true);
+						System.err.println(test);
 						fit(x, y, false);
-						setState(state0, false);
 						// add chi squared of test function
 						chiSq += getChiSquared();
+						setState(state0, false);
 					}
 					twiceDeltaChiSq = chiSq - 2 * minChiSquared;
 					tries++;
