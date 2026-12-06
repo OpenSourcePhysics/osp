@@ -1236,11 +1236,6 @@ public class DatasetCurveFitter extends JPanel {
 		fitBuilder.removePropertyChangeListener(fitListener);
 	}
 
-	public void setFitVisible(boolean vis) {
-		getDrawer().setEnabled(vis);
-//		cellRenderer.setNotApplicable(!fittable);
-	}
-
 	public String[] getFitNames() {
 		int n = fitDropDown.getItemCount();
 		String[] names = new String[n];
@@ -1264,7 +1259,6 @@ public class DatasetCurveFitter extends JPanel {
 		if (nan) {
 			rmsField.setValue(Double.NaN); //$NON-NLS-1$
 			rmsField.setToolTipText(ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"));
-			setUncertainties(null);
 			SwingUtilities.invokeLater(() -> {paramTable.repaint();});		
 		}
 		if (fromScratch) {
@@ -1274,19 +1268,19 @@ public class DatasetCurveFitter extends JPanel {
 		
 		
 		
-		rmsField.setForeground(eqnField.getForeground());
-		if (Double.isNaN(rmsDev)) {
-			rmsField.setValue(Double.NaN); // $NON-NLS-1$
-			rmsField.setToolTipText(ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"));
-		} else {
-			rmsField.applyPattern("0.000E0"); //$NON-NLS-1$
-			rmsField.setValue(rmsDev);
-			rmsField.setToolTipText(null);
-		}
-		refreshStatusBar();
-		firePropertyChange(PROPERTY_DATASETCURVEFITTER_FIT, null, null);
-		if (tab != null && tab.areaVisible && tab.measureFit)
-			tab.plot.refreshArea();
+//		rmsField.setForeground(eqnField.getForeground());
+//		if (Double.isNaN(rmsDev)) {
+//			rmsField.setValue(Double.NaN); // $NON-NLS-1$
+//			rmsField.setToolTipText(ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"));
+//		} else {
+//			rmsField.applyPattern("0.000E0"); //$NON-NLS-1$
+//			rmsField.setValue(rmsDev);
+//			rmsField.setToolTipText(null);
+//		}
+//		refreshStatusBar();
+//		firePropertyChange(PROPERTY_DATASETCURVEFITTER_FIT, null, null);
+//		if (tab != null && tab.areaVisible && tab.measureFit)
+//			tab.plot.refreshArea();
 	}
 
 	private void refreshGUI(boolean isTest) {
@@ -1319,14 +1313,6 @@ public class DatasetCurveFitter extends JPanel {
 			checkFit(false);
 		}
 	}
-
-	
-	
-	protected double checkFit(KnownFunction fit, boolean fromScratch) {
-		double rms = fit(fit, fromScratch);
-		return rms;
-	}
-
 	
 	void checkFit(boolean fromScratch) {
 		if (drawer == null) {
@@ -1569,7 +1555,7 @@ public class DatasetCurveFitter extends JPanel {
 		 * @param fromScratch -- from clicking [x] autofit
 		 * @return the rms deviation
 		 */
-		public double fit(double[] x, double[] y, boolean fromScratch) {
+		private double fit(double[] x, double[] y, boolean fromScratch) {
 			this.x = x;
 			this.y = y;
 			isTest = (state != null && state != initialState);
@@ -1592,7 +1578,8 @@ public class DatasetCurveFitter extends JPanel {
 				devSq = getDevSquared();
 			}
 			double rmsDev = fit.getParameterCount() > x.length && isAutoFit ? Double.NaN : Math.sqrt(devSq / x.length);
-			gui.updateGUI(rmsDev);
+			if (Double.isNaN(rmsDev))
+				  setUncertainties(null);
 			return rmsDev;
 		}
 
