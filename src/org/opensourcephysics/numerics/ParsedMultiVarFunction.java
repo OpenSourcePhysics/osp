@@ -7,6 +7,8 @@
 
 package org.opensourcephysics.numerics;
 
+import java.util.BitSet;
+
 /**
  * ParsedMultiVarFunction defines a function of multiple variables using a String.
  *
@@ -20,8 +22,22 @@ package org.opensourcephysics.numerics;
 public final class ParsedMultiVarFunction implements MultiVarFunction {
   private final String fStr;
   private final MultiVarFunction myFunction;
-  private final String[] myFunctionNames;
+  private final BitSet myFunctions;
   public boolean isNull;
+
+  /**
+   * Determines if last evaluation resulted in NaN. Added by D Brown 15 Sep 2010.
+   *
+   * @return true if result was converted from NaN to zero
+   */
+  public boolean evaluatedToNaN() {
+  	return !isNull && myFunction instanceof SuryonoParser && ((SuryonoParser)myFunction).evaluatedToNaN();
+  }
+
+
+  public ParsedMultiVarFunction(String _fStr, String[] var, boolean allowUnkownIdentifiers) throws ParserException {
+	this(_fStr, var, allowUnkownIdentifiers, null);  
+  }
 
   /**
    * Constructs a ParsedFunction from the given string and independent variable.
@@ -31,12 +47,15 @@ public final class ParsedMultiVarFunction implements MultiVarFunction {
    * @param allowUnknownIdentifiers   always false
    * @throws ParserException
    */
-  public ParsedMultiVarFunction(String _fStr, String[] var, boolean allowUnkownIdentifiers) throws ParserException {
+  public ParsedMultiVarFunction(String _fStr, String[] var, boolean allowUnkownIdentifiers, BitSet bsFunctions) throws ParserException {
     fStr = _fStr;
+	if (_fStr.equals("A * exp (-('- B )^2/(2* C ^2))"))
+		System.out.println("?????");
+
     isNull = (fStr.equals(SuryonoParser.NULL) || fStr.equals(SuryonoParser.NULL_D));
-    SuryonoParser parser = new SuryonoParser(fStr, var, allowUnkownIdentifiers);
+    SuryonoParser parser = new SuryonoParser(fStr, var, allowUnkownIdentifiers, bsFunctions);
     myFunction = parser;
-    myFunctionNames = parser.getFunctionNames();
+    myFunctions = parser.getFunctions();
   }
 
   /**
@@ -68,17 +87,8 @@ public final class ParsedMultiVarFunction implements MultiVarFunction {
    *
    * @return array of function names
    */
-  public String[] getFunctionNames() {
-    return myFunctionNames;
-  }
-
-  /**
-   * Determines if last evaluation resulted in NaN. Added by D Brown 15 Sep 2010.
-   *
-   * @return true if result was converted from NaN to zero
-   */
-  public boolean evaluatedToNaN() {
-  	return !isNull && myFunction instanceof SuryonoParser && ((SuryonoParser)myFunction).evaluatedToNaN();
+  public BitSet getFunctions() {
+    return myFunctions;
   }
 
 }

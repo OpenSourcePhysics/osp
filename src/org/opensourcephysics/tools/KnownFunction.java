@@ -7,19 +7,23 @@
 
 package org.opensourcephysics.tools;
 
+import java.util.BitSet;
+
 import org.opensourcephysics.numerics.Function;
+import org.opensourcephysics.numerics.MultiVarFunction;
 
 /**
  * Title: KnownFunction Description: A function that provides its name,
  * expression and parameters to users.
  */
 public interface KnownFunction extends Function {
+	
 	/**
 	 * Gets the parameter count.
 	 * 
 	 * @return the number of parameters
 	 */
-	public int getParameterCount();
+	int getParameterCount();
 
 	/**
 	 * Gets a parameter name.
@@ -27,7 +31,7 @@ public interface KnownFunction extends Function {
 	 * @param i the parameter index
 	 * @return the name of the parameter
 	 */
-	public String getParameterName(int i);
+	String getParameterName(int i);
 
 	/**
 	 * Gets a parameter value.
@@ -35,7 +39,7 @@ public interface KnownFunction extends Function {
 	 * @param i the parameter index
 	 * @return the value of the parameter
 	 */
-	public double getParameterValue(int i);
+	double getParameterValue(int i);
 
 	/**
 	 * Gets a parameter description. May be null.
@@ -43,7 +47,7 @@ public interface KnownFunction extends Function {
 	 * @param i the parameter index
 	 * @return the description of the parameter (may be null)
 	 */
-	public String getParameterDescription(int i);
+	String getParameterDescription(int i);
 
 	/**
 	 * Sets a parameter value.
@@ -51,7 +55,7 @@ public interface KnownFunction extends Function {
 	 * @param i     the parameter index
 	 * @param value the value
 	 */
-	public void setParameterValue(int i, double value);
+	void setParameterValue(int i, double value);
 
 	/**
 	 * Sets the parameters - arrays are not cloned.
@@ -60,7 +64,7 @@ public interface KnownFunction extends Function {
 	 * @param values       the parameter values
 	 * @param descriptions the parameter descriptions
 	 */
-	public void setParameters(String[] names, double[] values, String[] descriptions);
+	void setParameters(String[] names, double[] values, String[] descriptions);
 
 	/**
 	 * Sets the parameters - arrays are cloned.
@@ -69,7 +73,7 @@ public interface KnownFunction extends Function {
 	 * @param values       the parameter values
 	 * @param descriptions the parameter descriptions
 	 */
-	default public void setParametersClone(String[] names, double[] values, String[] descriptions) {
+	default void setParametersClone(String[] names, double[] values, String[] descriptions) {
 		setParameters(names.clone(), values.clone(), (descriptions ==  null ? null : descriptions.clone())); 
 	}
 
@@ -79,42 +83,44 @@ public interface KnownFunction extends Function {
 	 * @param indepVarName the name of the independent variable
 	 * @return the equation
 	 */
-	public String getExpression(String indepVarName);
+	String getExpression(String indepVarName);
 
+	BitSet getFunctions();
+	
 	/**
 	 * Gets the name of the function.
 	 *
 	 * @return the name
 	 */
-	public String getName();
+	String getName();
 
 	/**
 	 * Sets the name of the function.
 	 *
 	 * @param name the name
 	 */
-	public void setName(String name);
+	void setName(String name);
 
 	/**
 	 * Gets the description of the function.
 	 *
 	 * @return the description
 	 */
-	public String getDescription();
+	String getDescription();
 
 	/**
 	 * Sets the description of the function.
 	 *
 	 * @param description the description
 	 */
-	public void setDescription(String description);
+	void setDescription(String description);
 
 	/**
 	 * Gets a clone of the function.
 	 *
 	 * @return the clone
 	 */
-	public KnownFunction clone();
+	KnownFunction clone();
 	
 	/**
 	 * Determines if another Object is the same as this one.
@@ -123,14 +129,24 @@ public interface KnownFunction extends Function {
 	 * @return true if equal
 	 */
 	@Override
-	public boolean equals(Object f);
+	boolean equals(Object f);
 
 	/**
 	 * Creates a new UserFunction from this KnownFunction
 	 * @param var
 	 * @return
 	 */
-	public UserFunction newUserFunction(String var);
+	UserFunction newUserFunction(String var);
+
+	void setDVal(int ptParam, double paramVal);
+
+	void setParameters(Function.DVal[] dvals);
+
+	Function.DVal[] getDVals();
+
+	MultiVarFunction getMyFunction();
+
+	KnownPolynomial getPolynomial();
 
 }
 

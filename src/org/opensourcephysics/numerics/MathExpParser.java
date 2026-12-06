@@ -41,13 +41,6 @@ public abstract class MathExpParser implements Function, MultiVarFunction {
     return new SuryonoParser(0);
   }
 
-  /**
-   * Returns names of functions recognized by the parser.
-   *
-   * @return array of function names
-   */
-  public abstract String[] getFunctionNames();
-
 }
 
 /*

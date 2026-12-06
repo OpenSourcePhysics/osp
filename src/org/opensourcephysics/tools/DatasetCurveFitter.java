@@ -26,15 +26,20 @@ import java.awt.geom.Rectangle2D;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.text.DecimalFormat;
+import java.text.NumberFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.EventObject;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import javax.swing.AbstractCellEditor;
 import javax.swing.AbstractSpinnerModel;
@@ -92,9 +97,18 @@ import org.opensourcephysics.numerics.HessianMinimize;
 import org.opensourcephysics.numerics.LUPDecomposition;
 import org.opensourcephysics.numerics.LevenbergMarquardt;
 import org.opensourcephysics.numerics.MultiVarFunction;
+import org.opensourcephysics.numerics.Function.DVal;
 
 /**
  * A panel that displays and controls functional curve fits to a Dataset.
+ * 
+ * 
+ * Using DVal objects to hold variable and parameter information in
+ * UserFunction, we can avoid the need to do multiple parsing of String
+ * expressions. One UserFunction can do the full job. No changes except for
+ * DVal.value. No need to recreate any objects at all.
+ * 
+ * 
  *
  * @author Douglas Brown
  * @version 1.0
@@ -108,7 +122,7 @@ public class DatasetCurveFitter extends JPanel {
 
 	// static fields
 	public static boolean isFixedDecimalFormat = false;
-	
+
 	/** defaultFits are available in every instance */
 	static final String FIT_EXP = "Exponential";
 	static final String FIT_LOG = "Log";
@@ -125,41 +139,41 @@ public class DatasetCurveFitter extends JPanel {
 		defaultFits.add(new KnownPolynomial(new double[3]));
 		defaultFits.add(new KnownPolynomial(new double[4]));
 
-		UserFunction f = new UserFunction(FIT_GAUSS); //$NON-NLS-1$
+		UserFunction f = new UserFunction(FIT_GAUSS); // $NON-NLS-1$
 		f.setParameters(new String[] { "A", "B", "C" }, //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 				new double[] { 1, 0, 1 },
 				new String[] { ToolsRes.getString("Function.Parameter.PeakHeight.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.PeakPosition.Description"), //$NON-NLS-1$
-						ToolsRes.getString("Function.Parameter.GaussianRMSWidth.Description")}); //$NON-NLS-1$
+						ToolsRes.getString("Function.Parameter.GaussianRMSWidth.Description") }); //$NON-NLS-1$
 		f.setExpression("A * exp(-(x-B)^2 / (2*C^2))", new String[] { "x" }); //$NON-NLS-1$ //$NON-NLS-2$
 		f.setDescription(ToolsRes.getString("Function.Gaussian.Description")); //$NON-NLS-1$
 		defaultFits.add(f);
 
-		f = new UserFunction(FIT_EXP); //$NON-NLS-1$
+		f = new UserFunction(FIT_EXP); // $NON-NLS-1$
 		f.setParameters(new String[] { "A", "B", "C" }, //$NON-NLS-1$ //$NON-NLS-2$
-				new double[] { 1, -1, 0 }, new String[] { 
-						ToolsRes.getString("Function.Parameter.Magnitude.Description"), //$NON-NLS-1$
+				new double[] { 1, -1, 0 },
+				new String[] { ToolsRes.getString("Function.Parameter.Magnitude.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.ExponentialMultiplier.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Offset.Description") }); //$NON-NLS-1$
 		f.setExpression("A * exp(B*x) + C", new String[] { "x" }); //$NON-NLS-1$ //$NON-NLS-2$
 		f.setDescription(ToolsRes.getString("Function.Exponential.Description")); //$NON-NLS-1$
 		defaultFits.add(f);
 
-		f = new UserFunction(FIT_SIN); //$NON-NLS-1$
+		f = new UserFunction(FIT_SIN); // $NON-NLS-1$
 		f.setParameters(new String[] { "A", "B", "C", "D" }, //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-				new double[] { 1, 1, 0, 0 }, new String[] { 
-						ToolsRes.getString("Function.Parameter.Amplitude.Description"), //$NON-NLS-1$
+				new double[] { 1, 1, 0, 0 },
+				new String[] { ToolsRes.getString("Function.Parameter.Amplitude.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Omega.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Phase.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Offset.Description") }); //$NON-NLS-1$
 		f.setExpression("A * sin(B*x+C) + D", new String[] { "x" }); //$NON-NLS-1$ //$NON-NLS-2$
 		f.setDescription(ToolsRes.getString("Function.Sinusoid.Description")); //$NON-NLS-1$
 		defaultFits.add(f);
-		
-		f = new UserFunction(FIT_DAMPED); //$NON-NLS-1$
+
+		f = new UserFunction(FIT_DAMPED); // $NON-NLS-1$
 		f.setParameters(new String[] { "A", "B", "C", "D", "E" }, //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-				new double[] { 1, 1, 0, 0, 0 }, new String[] { 
-						ToolsRes.getString("Function.Parameter.Amplitude.Description"), //$NON-NLS-1$
+				new double[] { 1, 1, 0, 0, 0 },
+				new String[] { ToolsRes.getString("Function.Parameter.Amplitude.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Omega.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Phase.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Offset.Description"), //$NON-NLS-1$
@@ -168,19 +182,17 @@ public class DatasetCurveFitter extends JPanel {
 		f.setDescription(ToolsRes.getString("Function.DampedSine.Description")); //$NON-NLS-1$
 		defaultFits.add(f);
 
-		f = new UserFunction(FIT_POWER); //$NON-NLS-1$
+		f = new UserFunction(FIT_POWER); // $NON-NLS-1$
 		f.setParameters(new String[] { "A", "B" }, //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-				new double[] { 1, 1 }, new String[] { 
-						ToolsRes.getString("Function.Parameter.Coeff.Description"), //$NON-NLS-1$
+				new double[] { 1, 1 }, new String[] { ToolsRes.getString("Function.Parameter.Coeff.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Power.Description") }); //$NON-NLS-1$
 		f.setExpression("A * x ^ B", new String[] { "x" }); //$NON-NLS-1$ //$NON-NLS-2$
 		f.setDescription(ToolsRes.getString("Function.Power.Description")); //$NON-NLS-1$
 		defaultFits.add(f);
 
-		f = new UserFunction(FIT_LOG); //$NON-NLS-1$
+		f = new UserFunction(FIT_LOG); // $NON-NLS-1$
 		f.setParameters(new String[] { "A", "B" }, //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-				new double[] { 1, 0 }, new String[] { 
-						ToolsRes.getString("Function.Parameter.Scale.Description"), //$NON-NLS-1$
+				new double[] { 1, 0 }, new String[] { ToolsRes.getString("Function.Parameter.Scale.Description"), //$NON-NLS-1$
 						ToolsRes.getString("Function.Parameter.Offset.Description") }); //$NON-NLS-1$
 		f.setExpression("A * ln(x) + B", new String[] { "x" }); //$NON-NLS-1$ //$NON-NLS-2$
 		f.setDescription(ToolsRes.getString("Function.Log.Description")); //$NON-NLS-1$
@@ -188,71 +200,30 @@ public class DatasetCurveFitter extends JPanel {
 
 	}
 
+	/** localFits contains local copies of all fits */
+	private final static ArrayList<KnownFunction> localFits = new ArrayList<KnownFunction>();
+
 	// instance fields
 
+	private DataToolTab tab;
 	private FitBuilder fitBuilder;
+	private Fitter fitter;
+	private Dataset dataset; // the data to be fit
+	private Map<String, KnownFunction> fitMap = new TreeMap<String, KnownFunction>();
+
+	private UncertainFunctionDrawer drawer;
+	private ParamTableModel paramModel;
+
 	private PropertyChangeListener fitListener;
 
-	private DataToolTab tab;
-
-	KnownFunction fit; // the function to fit to the data
-	double sigma_y_squared = 1; // an estimate of the SD in the y deviations from the fit
-	ArrayList<UserFunction> testFunctions = new ArrayList<UserFunction>();
 	Color color = Color.MAGENTA;
-	ParamTableModel paramModel;
 
-	/** localFits contains local copies of all fits */
-	private ArrayList<KnownFunction> localFits = new ArrayList<KnownFunction>();
-	private Dataset dataset; // the data to be fit
-	private HessianMinimize hessian = new HessianMinimize();
-	private LevenbergMarquardt levmar = new LevenbergMarquardt();
-	private UncertainFunctionDrawer drawer;
-	/** fitMap maps localized names to all available fits */
-	private Map<String, KnownFunction> fitMap = new TreeMap<String, KnownFunction>();
-	private Map<KnownFunction, boolean[]> fixedParams = new HashMap<KnownFunction, boolean[]>();
-	private Map<KnownFunction, double[]> initialParams = new HashMap<KnownFunction, double[]>();
-
-	int fitNumber = 1;
-	boolean refreshing = false;
+	private boolean refreshing;
 	private boolean isActive;
-
-	public void setActiveNoFit(boolean b) {
-		isActive = b;
-	}
-
-	public boolean isActive() {
-		return isActive;
-	}
-
-	boolean neverBeenActive = true;
-	int fontLevel;
-	double correlation = Double.NaN;
-	double[] uncertainties = new double[2];
-	boolean fitEvaluatedToNaN = false;
-
 	private boolean autofit;
+	private boolean neverBeenActive = true;
 
-	/**
-	 * Sets the autofit flag.
-	 *
-	 * @param auto true to autofit
-	 */
-	public void setAutofit(boolean auto) {
-		autofit = auto;
-		if (auto != autofitCheckBox.isSelected())
-			autofitCheckBox.doClick(0);
-	}
-
-	boolean isAutoFit() {
-		return autofit;
-	}
-
-	public void setAutoFit(boolean autofit) {
-		this.autofit = autofit;
-		autofitCheckBox.setSelected(autofit);
-		if (!autofit)
-			drawer.setUncertainties(null);
-	}
+	private int fontLevel;
 
 	// GUI
 
@@ -275,6 +246,9 @@ public class DatasetCurveFitter extends JPanel {
 	}
 
 	private JDialog colorDialog;
+	
+	KnownFunction fit;
+	private BitSet bsUserFixed;
 
 	/**
 	 * Constructs a DatasetCurveFitter for the specified Dataset.
@@ -288,7 +262,36 @@ public class DatasetCurveFitter extends JPanel {
 		createGUI();
 		fitBuilder.removePropertyChangeListener(fitListener);
 		fitBuilder.addPropertyChangeListener(fitListener);
-//    fit(fit);
+	}
+
+	public void setActiveNoFit(boolean b) {
+		isActive = b;
+	}
+
+	public boolean isActive() {
+		return isActive;
+	}
+
+	/**
+	 * Sets the autofit flag.
+	 *
+	 * @param auto true to autofit
+	 */
+	public void setAutofit(boolean auto) {
+		autofit = auto;
+		if (auto != autofitCheckBox.isSelected())
+			autofitCheckBox.doClick(0);
+	}
+
+	boolean isAutoFit() {
+		return autofit;
+	}
+
+	public void setAutoFit(boolean autofit) {
+		this.autofit = autofit;
+		autofitCheckBox.setSelected(autofit);
+		if (!autofit)
+			drawer.setUncertainties(null);
 	}
 
 	/**
@@ -314,20 +317,21 @@ public class DatasetCurveFitter extends JPanel {
 	 *
 	 * @param data the dataset - if null, then just initializing
 	 */
-	public void setData(Dataset data, boolean doFit) {
+	public void setData(Dataset data, boolean dofit) {
 		dataset = data;
 		if (!isActive)
 			return;
-		if (doFit) {
-			checkFit(fit, false);
+		if (dofit) {
+			checkFit(false);
 		}
+
 		if (dataset != null) {
 			fitBuilder.setDefaultVariables(new String[] { TeXParser.removeSubscripting(dataset.getXColumnName()) });
 			if (!isActive) {
 				// if active, regression done in fit method
 				double[] x = dataset.getValidXPoints();
 				double[] y = dataset.getValidYPoints();
-				doLinearRegression(x, y);
+				fitter.doLinearRegression(x, y);
 				refreshStatusBar();
 			}
 		}
@@ -357,59 +361,11 @@ public class DatasetCurveFitter extends JPanel {
 		}
 	}
 
-	/**
-	 * Sets the active flag if not already set and does a fit if setting it to true.
-	 *
-	 * @param active true
-	 */
-	public void setActiveAndFit(boolean active) {
-		if (isActive == active)
-			return;
-		isActive = active;
-		if (active) {
-			if (neverBeenActive) {
-				neverBeenActive = false;
-				setAutoFit(true);
-			}
-			checkFit(fit, false);
-		}
-	}
-	
-	/**
-	 * Determines if a dataset contains enough data to fit a specified function
-	 *
-	 * @param fit the function to fit
-	 * @param dataset the dataset
-	 * @return true if dataset contains enough data
-	 */
-	private boolean canFit(KnownFunction fit, Dataset dataset) {			
-		int params = fit.getParameterCount();
-		boolean[] fixed = fixedParams.get(fit);
-		if (fixed != null)
-			for (int i = 0; i < fixed.length; i++) {
-				if (fixed[i]) params--;
-			}
-		
-		double[] x = dataset.getValidXPoints();
-		double[] y = dataset.getValidYPoints();			
-		return !(params > x.length || params > Dataset.getUniquePointCount(x, y));
-	}
-	
-	/**
-	 * Fits a fit function to the current data.
-	 *
-	 * @param fit the function to fit
-	 * @param fromScratch false if this is a test function used for uncertainties or fitting
-	 * @return the rms deviation, or Double.NaN if no fit
-	 */
-	public double fit(KnownFunction fit, boolean fromScratch) {
-		if (drawer == null) {
-			selectFit((String) fitDropDown.getSelectedItem());
-		}
-		
-		if (fit == null)
-			return Double.NaN;
-		if (dataset == null) {
+	private void setGUI(KnownFunction fit, boolean enabled) {
+		if (enabled) {
+			autofitCheckBox.setEnabled(true);
+			paramTable.setEnabled(true);
+		} else {
 			if (fit instanceof UserFunction) {
 				eqnField.setText("y = " + //$NON-NLS-1$
 						((UserFunction) fit).getFullExpression(new String[] { "x" })); //$NON-NLS-1$
@@ -422,187 +378,55 @@ public class DatasetCurveFitter extends JPanel {
 			paramTable.setEnabled(false);
 			rmsField.setText(ToolsRes.getString("DatasetCurveFitter.RMSField.NoData")); //$NON-NLS-1$
 			rmsField.setForeground(Color.RED);
-			return Double.NaN;
 		}
-		
-		boolean notEnough = autofit && !canFit(fit, dataset);
-		tab.plot.setMessage(notEnough? ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"): "", MessageDrawable.TOP_RIGHT);
-		fitEvaluatedToNaN = notEnough;
-		if (notEnough) {
-			return Double.NaN;			
-		}
-		double[] x = dataset.getValidXPoints();
-		double[] y = dataset.getValidYPoints();
-		double devSq = 0;
-		
-		fromScratch = !fit.getName().equals(FIT_TEST) && (fromScratch || fixedParams.get(fit) == null);
-		if (fromScratch) {
-			// this is a non-test function being fit from scratch
-			if (initialParams.get(fit) == null) {
-				double[] p = new double[fit.getParameterCount()];
-				for (int i = 0 ; i < fit.getParameterCount(); i++) {
-					p[i] = fit.getParameterValue(i);
-				}
-				initialParams.put(fit, p);
-			}
-			if (fixedParams.get(fit) == null)
-				fixedParams.put(fit, new boolean[fit.getParameterCount()]);
-			
-			double[] scratchParams = getScratchParams(fit, x, y);
-			
-			if (scratchParams != null) {
-				boolean[] fix = fixedParams.get(fit);
-				for (int i = 0; i < scratchParams.length; i++) {
-					if (!fix[i] && !Double.isNaN(scratchParams[i])) {
-						fit.setParameterValue(i, scratchParams[i]);
-					}
-				}
-			}
-		}
-		boolean[] fix = fixedParams.get(fit);
-		KnownFunction testFit = getTestFunction(fit, fix);
-		
-		// see if all parameters are fixed--no fitting possible!
-		boolean nothingToTest = (fix != null);
-		if (fix != null) {
-			for (int i = 0; i < fix.length; i++) {
-				nothingToTest = nothingToTest && fix[i];
-			}
-		}
-		
-		if (nothingToTest) {
-			setUncertainties(null);
-			tab.refreshPlot();
-			drawer.functionChanged = true;
-			paramTable.repaint();		
-		}		
-		else {
-	//		if (fit != testFunction)
-	//			scan(fit, x, y);
-			
-			double[] prevParams = null;
-			// get deviation before fitting
-			double prevDevSq = getDevSquared(fit, x, y);
-			// autofit if checkbox is selected
-			if (autofit && !Double.isNaN(prevDevSq)) {
-				// if any parameters are fixed
-				if (testFit instanceof KnownPolynomial) {
-					KnownPolynomial poly = (KnownPolynomial) testFit;
-					poly.fitData(x, y);
-				} else if (testFit instanceof UserFunction) {
-					// use HessianMinimize to autofit user function
-					UserFunction f = (UserFunction) testFit;
-					double[] params = new double[f.getParameterCount()];
-					// can't autofit if no parameters or data length < parameter count
-					if (params.length > 0 && params.length <= x.length && params.length <= y.length) {
-						MinimizeUserFunction minFunc = new MinimizeUserFunction(f, x, y);
-						prevParams = new double[params.length];
-						for (int i = 0; i < params.length; i++) {
-							params[i] = prevParams[i] = f.getParameterValue(i);
-						}
-						double tol = 1.0E-6;
-						int iterations = 20;
-						hessian.minimize(minFunc, params, iterations, tol);
-						// get deviation after minimizing
-						devSq = getDevSquared(testFit, x, y);
-						// restore parameters and try Levenberg-Marquardt if Hessian fit is worse
-						boolean success = true;
-						if (devSq > prevDevSq) {
-							for (int i = 0; i < prevParams.length; i++) {
-								f.setParameterValue(i, prevParams[i]);
-							}
-							success = levmar.minimize(minFunc, params, iterations, tol);
-							// get deviation after minimizing
-							devSq = getDevSquared(testFit, x, y);
-						}
-
-						// restore parameters and deviation if new fit is worse
-						if (!success || devSq > prevDevSq) {
-							for (int i = 0; i < prevParams.length; i++) {
-								f.setParameterValue(i, prevParams[i]);
-							}
-							devSq = prevDevSq;
-						}
-					}
-				}
-				if (!testFunctions.contains(fit)) {
-					// fit is not a test function
-					if (autofit) {
-						double[][] sigmas = getUncertainties(fit, testFit, x, y);
-						setUncertainties(sigmas);
-					}
-					else {
-						setUncertainties(null);
-					}
-					if (tab != null)
-						tab.refreshPlot();
-				}
-	
-				drawer.functionChanged = true;
-				paramTable.repaint();
-			}
-			// set the parameter values of original fit to those of testFit
-			if (fit != testFit) {
-				for (int i = 0; i < fit.getParameterCount(); i++) {
-					String next = fit.getParameterName(i);
-					for (int j = 0; j < testFit.getParameterCount(); j++) {
-						if (testFit.getParameterName(j).equals(next)) {
-							fit.setParameterValue(i, testFit.getParameterValue(j));
-						}
-					}
-				}
-			}
-			
-		} // end of fitting
-		
-		doLinearRegression(x, y);
-//		doLinearRegression(x, y, false);
-		if (devSq == 0) {
-			devSq = getDevSquared(fit, x, y);
-		}
-		double rmsDev = fit.getParameterCount() > x.length && autofit? 
-				Double.NaN: 
-				Math.sqrt(devSq / x.length);
-
-		rmsField.setForeground(eqnField.getForeground());
-		if (x.length == 0 || y.length == 0 || Double.isNaN(rmsDev)) {
-			rmsField.setValue(Double.NaN); //$NON-NLS-1$
-			rmsField.setToolTipText(ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"));
-		} else {
-			rmsField.applyPattern("0.000E0"); //$NON-NLS-1$
-			rmsField.setValue(rmsDev);
-			rmsField.setToolTipText(null);
-		}
-		refreshStatusBar();
-		firePropertyChange(PROPERTY_DATASETCURVEFITTER_FIT, null, null);
-		if (tab != null && tab.areaVisible && tab.measureFit)
-			tab.plot.refreshArea();
-		
-		return rmsDev;
 	}
-	
-	protected double checkFit(KnownFunction fit, boolean fromScratch) {
-		double rms = fit(fit, fromScratch);
-		boolean nan = Double.isNaN(rms);
-		if (nan) {
-			rmsField.setValue(Double.NaN); //$NON-NLS-1$
-			rmsField.setToolTipText(ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"));
-			setUncertainties(null);
-			SwingUtilities.invokeLater(() -> {paramTable.repaint();});		
+
+	/**
+	 * Select a named fit from the drop-down menu
+	 * 
+	 * @param name the name of the fit function
+	 */
+	protected void selectFit(String name) {
+		if (refreshing)
+			return;
+
+		if (name == null)
+			name = getPolyFitNameOfDegree(1);
+		fit = fitMap.get(name);
+		if (fit != null) {
+			FunctionDrawer prev = drawer;
+			drawer = new UncertainFunctionDrawer(fit);
+			drawer.setColor(color);
+			paramTable.tableChanged(null);
+			// construct equation string
+			String depVar = (dataset == null) ? "y" : //$NON-NLS-1$
+					TeXParser.removeSubscripting(dataset.getColumnName(1));
+			String indepVar = (dataset == null) ? "x" : //$NON-NLS-1$
+					TeXParser.removeSubscripting(dataset.getColumnName(0));
+			if (fit instanceof UserFunction) {
+				eqnField.setText(depVar + " = " + //$NON-NLS-1$
+						((UserFunction) fit).getFullExpression(new String[] { indepVar }));
+			} else {
+				eqnField.setText(depVar + " = " + fit.getExpression(indepVar).replace(" ", "")); //$NON-NLS-1$
+			}
+			firePropertyChange(PROPERTY_DATASETCURVEFITTER_DRAWER, prev, drawer); // $NON-NLS-1$
+			if (isActive)
+				checkFit(false);
+			if (fitBuilder.isVisible()) {
+				fitBuilder.setSelectedPanel(fit.getName());
+			}
+			paramTable.getColumnModel().getColumn(1).setMaxWidth(getMinCheckboxColumnWidth() + 10);
+
+			revalidate();
 		}
-		if (fromScratch) {
-			drawer.setVisible(!nan);
-		}
-		return rms;
+		setActiveAndFit(true);
 	}
-	
-	private boolean[] getFixedParameters(KnownFunction fit) {
-		boolean[] array = fixedParams.get(fit);
-		if (array == null) {
-			array = new boolean[fit.getParameterCount()];
-			fixedParams.put(fit, array);
-		}
-		return array;
+
+	private int getMinCheckboxColumnWidth() {
+		String s = ToolsRes.getString("DatasetCurveFitter.Table.Heading.FixedParam");
+		Font font = paramTable.getTableHeader().getFont();
+		FontMetrics fm = paramTable.getTableHeader().getFontMetrics(font);
+		return fm.stringWidth(s);
 	}
 
 	/**
@@ -635,91 +459,6 @@ public class DatasetCurveFitter extends JPanel {
 			tab.refreshStatusBar(tab.getCorrelationString());
 	}
 
-	/**
-	 * Gets the estimated uncertainty (standard error or other) of a best fit
-	 * parameter. Returns Double.NaN if uncertainty is unknown or is not best fit.
-	 * 
-	 * @param paramIndex the parameter index
-	 * @return the estimated uncertainty in the parameter
-	 */
-	public double getUncertainty(int paramIndex) {
-		if (uncertainties != null && paramIndex < uncertainties.length && autofit) {
-			return uncertainties[paramIndex];
-		}
-		return Double.NaN;
-	}
-
-	/**
-	 * Returns two strings describing a parameter and its uncertainty.
-	 * One for display, other with more sig figs for tooltip
-	 *
-	 * @param value the parameter value
-	 * @param sigma the uncertainty (may be null)
-	 * @return the format values {decimal places, format} or null if uncert unknown or zero
-	 */
-	public String[] formatUncertainParameter(double value, double sigma, int extraPlaces, DecimalFormat format) {
-		if (Double.isNaN(sigma) || sigma < 0) {
-			return null;
-		}
-		if (Math.abs((sigma/value)) < 1E-6) {
-			String valu = format.format(value);
-			boolean isSciNotation = !isFixedDecimalFormat;
-			spinCellEditor.field.applyDefaultPattern(true); //$NON-NLS-1$				
-			format = spinCellEditor.field.getFormat();
-			format.setDecimalFormatSymbols(OSPRuntime.getDecimalFormatSymbols());
-			String val = format.format(value);
-			String sig = format.format(sigma);
-			String tooltip = val + " \u00B1 " + sig;
-			spinCellEditor.field.applyDefaultPattern(isSciNotation); //$NON-NLS-1$	
-			return new String[] {valu, tooltip};
-		}
-		
-	  int exp = value == 0? 0: (int) Math.floor(Math.log10(Math.abs(value)));
-	  int expSig = sigma == 0? 0: (int) Math.floor(Math.log10(Math.abs(sigma)));
-	  if (expSig > exp)
-	  	exp = expSig;
-	  int shift = exp - expSig;
-	  double multiplier = Math.pow(10, -exp);
-	  int places = Math.max(0, shift) + extraPlaces;
-	  
-	  String val = String.format("%." + places + "f", value*multiplier);
-	  String sig = String.format("%." + places + "f", sigma*multiplier);
-		String formatted = val + " \u00B1 " + sig;
-		String separator = String.valueOf(OSPRuntime.getCurrentDecimalSeparator());
-		formatted = formatted.replace(".", separator);
-		if (exp != 0)
-			formatted = "(" + formatted +") " + String.format("E%d", exp);
-		
-		val = format.format(value);
-		sig = format.format(sigma);
-		String tooltip = val + " \u00B1 " + sig;
-		
-		return new String[] {formatted, tooltip};
-	}
-	
-	/**
-	 * Gets a fit function by name.
-	 * 
-	 * @param name the name
-	 * @return the fit function, or null if none found
-	 */
-	public KnownFunction getFitFunction(String name) {
-		for (int i = localFits.size(); --i >= 0;) {
-			if (localFits.get(i).getName().equals(name))
-				return localFits.get(i);
-		}
-		return null;
-	}
-
-	/**
-	 * Gets the selected fit parameters.
-	 *
-	 * @return a map of parameter names to values
-	 */
-	public Map<String, Double> getSelectedFitParameters() {
-		return null;
-	}
-
 	@Override
 	public Dimension getMinimumSize() {
 		Dimension dim = fitBar.getPreferredSize();
@@ -727,9 +466,6 @@ public class DatasetCurveFitter extends JPanel {
 		dim.height += rmsBar.getPreferredSize().height + 1;
 		return dim;
 	}
-
-	// _______________________ protected & private methods
-	// __________________________
 
 	/**
 	 * Creates the GUI.
@@ -748,7 +484,10 @@ public class DatasetCurveFitter extends JPanel {
 				autofit = autofitCheckBox.isSelected();
 				spinCellEditor.stopCellEditing();
 				paramTable.clearSelection();
-				checkFit(fit, autofit);
+				if (autofit) {
+					checkFit(true);
+				} else
+					checkFit(false);
 				firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
 				// BH check
 				paramTable.repaint();
@@ -802,8 +541,7 @@ public class DatasetCurveFitter extends JPanel {
 				if (obj.equals(line)) {
 					removeItem(obj);
 					insertItemAt(obj, 0);
-				}
-				else if (obj.equals(parabola)) {
+				} else if (obj.equals(parabola)) {
 					removeItem(obj);
 					insertItemAt(obj, 0);
 				}
@@ -823,11 +561,10 @@ public class DatasetCurveFitter extends JPanel {
 		fitDropDown.setSelectedItem(getPolyFitNameOfDegree(1));
 
 		fitDropDown.addActionListener(new ActionListener() {
-			@Override	
+			@Override
 			public void actionPerformed(ActionEvent e) {
 				DatasetCurveFitter f;
-				if (refreshing 
-						|| (f = fitBuilder.getSelectedCurveFitter()) == null || f != DatasetCurveFitter.this)
+				if (refreshing || (f = fitBuilder.getSelectedCurveFitter()) == null || f != DatasetCurveFitter.this)
 					return;
 				String selection = (String) fitDropDown.getSelectedItem();
 				if (selection != null && fit != null && !selection.equals(fit.getName())) {
@@ -931,7 +668,7 @@ public class DatasetCurveFitter extends JPanel {
 			}
 
 		});
-		colorButton.setBorder(new EmptyBorder(7,1,5,3));
+		colorButton.setBorder(new EmptyBorder(7, 1, 5, 3));
 		// create rms field
 		rmsField = new DCFNumberField(6) {
 			@Override
@@ -1044,10 +781,10 @@ public class DatasetCurveFitter extends JPanel {
 		eqnPanel.add(rmsPanel, BorderLayout.CENTER);
 		rmsBar = new JToolBar();
 		rmsBar.setLayout(new BoxLayout(rmsBar, BoxLayout.X_AXIS) {
-		    @Override
-				public void layoutContainer(Container target) {
-		    	super.layoutContainer(target);
-		    }
+			@Override
+			public void layoutContainer(Container target) {
+				super.layoutContainer(target);
+			}
 		});
 		rmsBar.setFloatable(false);
 		rmsBar.setBorder(BorderFactory.createEtchedBorder());
@@ -1137,7 +874,7 @@ public class DatasetCurveFitter extends JPanel {
 		updateColorButton();
 		refreshFitDropDown();
 	}
-	
+
 	/**
 	 * Refreshes the decimal separators.
 	 */
@@ -1184,7 +921,7 @@ public class DatasetCurveFitter extends JPanel {
 		// invoke later so UI responds
 		SwingUtilities.invokeLater(runner);
 	}
-	
+
 	/**
 	 * Refreshes the fit map with localized names.
 	 * 
@@ -1203,13 +940,10 @@ public class DatasetCurveFitter extends JPanel {
 	 * @return the name of the function
 	 */
 	public String getPolyFitNameOfDegree(int degree) {
-		for (String key : fitMap.keySet()) {
-			KnownFunction f = fitMap.get(key);
-			if (f instanceof KnownPolynomial) {
-				KnownPolynomial poly = (KnownPolynomial) f;
-				if (poly.getParameterCount() == degree + 1)
-					return key;
-			}
+		for (Entry<String, KnownFunction> e : fitMap.entrySet()) {
+			KnownPolynomial poly = e.getValue().getPolynomial();
+				if (poly != null && poly.getParameterCount() == degree + 1)
+					return e.getKey();
 		}
 		return null;
 	}
@@ -1243,52 +977,63 @@ public class DatasetCurveFitter extends JPanel {
 	}
 
 	/**
-	 * Selects a named fit.
-	 * 
-	 * @param name the name of the fit function
+	 * Returns two strings describing a parameter and its uncertainty. One for
+	 * display, other with more sig figs for tooltip
+	 *
+	 * @param value the parameter value
+	 * @param sigma the uncertainty (may be null)
+	 * @return the format values {decimal places, format} or null if uncert unknown
+	 *         or zero
 	 */
-	protected void selectFit(String name) {
-		if (refreshing)
-			return;
-		
-		if (name == null)
-			name = getPolyFitNameOfDegree(1);
-		fit = fitMap.get(name);
-		if (fit != null) {
-			FunctionDrawer prev = drawer;
-			drawer = new UncertainFunctionDrawer(fit);
-			drawer.setColor(color);
-			paramTable.tableChanged(null);
-			// construct equation string
-			String depVar = (dataset == null) ? "y" : //$NON-NLS-1$
-					TeXParser.removeSubscripting(dataset.getColumnName(1));
-			String indepVar = (dataset == null) ? "x" : //$NON-NLS-1$
-					TeXParser.removeSubscripting(dataset.getColumnName(0));
-			if (fit instanceof UserFunction) {
-				eqnField.setText(depVar + " = " + //$NON-NLS-1$
-						((UserFunction) fit).getFullExpression(new String[] { indepVar }));
-			} else {
-				eqnField.setText(depVar + " = " + fit.getExpression(indepVar).replace(" ", "")); //$NON-NLS-1$
-			}
-			firePropertyChange(PROPERTY_DATASETCURVEFITTER_DRAWER, prev, drawer); // $NON-NLS-1$
-			if (isActive) {
-				checkFit(fit, false);
-			}
-			if (fitBuilder.isVisible()) {
-				fitBuilder.setSelectedPanel(fit.getName());
-			}
-			paramTable.getColumnModel().getColumn(1).setMaxWidth(getMinCheckboxColumnWidth() + 10);
-			
-			revalidate();
+	public String[] formatUncertainParameter(double value, double sigma, int extraPlaces, NumberFormat format) {
+		if (Double.isNaN(sigma) || sigma <= 0) {
+			return null;
 		}
-		setActiveAndFit(true);
+
+		int exp = value == 0 ? 0 : (int) Math.floor(Math.log10(Math.abs(value)));
+		int expSig = sigma == 0 ? 0 : (int) Math.floor(Math.log10(Math.abs(sigma)));
+		if (expSig > exp)
+			exp = expSig;
+		int shift = exp - expSig;
+		double multiplier = Math.pow(10, -exp);
+		int places = Math.max(0, shift) + extraPlaces;
+
+		String val = String.format("%." + places + "f", value * multiplier);
+		String sig = String.format("%." + places + "f", sigma * multiplier);
+		String formatted = val + " \u00B1 " + sig;
+		String separator = String.valueOf(OSPRuntime.getCurrentDecimalSeparator());
+		formatted = formatted.replace(".", separator);
+		if (exp != 0)
+			formatted = "(" + formatted + ") " + String.format("E%d", exp);
+
+		val = format.format(value);
+		sig = format.format(sigma);
+		String tooltip = val + " \u00B1 " + sig;
+
+		return new String[] { formatted, tooltip };
 	}
-	
-	private int getMinCheckboxColumnWidth() {
-		String s = ToolsRes.getString("DatasetCurveFitter.Table.Heading.FixedParam");
-		Font font = paramTable.getTableHeader().getFont();
-		FontMetrics fm = paramTable.getTableHeader().getFontMetrics(font);
-		return fm.stringWidth(s);
+
+	/**
+	 * Gets a fit function by name.
+	 * 
+	 * @param name the name
+	 * @return the fit function, or null if none found
+	 */
+	public KnownFunction getFitFunction(String name) {
+		for (int i = localFits.size(); --i >= 0;) {
+			if (localFits.get(i).getName().equals(name))
+				return localFits.get(i);
+		}
+		return null;
+	}
+
+	/**
+	 * Gets the selected fit parameters.
+	 *
+	 * @return a map of parameter names to values
+	 */
+	public Map<String, Double> getSelectedFitParameters() {
+		return null;
 	}
 
 	protected UserFunction createClone(KnownFunction f, String name) {
@@ -1305,10 +1050,7 @@ public class DatasetCurveFitter extends JPanel {
 		} catch (Exception ex) {
 		}
 		// make a set of existing fit names
-		Set<String> names = new HashSet<String>();
-		for (int i = 0; i < fitDropDown.getItemCount(); i++) {
-			names.add(fitDropDown.getItemAt(i).toString());
-		}
+		Set<String> names = getFitList();
 		// increment digit at end of name if necessary
 		try {
 			while (names.contains(name + n)) {
@@ -1320,569 +1062,12 @@ public class DatasetCurveFitter extends JPanel {
 		return uf;
 	}
 
-//  /**
-//   * Shifts data values by a fixed offset
-//   * 
-//   * @param values an array of values
-//   * @param offset the shift
-//   * @return an array with shifted values
-//   */
-//  private double[] shiftValues(double[] values, double offset) {
-//  	if (offset==0) return values;
-//  	for (int i=0; i<values.length; i++) {
-//  		values[i] += offset;
-//  	}
-//  	return values;
-//  }
-//  
-	/**
-	 * Gets the total deviation squared between function and data
-	 * @param f a Function
-	 * @param x the x data
-	 * @param y the y data 
-	 * @return sum of squares of deviations
-	 */
-	private double getDevSquared(Function f, double[] x, double[] y) {
-		fitEvaluatedToNaN = false;
-		double total = 0;
-		double mag = 0;
-		for (int i = 0; i < x.length; i++) {
-			double next = f.evaluate(x[i]);
-			if (f instanceof UserFunction && tab != null) {
-				fitEvaluatedToNaN = fitEvaluatedToNaN || ((UserFunction) f).evaluatedToNaN();
-			}
-			double dev = (next - y[i]);
-			mag += Math.abs(next);
-			total += dev * dev;
+	private Set<String> getFitList() {
+		Set<String> names = new HashSet<String>();
+		for (int i = 0; i < fitDropDown.getItemCount(); i++) {
+			names.add(fitDropDown.getItemAt(i).toString());
 		}
-		if (tab != null) {
-			tab.plot.setMessage(fitEvaluatedToNaN? ToolsRes.getString("DatasetCurveFitter.Warning.FunctionError") : "", MessageDrawable.TOP_RIGHT);
-		}
-		mag /= x.length;
-		// treat very small relative total as zero
-		if (total/mag < 1E-12)
-			total = 0;
-		return fitEvaluatedToNaN ? Double.NaN : total;
-	}
-
-	/**
-	 * Calibrates chi squared to (x.length - paramCount) for a function & data.
-	 * @param f a KnownFunction
-	 * @param x the x data
-	 * @param y the y data
-	 * 
-	 * @return calibrated chi squared = x.length - paramCount
-	 */
-  private double calibrateChiSquared(KnownFunction f, double[] x, double[] y) {
-  	int paramCount = f.getParameterCount();
- 	// set sigma so that chi squared is x.length - paramCount
-    sigma_y_squared = getDevSquared(f, x, y) / (x.length - paramCount); 
-    return x.length - paramCount;
-  }
-
-	/**
-	 * Gets chi squared between function and data based on existing calibration
-	 * @param f a Function
-	 * @param x the x data
-	 * @param y the y data
-	 * @return chi squared
-	 */
-	private double getChiSquared(Function f, double[] x, double[] y) {
-    return getDevSquared(f, x, y)/sigma_y_squared;    
-	}
-	
-	/**
-	 * Gets uncertainties in the parameters of a function.
-	 * The fitted function's parameters must have best fit values.
-	 * @param original the original fit function with all parameters
-	 * @param fitted the function to determine uncertainties
-	 * @param x the x data
-	 * @param y the y data
-	 * 
-	 * @return double[][] {{param uncertainties}, {fit params 1}, {fit params 2}, ...}
-	 */
-	private double[][] getUncertainties(KnownFunction original, KnownFunction fitted, double[] x, double[] y) {
-		// calibrate (set sigma_y_squared) and get min chi squared (= x.length-f.paramCount)
-		int fitCount = fitted.getParameterCount();
-		if (fitCount == 0 || x.length - fitCount <= 0)
-			return null;
-		
-		double minChiSquared = calibrateChiSquared(fitted, x, y);
-				
-		int paramCount = original.getParameterCount();
-		double[] params = new double[paramCount];
-		String[] paramNames = new String[paramCount];
-		for (int i = 0; i < paramCount; i++) {
-			params[i] = original.getParameterValue(i);
-			paramNames[i] = original.getParameterName(i);
-		}
-		
-		int[] fittedParamIndex = new int[paramCount];
-		for (int i = 0; i < paramCount; i++) {
-			fittedParamIndex[i] = -1; // unknown
-			String name = original.getParameterName(i);
-			for (int k = 0; k < fitCount; k++) {
-				if (fitted.getParameterName(k).equals(name)) {
-					fittedParamIndex[i] = k;
-				}
-			}
-		}
-		
-		ArrayList<double[]> results = new ArrayList<double[]>();
-		
-		// for each parameter in fitted function, measure curvature of chi squared to get sigma
-		double[] sigmas = new double[paramCount];    
-    for (int i = 0; i < paramCount; i++) {
-    	
-    	if (fittedParamIndex[i] < 0) {
-    		sigmas[i] = Double.NaN;
-    		continue;
-    	}
-    	
-    	String paramName = fitted.getParameterName(fittedParamIndex[i]);
-    	double val = fitted.getParameterValue(fittedParamIndex[i]);
-    	double delta = (Math.abs(val)+1.0)/1e5; //step sizes for the finite differences
-    	double chiSq = 0; // sum of both shifted-parameter chi squared values
-    	double twiceDeltaChiSq = 0;
-			double[][] testParams = new double[2][];
-			int tries = 0;
-    	while ((twiceDeltaChiSq < 0.001 || twiceDeltaChiSq > 2) && tries < 10) {
-    		// adjust delta if needed
-  			
-    		if (twiceDeltaChiSq < 0.001 && twiceDeltaChiSq != 0)
-    			delta *= 10;
-    		else if (twiceDeltaChiSq > 2)
-    			delta /= 10;
-    		chiSq = 0;
-	    	for (int j = 0; j < 2; j++) {
-		     	double paramVal = j == 0? val - delta: val + delta;
-					// get test function with a fixed parameter
-					UserFunction test = getTestFunction(fitted, paramName, paramVal);
-					if (test == null)
-						break;
-					// fit the test function to minimize its chi squared
-					checkFit(test, false);
-					
-					// add chi squared of test function
-					chiSq += getChiSquared(test, x, y);
-	    	}
-				twiceDeltaChiSq = chiSq - 2 * minChiSquared;
-				tries ++;
-    	}
-    	if (twiceDeltaChiSq > 0) { // success: positive curvature so can determine sigma
-				// use eqn 8.13 in Data Reduction and Error Analysis For the Physical Sciences
-    		sigmas[i] = delta * Math.sqrt(2 / twiceDeltaChiSq);
-    		
-    		// offset fixed parameter by +/- sigma and save test parameters for drawer
-	    	for (int j = 0; j < 2; j++) {
-		     	double paramVal = j == 0? val - sigmas[i]: val + sigmas[i];
-					// get test function from fitted function with fixed parameter
-					UserFunction test = getTestFunction(fitted, paramName, paramVal);
-					// fit the test function to minimize its chi squared
-					checkFit(test, false);
-					// save array of test fit parameters for drawer
-					testParams[j] = new double[paramCount];
-					for (int k = 0; k < paramCount; k++) {
-						String next = original.getParameterName(k);
-			    	if (next.equals(paramName)) {
-			    		testParams[j][k] = paramVal;
-			    		continue;
-			    	}
-			    	
-			    	for (int m = 0; m < test.getParameterCount(); m++) {
-			    		String testName = test.getParameterName(m);
-			    		if (next.equals(testName)) {			    		
-				    		testParams[j][k] = test.getParameterValue(m);
-				    		continue;
-				    	}			    			
-		    		}
-			    	testParams[j][k] = original.getParameterValue(k);
-					}
-					results.add(testParams[j]);
-	    	}
-    	}
-    }
-		results.add(0, sigmas);
-		return results.toArray(new double[results.size()][]);
-	}
-	
-	/**
-	 * Gets parameter estimates from scratch based on the fit function and data.
-	 * May return null.
-	 * 
-	 * @param f the function
-	 * @param x
-	 * @param y
-	 * @return array of parameter values, or null if unable to estimate
-	 */
-	private double[] getScratchParams(KnownFunction f, double[] x, double[] y) {
-		if (f instanceof KnownPolynomial)
-			return null;
-		double[] params = new double[f.getParameterCount()];
-		if (params.length == 0 || x == null || x.length < params.length)
-			return null;
-		// use initial parameters as fallback
-		double [] initParams = initialParams.get(f);
-		if (initParams != null)
-			params = initParams;
-		
-		int dataLen = x.length;
-		
-		// make arrays of sorted data and find min/max
-		double ymax = -Double.MAX_VALUE;
-		double ymin = Double.MAX_VALUE;		
-		double[] sortedX = new double[dataLen];
-		double[] sortedY = new double[dataLen];
-		TreeMap<Double, Double> sorted = new TreeMap<Double, Double>();
-		for (int i = 0; i < dataLen; i++) {
-			sorted.put(x[i], y[i]);
-		}
-		int index = 0;
-		for (double d: sorted.keySet()) {
-			sortedX[index] = d;
-			index++;
-		}		
-		index = 0;
-		for (double d: sorted.values()) {
-			sortedY[index] = d;
-			ymax = Math.max(d, ymax);
-			ymin = Math.min(d, ymin);
-			index++;
-		}
-		double xmax = sortedX[dataLen - 1], xmin = sortedX[0];
-
-		// line for making linear fits
-		KnownPolynomial line = (KnownPolynomial)getFitFunction(getPolyFitNameOfDegree(1));
-		
-		String exp = f.getExpression("x");
-		String name = f.getName();
-		switch(name) {
-			case FIT_SIN:
-				// A * sin(B*x + C) + D
-			case FIT_DAMPED:
-				// A * exp(E*x) * sin(B*x + C) + D
-				// set vertical offset D and amplitude A from data range
-				if (exp.contains("+D"))  // distinguish from damped sine
-					params[3] = (ymin + ymax) /2; // offset D midway between max and min
-				params[0] = (ymax - ymin) / 2; // amplitude A half of range
-				int crossings = 0;
-				double firstCrossing = Double.MAX_VALUE, lastCrossing = Double.MAX_VALUE;
-				double prevX = Double.MAX_VALUE, prevY = Double.MAX_VALUE;
-				// count zero crossings and measure first crossing
-				boolean posSlope = true;
-				for (int i = 0; i < sortedX.length; i++) {
-					double yshifted = sortedY[i] - (params.length>3? params[3]: 0);
-					if (i==0) {
-						prevX = sortedX[i];
-						prevY = yshifted;
-					}
-					boolean crossed = prevY > 0? yshifted <= 0: yshifted > 0;
-					if (crossed) {
-						crossings++;
-						// save crossing position
-						lastCrossing = sortedX[i] - (yshifted / (yshifted - prevY)) * (sortedX[i] - prevX);
-						if (crossings ==1) {
-							firstCrossing = lastCrossing;
-							posSlope = yshifted > 0;
-						}
-					}
-					prevX = sortedX[i];
-					prevY = yshifted;
-				}
-				boolean success = firstCrossing != Double.MAX_VALUE;
-				
-				if (crossings > 1)
-					params[1] = Math.PI * (crossings-1) / (lastCrossing - firstCrossing);
-				else {
-					params[1] = Math.PI * Math.max(1,crossings) / (xmax - xmin);
-				}
-				
-				double phaseToFirstCrossing = success? params[1] * firstCrossing: 0;
-				params[2] = posSlope? - phaseToFirstCrossing: Math.PI - phaseToFirstCrossing;
-				return params;
-			case FIT_EXP:
-				// y = A * exp(B*x) + C				
-				// find three x-points equally spaced across range to find vertical offset C
-				double range = (sortedX[dataLen - 1] - sortedX[0]);
-				int mid = (dataLen - 1) / 2;
-				while (sortedX[mid] - sortedX[0] < range/2 && mid < dataLen-1)
-					mid++;
-				while (sortedX[mid] - sortedX[0] > range/2 && mid > 0)
-					mid--;
-				int tail = Math.min(dataLen-1, 2*mid);
-				while (sortedX[tail] - sortedX[0] < 2 * (sortedX[mid] - sortedX[0]) && tail < dataLen-1)
-					tail++;
-				while (sortedX[tail] - sortedX[0] > 2 * (sortedX[mid] - sortedX[0]) && tail > 0)
-					tail--;
-				
-				if (exp.contains("+C")) {
-					// set offset
-					params[2] = (sortedY[mid] * sortedY[mid] - sortedY[0] * sortedY[tail])
-							/ (2 * sortedY[mid] - sortedY[0] - sortedY[tail]);
-					// be sure offset doesn't exceed ymin so y - offset > 0 for logs
-					params[2] = Math.min(ymin - (0.001 * range), params[2]);
-				}
-				double offset = params.length > 2? params[2]: 0;
-				params[1] = Math.log((sortedY[tail] - offset) / (sortedY[0] - offset)) / (sortedX[tail] - sortedX[0]);
-				params[0] = (sortedY[mid] - offset) / Math.exp(params[1] * sortedX[mid]);
-				
-//				// make array of ln(y-C), fit line to x - ln(y) data, use line parameters
-//				for (int i = 0; i < y.length; i++) {
-//					ln[i] = Math.log(y[i] - params[2]);
-//				}
-//				line.fitData(x, ln);
-//				params[0] = Math.exp(line.getParameterValue(0));
-//				params[1] = line.getParameterValue(1);						
-				
-				return params;
-			case FIT_GAUSS:
-				// A * exp(-(x-B)^2 / (2*C^2))
-				
-				// this method described on page 7 in Régressions Et Équations Intégrales
-				// posted online by Jean Jacquelin
-				// https://www.scribd.com/doc/14674814/Regressions-et-equations-integrales
-				double[] S = new double[dataLen];
-				double[] T = new double[dataLen];
-				double sumSSq = 0, sumTSq = 0, sumST = 0, sumSy = 0, sumTy = 0;
-				double sumy = sortedY[0];
-				S[0] = T[0] = 0;
-				for (int i = 1; i < dataLen; i++) {
-					S[i] = S[i-1] + 0.5 * (sortedY[i] + sortedY[i-1]) * (sortedX[i] - sortedX[i-1]);
-					T[i] = T[i-1] + 0.5 * (sortedX[i]*sortedY[i] + sortedX[i-1]*sortedY[i-1]) * (sortedX[i] - sortedX[i-1]);
-					sumSSq += S[i] * S[i];
-					sumST += S[i] * T[i];
-					sumTSq += T[i] * T[i];
-					sumSy += S[i] * (sortedY[i] - sortedY[0]);
-					sumTy += T[i] * (sortedY[i] - sortedY[0]);
-					sumy += sortedY[i];
-				}
-				double[][] matrix = new double[][] {{sumSSq, sumST}, {sumST, sumTSq}};
-		    LUPDecomposition lupSystem = new LUPDecomposition(matrix);
-		    double[][] inverse = lupSystem.inverseMatrixComponents();
-		    if (inverse == null)
-		    	return null;
-		    double[] constants = new double[] {sumSy, sumTy};
-		    double[] results = lupSystem.solve(constants);
-		    double a = -results[0] / results[1];
-		    double b = -2 / results[1];
-		    double sumExp = 0;
-		    for (int i = 1; i < dataLen; i++) {
-		    	sumExp += Math.exp(-((sortedX[i] - a) * (sortedX[i] - a)) / b);
-		    }
-				params[0] = sumy / sumExp; // A
-				params[1] = a;
-				params[2] = Math.sqrt(b / 2);
-				return params;
-			case FIT_LOG:
-				// A * ln(x) + B
-				if (xmin <= 0)
-					return null;
-				// make array of ln(x), fit linear fit to ln(x) & y data, use fit A and B
-				double[] ln = new double[dataLen];
-				for (int i = 0; i < dataLen; i++) {
-					ln[i] = Math.log(sortedX[i]);
-				}
-				line.fitData(ln, sortedY);
-				params[0] = line.getParameterValue(0);
-				params[1] = line.getParameterValue(1);						
-				return params;
-			case FIT_POWER:
-				// A * x ^ B
-				if (xmin <= 0 || ymin <= 0)
-					return null;
-								
-				// make arrays of ln x and ln y, fit line, use fit A and B
-				double[] lnx = new double[dataLen];
-				double[] lny = new double[dataLen];
-				for (int i = 0; i < dataLen; i++) {
-					lnx[i] = Math.log(sortedX[i]);
-					lny[i] = Math.log(sortedY[i]);
-				}
-				line.fitData(lnx, lny);
-				params[0] = Math.exp(line.getParameterValue(1));
-				params[1] = line.getParameterValue(0);						
-				return params;
-		}
-		return null;
-	}
-	
-	private UserFunction getTestFunction(int level) {
-		while (testFunctions.size() <= level) {
-			UserFunction test = new UserFunction(FIT_TEST);
-			testFunctions.add(test);
-		}
-		return testFunctions.get(level);		
-	}
-	
-	/**
-	 * Gets a test function that mimics an input function but fixes one of the parameters.
-	 * @param f a KnownFunction
-	 * @param paramName name of the fixed parameter
-	 * @param paramVal value of the fixed parameter
-	 * @return the test function
-	 */
-	private UserFunction getTestFunction(KnownFunction f, String paramName, double paramVal) {
-		
-		int level = 0;
-		for (int i = 0; i < testFunctions.size(); i++) {
-			if (testFunctions.get(i) == f) {
-				level = i + 1;
-				break;
-			}
-		}
-		UserFunction testFunction = getTestFunction(level);
-		
-    // set up parameters, without this parameter name
-		int len = f.getParameterCount();
-		if (len < 1) 
-			return null;
-    String[] paramNames = new String[len - 1];
-    double[] paramValues = new double[len - 1];
-    String[] desc = new String[len - 1];
-    int j = 0;
-    for (int i = 0; i < len; i++) {
-    	if (f.getParameterName(i).equals(paramName))
-    		continue;
-     	paramNames[j] = f.getParameterName(i);
-    	paramValues[j] = f.getParameterValue(i);
-    	desc[j] = f.getParameterDescription(i);
-    	j++;
-    }
-  	
-  	// set up expression
-  	String expression = f.getExpression("x");
-    expression = expression.replace(paramName, "("+String.valueOf(paramVal)+")");
-    
-  	testFunction.setParameters(paramNames, paramValues, desc);
-    testFunction.setExpression(expression, new String[] {"x"}); //$NON-NLS-1$ //$NON-NLS-2$
-    return testFunction;
-	}
-
-	/**
-	 * Gets a test function that mimics an input function but fixes some parameters.
-	 * @param f a KnownFunction
-	 * @param fixedParams boolean[] of fixed indices, may be null
-	 * @return the test function
-	 */
-	private KnownFunction getTestFunction(KnownFunction f, boolean[] fixedParams) {
-		if (fixedParams == null)
-			return f;
-		KnownFunction test = f;
-		for (int i = 0; i < fixedParams.length; i++) {
-			if (!fixedParams[i])
-				continue;
-			String paramName = f.getParameterName(i);
-			double paramVal = f.getParameterValue(i);
-			test = getTestFunction(test, paramName, paramVal);
-		}
-		return test;
-	}
-
-	/**
-	 * Determines the Pearson correlation and linear fit parameter SEs.
-	 *
-	 * @param xd          double[]
-	 * @param yd          double[]
-	 * @param isLinearFit true if linear fit (sets uncertainties to slope and
-	 *                    intercept SE)
-	 */
-	public void doLinearRegression(double[] xd, double[] yd) {
-		int n = xd.length;
-		// set Double.NaN defaults
-		correlation = Double.NaN;
-//		for (int i = 0; i < uncertainties.length; i++)
-//			uncertainties[i] = Double.NaN;
-
-		// return if less than 3 data points
-		if (n < 3)
-			return;
-
-		double mean_x = xd[0];
-		double mean_y = yd[0];
-		for (int i = 1; i < n; i++) {
-			mean_x += xd[i];
-			mean_y += yd[i];
-		}
-		mean_x /= n;
-		mean_y /= n;
-
-		double sum_sq_x = 0;
-		double sum_sq_y = 0;
-		double sum_coproduct = 0;
-		for (int i = 0; i < n; i++) {
-			double delta_x = xd[i] - mean_x;
-			double delta_y = yd[i] - mean_y;
-			sum_sq_x += delta_x * delta_x;
-			sum_sq_y += delta_y * delta_y;
-			sum_coproduct += delta_x * delta_y;
-		}
-		if (sum_sq_x == 0 || sum_sq_y == 0) {
-			correlation = Double.NaN;
-			uncertainties = null;
-			return;
-		}
-
-		double pop_sd_x = sum_sq_x / n;
-		double pop_sd_y = sum_sq_y / n;
-		double cov_x_y = sum_coproduct / n;
-		correlation = cov_x_y * cov_x_y / (pop_sd_x * pop_sd_y);
-
-//		if (isLinearFit) {
-//			double sumSqErr = Math.max(0.0, sum_sq_y - sum_coproduct * sum_coproduct / sum_sq_x);
-//			double meanSqErr = sumSqErr / (n - 2);
-//			double[] sigmas = new double[2];
-//			sigmas[0] = Math.sqrt(meanSqErr / sum_sq_x); // slope
-//			sigmas[1] = Math.sqrt(meanSqErr * ((1.0 / n) + (mean_x * mean_x) / sum_sq_x)); // intercept
-//			setUncertainties(sigmas);
-			
-			
-//			uncertainties[0] = Math.sqrt(meanSqErr / sum_sq_x); // slope SE
-//			uncertainties[1] = Math.sqrt(meanSqErr * ((1.0 / n) + (mean_x * mean_x) / sum_sq_x)); // intercept SE
-//			drawer.setUncertainty(0, uncertainties[0]);
-//			drawer.setUncertainty(1, uncertainties[1]);
-//		}
-//		else {
-//			drawer.clearUncertainties();
-//		}
-		
-	}
-	
-	/**
-	 * Sets the uncertainties and uncertainParameters.
-	 * 
-	 * @param sigmas double[][] see getUncertainties(), may be null
-	 */
-	private void setUncertainties(double[][] sigmas) {		
-		uncertainties = sigmas == null? null: sigmas[0];
-		drawer.setUncertainties(sigmas);
-	}
-
-	private KnownFunction getFitFunction(FitFunctionPanel panel) {
-		UserFunction f = panel.getFitFunction();
-		if (f.polynomial != null) {
-			f.updatePolynomial();
-			return f.polynomial.clone();
-		}
-		return f.clone();
-	}
-
-	/**
-	 * Replaces an existing fit function with a new one.
-	 * 
-	 * @param oldName the (localized) name of the existing fit function
-	 * @param newName the (localized) new name of the function
-	 * @param newFit  the new fit function
-	 */
-	protected void replaceFit(String oldName, String newName, KnownFunction newFit) {
-		KnownFunction oldFit = fitMap.get(oldName);
-		if (oldFit != null) {
-			if (localFits.contains(oldFit)) {
-				localFits.remove(oldFit);
-				localFits.add(newFit);
-			}
-			refreshFitDropDown();
-		}
-		refreshFitMap();
+		return names;
 	}
 
 	/**
@@ -1929,7 +1114,1087 @@ public class DatasetCurveFitter extends JPanel {
 		return colorDialog;
 	}
 
-//__________________________ inner classes _____________________________
+	private KnownFunction getFitFunction(FitFunctionPanel panel) {
+		UserFunction f = panel.getFitFunction();
+		if (f.polynomial != null) {
+			f.updatePolynomial();
+			return f.polynomial.clone();
+		}
+		return f.clone();
+	}
+
+	/**
+	 * Replaces an existing fit function with a new one.
+	 * 
+	 * @param oldName the (localized) name of the existing fit function
+	 * @param newName the (localized) new name of the function
+	 * @param newFit  the new fit function
+	 */
+	protected void replaceFit(String oldName, String newName, KnownFunction newFit) {
+		KnownFunction oldFit = fitMap.get(oldName);
+		if (oldFit != null) {
+			if (localFits.contains(oldFit)) {
+				localFits.remove(oldFit);
+				localFits.add(newFit);
+			}
+			refreshFitDropDown();
+		}
+		refreshFitMap();
+	}
+
+	/**
+	 * A JTextField that accepts only numbers.
+	 */
+	public static class DCFNumberField extends NumberField {
+		// instance fields
+//		protected DecimalFormat format = (DecimalFormat) NumberFormat.getInstance();
+		protected int preferredWidth;
+
+		/**
+		 * Constructor NumberField
+		 * 
+		 * @param columns
+		 */
+		public DCFNumberField(int columns) {
+			super(columns);
+			applyPattern("0");
+			setForeground(Color.black);
+		}
+
+		@Override
+		public double getValue() {
+			return super.getValue();
+		}
+
+		@Override
+		public void setValue(double value) {
+			super.setValue(value);
+		}
+
+		@Override
+		public void applyPattern(String pattern) {
+			super.applyPattern(pattern);
+		}
+
+		public void applyDefaultPattern(boolean sciNotation) {
+			if (sciNotation)
+				applyPattern("0.000E0"); //$NON-NLS-1$
+			else
+				applyPattern("0.###"); //$NON-NLS-1$
+		}
+
+		protected void refreshPreferredWidth() {
+			// determine preferred width of field
+			Rectangle2D rect = getFont().getStringBounds(getText(), OSPRuntime.frc);
+			preferredWidth = (int) rect.getWidth() + 8;
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension dim = super.getPreferredSize();
+			dim.width = Math.max(dim.width, preferredWidth);
+			return dim;
+		}
+
+	}
+
+	/**
+	 * Sets the default fit functions. Instances of DatasetCurveFitter instantiated
+	 * AFTER this call will make these fits available to the user.
+	 * 
+	 * @param functions the fit functions
+	 */
+	public static void setDefaultFitFunctions(ArrayList<KnownFunction> functions) {
+		if (functions != null) {
+			defaultFits = functions;
+		}
+	}
+
+	public void getFits(Map<String, KnownFunction> fits, ArrayList<String> fitnames) {
+		for (int i = 0; i < fitDropDown.getItemCount(); i++) {
+			String name = fitDropDown.getItemAt(i).toString();
+			if (!fitnames.contains(name)) {
+				fitnames.add(name);
+				fits.put(name, fitMap.get(name));
+			}
+		}
+	}
+
+	public void setSelectedItem(String fitName) {
+		fitDropDown.setSelectedItem(fitName);
+	}
+
+	public void setText(String text) {
+		eqnField.setText(text);
+	}
+
+	boolean hasFit(String name) {
+		return fitMap.containsKey(name);
+	}
+
+	void notifyTabRemoved() {
+		fitBuilder.removePropertyChangeListener(fitListener);
+	}
+
+	public void setFitVisible(boolean vis) {
+		getDrawer().setEnabled(vis);
+//		cellRenderer.setNotApplicable(!fittable);
+	}
+
+	public String[] getFitNames() {
+		int n = fitDropDown.getItemCount();
+		String[] names = new String[n];
+		for (int i = 0; i < n; i++) {
+			names[i] = fitDropDown.getItemAt(i).toString();
+		}
+		return names;
+	}
+
+	public double[] getParamValues() {
+		double[] params = new double[paramModel.getRowCount()];
+		for (int i = 0; i < params.length; i++) {
+			params[i] = ((Double) paramModel.getValueAt(i, 2)).doubleValue();
+		}
+		return params;
+	}
+
+	private void updateGUI(double rms, boolean fromScratch) {
+
+		boolean nan = Double.isNaN(rms);
+		if (nan) {
+			rmsField.setValue(Double.NaN); //$NON-NLS-1$
+			rmsField.setToolTipText(ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"));
+			setUncertainties(null);
+			SwingUtilities.invokeLater(() -> {paramTable.repaint();});		
+		}
+		if (fromScratch) {
+			drawer.setVisible(!nan);
+		}
+
+		
+		
+		
+		rmsField.setForeground(eqnField.getForeground());
+		if (Double.isNaN(rmsDev)) {
+			rmsField.setValue(Double.NaN); // $NON-NLS-1$
+			rmsField.setToolTipText(ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"));
+		} else {
+			rmsField.applyPattern("0.000E0"); //$NON-NLS-1$
+			rmsField.setValue(rmsDev);
+			rmsField.setToolTipText(null);
+		}
+		refreshStatusBar();
+		firePropertyChange(PROPERTY_DATASETCURVEFITTER_FIT, null, null);
+		if (tab != null && tab.areaVisible && tab.measureFit)
+			tab.plot.refreshArea();
+	}
+
+	private void refreshGUI(boolean isTest) {
+		if (!isTest && tab != null)
+			tab.refreshPlot();
+		drawer.functionChanged = true;
+		paramTable.repaint();
+	}
+
+	private void updateFitDone() {
+		tab.refreshPlot();
+		drawer.functionChanged = true;
+		paramTable.repaint();
+	}
+
+	/**
+	 * Sets the active flag if not already set and does a fit if setting it to true.
+	 *
+	 * @param active true
+	 */
+	public void setActiveAndFit(boolean active) {
+		if (isActive == active)
+			return;
+		isActive = active;
+		if (active) {
+			if (neverBeenActive) {
+				neverBeenActive = false;
+				setAutoFit(true);
+			}
+			checkFit(false);
+		}
+	}
+
+	
+	
+	protected double checkFit(KnownFunction fit, boolean fromScratch) {
+		double rms = fit(fit, fromScratch);
+		return rms;
+	}
+
+	
+	void checkFit(boolean fromScratch) {
+		if (drawer == null) {
+			selectFit((String) fitDropDown.getSelectedItem());
+		}
+
+		double rms = Double.NaN;
+
+		while (true) {
+
+			if (fit == null)
+				break;
+
+			if (dataset == null) {
+				setGUI(fit, false);
+				return;
+			}
+			setGUI(null, true);
+
+			double[] x = dataset.getValidXPoints();
+			double[] y = dataset.getValidYPoints();
+			if (x.length > 0 && y.length > 0) {
+				fitter = new Fitter(this, fit);
+				rms = fitter.fit(x, y, fromScratch);
+			}
+			break;
+		}
+		updateGUI(rms, fromScratch);
+	}
+
+	public double getCorrelation() {
+		return (fitter == null ? Double.NaN : fitter.correlation);
+	}
+
+	/**
+	 * Determines if a dataset contains enough data to fit a specified function
+	 *
+	 * @param fit the selected fitting function
+	 * @param dataset the dataset
+	 * @return true if dataset contains enough data
+	 */
+	private boolean canFit(Dataset dataset) {			
+		int unfixedParams = fit.getParameterCount() - getUserFixedParams().cardinality();
+		double[] x = dataset.getValidXPoints();
+		double[] y = dataset.getValidYPoints();			
+		return !(unfixedParams > x.length || unfixedParams > Dataset.getUniquePointCount(x, y));
+	}
+	
+	private static class Fitter {
+		//////////////// fitting //////////////////
+
+		final private static HessianMinimize hessian = new HessianMinimize();
+		final private static LevenbergMarquardt levmar = new LevenbergMarquardt();
+		final private ArrayList<FitState> testStates = new ArrayList<FitState>();
+
+		final private HashMap<UserFunction, FitState> fixedParams = new HashMap<>();
+		final private boolean isAutoFit;
+		final private FitState initialState;
+
+		final private DatasetCurveFitter gui;
+		final private UserFunction fit;
+		final private int paramCount;
+
+		private double correlation = Double.NaN;
+		private double[] uncertainties = new double[2];
+		private boolean fitEvaluatedToNaN = false;
+
+		private double sigma_y_squared = 1; // an estimate of the SD in the y deviations from the fit
+
+		private FitState state = null;
+		private double[] x, y;
+		private boolean isTest;
+		
+		public Fitter(DatasetCurveFitter datasetCurveFitter, KnownFunction f) {
+			gui = datasetCurveFitter;
+			isAutoFit = gui.autofit;
+			fit = (f instanceof KnownPolynomial ? UserFunction.wrapPolynomial((KnownPolynomial)f) : (UserFunction) f);
+			paramCount = fit.getDVals().length;
+			initialState = state = new FitState(fit, gui.getUserFixedParams());
+		}
+
+		private static class FitFunction extends UserFunction {
+
+			public FitFunction(UserFunction uf) {
+				super(uf.getName());
+				uf.cloneTo(this);
+			}
+		}
+		
+		private static class FitState {
+			final private UserFunction uf;
+			final private DVal[] params;
+			final private double[] values;
+			final private BitSet bsFixed;
+			final private int paramCount;
+			private int dim;
+			private double rmsdDev;
+			private int level;
+			public boolean isUncertaintyTest;
+
+			FitState(FitState state, int level) {
+				this(state.uf, (BitSet) state.bsFixed.clone());
+				this.level = level;
+			}
+
+			public FitState(FitState state, BitSet fixedParams) {
+				this(state.uf, fixedParams);
+			}
+
+			FitState(UserFunction uf, BitSet fixed) {
+				this.uf = uf;
+				bsFixed = (fixed == null ? new BitSet() : (BitSet) fixed.clone());
+				params = uf.getDVals();
+				paramCount = params.length;
+				dim = paramCount - bsFixed.cardinality();
+				values = new double[paramCount];
+				for (int i = paramCount; --i >= 0;) {
+					values[i] = params[i].value;
+				}
+			}
+
+			public void fixParam(String paramName, double paramVal, int level) {
+				this.level = level;
+				for (int i = paramCount; --i >= 0;) {
+					if (params[i].name.equals(paramName)) {
+						setValue(i, paramVal);
+						bsFixed.set(i);
+						dim = bsFixed.cardinality();
+					}
+				}
+			}
+
+			private void setValue(int i, double paramVal) {
+				params[i].value = values[i] = paramVal;
+			}
+
+			/**
+			 *
+			 * 
+			 * @param n
+			 * @return
+			 */
+			double getUnfixedParameterValue(int n) {
+				if (dim > 0) {
+					for (int i = 0, pt = 0; i < paramCount; i++) {
+						if (!bsFixed.get(i) && pt++ == n)
+							return values[i];
+					}
+				}
+				return Double.NaN;
+			}
+			
+			
+			/**
+			 * 
+			 * @param n
+			 * @param value
+			 */
+			void setUnfixedParameterValue(int n, double value) {
+				if (dim == 0)
+					return;
+				for (int i = 0, pt = 0; i < paramCount; i++) {
+					if (!bsFixed.get(i) && pt++ == n) {
+						setValue(i, value);
+						return;
+					}					
+				}
+			}
+			
+			public void setUnfixedParameterValues(double[] a) {
+				for (int i = 0, pt = 0; pt < dim && i < paramCount; i++) {
+					if (!bsFixed.get(i)) {
+						setValue(i, a[pt++]);
+					}					
+				}
+			}
+
+			public double[] getUnfixedParameters() {
+				double[] a = new double[dim];
+				for (int i = 0, pt = 0; pt < dim && i < paramCount; i++) {
+					if (!bsFixed.get(i)) {
+						a[pt++] = values[i];
+					}					
+				}
+				return a;
+			}
+			
+			public int getUnfixedParameterCount() {
+				return dim;
+			}
+		    
+			public double evaluate(double x) {
+				ensureSyncedValues();
+				return uf.evaluate(x);
+			}
+			
+			private void ensureSyncedValues() {
+				for (int i = paramCount; --i >= 0;)
+				  params[i].value = values[i];
+			}
+
+			public void updateUserFunction(FitState state) {
+				for (int i = paramCount; --i >= 0;)
+					setValue(i, state.values[i]);
+			}
+
+			public KnownPolynomial getPolynomial() {
+				return uf.getPolynomial();
+			}
+
+			@Override
+			public boolean equals(Object o) {
+				if (!(o instanceof FitState))
+					return false;
+				FitState fs = (FitState) o;
+				for (int i = paramCount; --i >= 0;) {
+					if (fs.values[i] != values[i])
+						return false;
+				}
+				return true;				
+			}
+			
+			@Override
+			public int hashCode() {
+				return Arrays.hashCode(values);
+			}
+
+		}
+
+		private void setState(FitState test, boolean isUncertaintyTest) {
+			test.ensureSyncedValues();
+			test.isUncertaintyTest = isUncertaintyTest;
+			state = test;
+		}
+
+		/**
+		 * Fits a fit function to the current data.
+		 *
+		 * @param fit         the function to fit
+		 * @param fromScratch -- from clicking [x] autofit
+		 * @return the rms deviation
+		 */
+		public double fit(double[] x, double[] y, boolean fromScratch) {
+			this.x = x;
+			this.y = y;
+			isTest = (state != null && state != initialState);
+			if (fromScratch || !isTest) {
+				initializeState();
+			}
+			state = fixedParams.get(fit);
+
+			// see if all parameters are fixed--no fitting possible!
+			boolean nothingToTest = (state.dim == 0);
+			double devSq = 0;
+			if (nothingToTest) {
+				setUncertainties(null);
+				gui.updateFitDone();
+			} else {
+				devSq = doTheFit();
+			}
+			doLinearRegression(x, y);
+			if (devSq == 0) {
+				devSq = getDevSquared();
+			}
+			double rmsDev = fit.getParameterCount() > x.length && isAutoFit ? Double.NaN : Math.sqrt(devSq / x.length);
+			gui.updateGUI(rmsDev);
+			return rmsDev;
+		}
+
+		private void initializeState() {
+			// this is a non-test function being fit from scratch
+			if (fixedParams.get(fit) == null)
+				fixedParams.put(fit, state);
+
+			double[] scratchParams = getScratchParams();
+			if (scratchParams != null) {
+				for (int i = 0; i < scratchParams.length; i++) {
+					if (!state.bsFixed.get(i))
+						fit.setParameterValue(i, scratchParams[i]);
+				}
+			}
+		}
+
+		private double doTheFit() {
+			double devSq = 0;
+			// get deviation before fitting
+			double prevDevSq = getDevSquared();
+			// autofit if checkbox is selected
+			if (isAutoFit && !Double.isNaN(prevDevSq)) {
+				devSq = fitData(prevDevSq);
+				if (!isTest) {
+					// fit is not a test function
+					if (isAutoFit) {
+						double[][] sigmas = getUncertainties();
+						setUncertainties(sigmas);
+					} else {
+						setUncertainties(null);
+					}
+				}
+				gui.refreshGUI(isTest);
+			}
+			// set the parameter values of original fit to those of testFit
+			initialState.updateUserFunction(state);
+			return devSq;
+		}
+
+		private double fitData(double prevDevSq) {
+			double[] prevParams = null;
+			double devSq = 0;
+			// if any parameters are fixed
+			KnownPolynomial poly = state.getPolynomial();
+			if (poly != null) {
+				poly.fitData(x, y);
+			} else {
+				// use HessianMinimize to autofit user function
+				double[] unfixedParams = state.getUnfixedParameters();
+				// can't autofit if no parameters or data length < parameter count
+				if (unfixedParams.length > 0 && unfixedParams.length <= x.length && unfixedParams.length <= y.length) {
+					MinimizeUserFunction minFunc = new MinimizeUserFunction();
+					prevParams = new double[unfixedParams.length];
+					System.arraycopy(unfixedParams, 0, prevParams, 0, unfixedParams.length);
+					double tol = 1.0E-6;
+					int iterations = 20;
+					hessian.minimize(minFunc, unfixedParams, iterations, tol);
+					// get deviation after minimizing
+					devSq = getDevSquared();
+					// restore parameters and try Levenberg-Marquardt if Hessian fit is worse
+					boolean success = true;
+					if (devSq > prevDevSq) {
+						for (int i = 0; i < prevParams.length; i++) {
+							state.setUnfixedParameterValue(i, prevParams[i]);
+						}
+						success = levmar.minimize(minFunc, unfixedParams, iterations, tol);
+						// get deviation after minimizing
+						devSq = getDevSquared();
+					}
+
+					// restore parameters and deviation if new fit is worse
+					if (!success || devSq > prevDevSq) {
+						state.setUnfixedParameterValues(prevParams);
+						devSq = prevDevSq;
+					}
+				}
+			}
+			return devSq;
+		}
+
+		private FitState getFixedParameterTestState(FitState state0, int i, double paramVal) {
+			BitSet bs = (BitSet) state0.bsFixed.clone();
+			bs.set(i);
+			FitState state = getTestState(state0, bs);
+			state.setValue(i, paramVal);
+			return state;
+		}
+
+		private FitState getTestState(int level) {
+			while (testStates.size() <= level) {
+				FitState test = new FitState(state, level);
+				testStates.add(test);
+			}
+			return testStates.get(level);
+		}
+
+		/**
+		 * Gets a test function that mimics an input function but fixes one of the
+		 * parameters.
+		 * 
+		 * @param f         a KnownFunction
+		 * @param paramName name of the fixed parameter
+		 * @param paramVal  value of the fixed parameter
+		 * @return the test function
+		 */
+		private FitState getTestFunction(FitState state, String paramName, double paramVal) {
+
+			int level = 0;
+			for (int i = 0; i < testStates.size(); i++) {
+				if (testStates.get(i) == state) {
+					level = i + 1;
+					break;
+				}
+			}
+			FitState testState = getTestState(level);
+
+			// set up parameters, without this parameter name
+			int len = state.getUnfixedParameterCount();
+			if (len < 1)
+				return null;
+
+//    String[] paramNames = new String[len - 1];
+//    double[] paramValues = new double[len - 1];
+//    String[] desc = new String[len - 1];
+//    int j = 0;
+//    for (int i = 0; i < len; i++) {
+//    	if (f.getParameterName(i).equals(paramName)) {
+//    		continue;
+//    	}
+//     	paramNames[j] = f.getParameterName(i);
+//    	paramValues[j] = f.getParameterValue(i);
+//    	desc[j] = f.getParameterDescription(i);
+//    	j++;
+//    }
+			// set up expression
+//  	String expression = UserFunction.padNames(f.getExpression("x"));
+//    expression = expression.replace(" " + paramName + " ", "("+String.valueOf(paramVal)+")");
+//	  	testFunction.setParameters(paramNames, paramValues, desc);
+
+			testState.fixParam(paramName, paramVal, level);
+			return testState;
+		}
+
+		/**
+		 * Gets a test function that mimics an input function but fixes some parameters.
+		 * 
+		 * @param f               a KnownFunction
+		 * @param userFixedParams boolean[] of fixed indices, may be null
+		 * @return the test function
+		 */
+		private FitState getTestState(FitState state, BitSet fixedParams) {
+			if (fixedParams == null)
+				return state;
+			state = new FitState(state, fixedParams);
+			return state;
+		}
+
+		/**
+		 * Gets parameter estimates from scratch based on the fit function and data. May
+		 * return null.
+		 * 
+		 * @param f the function
+		 * @param x
+		 * @param y
+		 * @return array of parameter values, or null if unable to estimate
+		 */
+		private double[] getScratchParams() {
+			if (state.getPolynomial() != null)
+				return null;
+			double[] params = state.values;
+			int dataLen = x.length;
+
+			// make arrays of sorted data and find min/max
+			double ymax = -Double.MAX_VALUE;
+			double ymin = Double.MAX_VALUE;
+			double[] sortedX = new double[dataLen];
+			double[] sortedY = new double[dataLen];
+			TreeMap<Double, Double> sorted = new TreeMap<Double, Double>();
+			for (int i = 0; i < dataLen; i++) {
+				sorted.put(x[i], y[i]);
+			}
+			int index = 0;
+			for (double d : sorted.keySet()) {
+				sortedX[index] = d;
+				index++;
+			}
+			index = 0;
+			for (double d : sorted.values()) {
+				sortedY[index] = d;
+				ymax = Math.max(d, ymax);
+				ymin = Math.min(d, ymin);
+				index++;
+			}
+			double xmax = sortedX[dataLen - 1], xmin = sortedX[0];
+
+			UserFunction f = state.uf;
+			// line for making linear fits
+			KnownPolynomial line = (KnownPolynomial) gui.getFitFunction(gui.getPolyFitNameOfDegree(1));
+			String exp = f.getExpression("x");
+			String name = f.getName();
+			switch (name) {
+			case FIT_SIN:
+				// A * sin(B*x + C) + D
+			case FIT_DAMPED:
+				// A * exp(E*x) * sin(B*x + C) + D
+				// set vertical offset D and amplitude A from data range
+				if (exp.contains("+D")) // distinguish from damped sine
+					params[3] = (ymin + ymax) / 2; // offset D midway between max and min
+				params[0] = (ymax - ymin) / 2; // amplitude A half of range
+				int crossings = 0;
+				double firstCrossing = Double.MAX_VALUE, lastCrossing = Double.MAX_VALUE;
+				double prevX = Double.MAX_VALUE, prevY = Double.MAX_VALUE;
+				// count zero crossings and measure first crossing
+				boolean posSlope = true;
+				for (int i = 0; i < sortedX.length; i++) {
+					double yshifted = sortedY[i] - (params.length > 3 ? params[3] : 0);
+					if (i == 0) {
+						prevX = sortedX[i];
+						prevY = yshifted;
+					}
+					boolean crossed = prevY > 0 ? yshifted <= 0 : yshifted > 0;
+					if (crossed) {
+						crossings++;
+						// save crossing position
+						lastCrossing = sortedX[i] - (yshifted / (yshifted - prevY)) * (sortedX[i] - prevX);
+						if (crossings == 1) {
+							firstCrossing = lastCrossing;
+							posSlope = yshifted > 0;
+						}
+					}
+					prevX = sortedX[i];
+					prevY = yshifted;
+				}
+				boolean success = firstCrossing != Double.MAX_VALUE;
+
+				if (crossings > 1)
+					params[1] = Math.PI * (crossings - 1) / (lastCrossing - firstCrossing);
+				else {
+					params[1] = Math.PI * Math.max(1, crossings) / (xmax - xmin);
+				}
+
+				double phaseToFirstCrossing = success ? params[1] * firstCrossing : 0;
+				params[2] = posSlope ? -phaseToFirstCrossing : Math.PI - phaseToFirstCrossing;
+				return params;
+			case FIT_EXP:
+				// y = A * exp(B*x) + C
+				// find three x-points equally spaced across range to find vertical offset C
+				double range = (sortedX[dataLen - 1] - sortedX[0]);
+				int mid = (dataLen - 1) / 2;
+				while (sortedX[mid] - sortedX[0] < range / 2 && mid < dataLen - 1)
+					mid++;
+				while (sortedX[mid] - sortedX[0] > range / 2 && mid > 0)
+					mid--;
+				int tail = Math.min(dataLen - 1, 2 * mid);
+				while (sortedX[tail] - sortedX[0] < 2 * (sortedX[mid] - sortedX[0]) && tail < dataLen - 1)
+					tail++;
+				while (sortedX[tail] - sortedX[0] > 2 * (sortedX[mid] - sortedX[0]) && tail > 0)
+					tail--;
+
+				if (exp.contains("+C")) {
+					// set offset
+					params[2] = (sortedY[mid] * sortedY[mid] - sortedY[0] * sortedY[tail])
+							/ (2 * sortedY[mid] - sortedY[0] - sortedY[tail]);
+					// be sure offset doesn't exceed ymin so y - offset > 0 for logs
+					params[2] = Math.min(ymin - (0.001 * range), params[2]);
+				}
+				double offset = params.length > 2 ? params[2] : 0;
+				params[1] = Math.log((sortedY[tail] - offset) / (sortedY[0] - offset)) / (sortedX[tail] - sortedX[0]);
+				params[0] = (sortedY[mid] - offset) / Math.exp(params[1] * sortedX[mid]);
+				return params;
+			case FIT_GAUSS:
+				// A * exp(-(x-B)^2 / (2*C^2))
+
+				// this method described on page 7 in Régressions Et Équations Intégrales
+				// posted online by Jean Jacquelin
+				// https://www.scribd.com/doc/14674814/Regressions-et-equations-integrales
+				double[] S = new double[dataLen];
+				double[] T = new double[dataLen];
+				double sumSSq = 0, sumTSq = 0, sumST = 0, sumSy = 0, sumTy = 0;
+				double sumy = sortedY[0];
+				S[0] = T[0] = 0;
+				for (int i = 1; i < dataLen; i++) {
+					S[i] = S[i - 1] + 0.5 * (sortedY[i] + sortedY[i - 1]) * (sortedX[i] - sortedX[i - 1]);
+					T[i] = T[i - 1] + 0.5 * (sortedX[i] * sortedY[i] + sortedX[i - 1] * sortedY[i - 1])
+							* (sortedX[i] - sortedX[i - 1]);
+					sumSSq += S[i] * S[i];
+					sumST += S[i] * T[i];
+					sumTSq += T[i] * T[i];
+					sumSy += S[i] * (sortedY[i] - sortedY[0]);
+					sumTy += T[i] * (sortedY[i] - sortedY[0]);
+					sumy += sortedY[i];
+				}
+				double[][] matrix = new double[][] { { sumSSq, sumST }, { sumST, sumTSq } };
+				LUPDecomposition lupSystem = new LUPDecomposition(matrix);
+				double[][] inverse = lupSystem.inverseMatrixComponents();
+				if (inverse == null)
+					return null;
+				double[] constants = new double[] { sumSy, sumTy };
+				double[] results = lupSystem.solve(constants);
+				double a = -results[0] / results[1];
+				double b = -2 / results[1];
+				double sumExp = 0;
+				for (int i = 1; i < dataLen; i++) {
+					sumExp += Math.exp(-((sortedX[i] - a) * (sortedX[i] - a)) / b);
+				}
+				params[0] = sumy / sumExp; // A
+				params[1] = a;
+				params[2] = Math.sqrt(b / 2);
+				return params;
+			case FIT_LOG:
+				// A * ln(x) + B
+				if (xmin <= 0)
+					return null;
+				// make array of ln(x), fit linear fit to ln(x) & y data, use fit A and B
+				double[] ln = new double[dataLen];
+				for (int i = 0; i < dataLen; i++) {
+					ln[i] = Math.log(sortedX[i]);
+				}
+				line.fitData(ln, sortedY);
+				params[0] = line.getParameterValue(0);
+				params[1] = line.getParameterValue(1);
+				return params;
+			case FIT_POWER:
+				// A * x ^ B
+				if (xmin <= 0 || ymin <= 0)
+					return null;
+
+				// make arrays of ln x and ln y, fit line, use fit A and B
+				double[] lnx = new double[dataLen];
+				double[] lny = new double[dataLen];
+				for (int i = 0; i < dataLen; i++) {
+					lnx[i] = Math.log(sortedX[i]);
+					lny[i] = Math.log(sortedY[i]);
+				}
+				line.fitData(lnx, lny);
+				params[0] = Math.exp(line.getParameterValue(1));
+				params[1] = line.getParameterValue(0);
+				return params;
+			}
+			return null;
+		}
+
+		/**
+		 * Determines the Pearson correlation and linear fit parameter SEs.
+		 *
+		 * @param xd          double[]
+		 * @param yd          double[]
+		 * @param isLinearFit true if linear fit (sets uncertainties to slope and
+		 *                    intercept SE)
+		 */
+		public void doLinearRegression(double[] xd, double[] yd) {
+			int n = xd.length;
+			correlation = Double.NaN;
+			// return if less than 3 data points
+			if (n < 3)
+				return;
+
+			double mean_x = xd[0];
+			double mean_y = yd[0];
+			for (int i = 1; i < n; i++) {
+				mean_x += xd[i];
+				mean_y += yd[i];
+			}
+			mean_x /= n;
+			mean_y /= n;
+
+			double sum_sq_x = 0;
+			double sum_sq_y = 0;
+			double sum_coproduct = 0;
+			for (int i = 0; i < n; i++) {
+				double delta_x = xd[i] - mean_x;
+				double delta_y = yd[i] - mean_y;
+				sum_sq_x += delta_x * delta_x;
+				sum_sq_y += delta_y * delta_y;
+				sum_coproduct += delta_x * delta_y;
+			}
+			if (sum_sq_x == 0 || sum_sq_y == 0) {
+				correlation = Double.NaN;
+				uncertainties = null;
+				return;
+			}
+
+			double pop_sd_x = sum_sq_x / n;
+			double pop_sd_y = sum_sq_y / n;
+			double cov_x_y = sum_coproduct / n;
+			correlation = cov_x_y * cov_x_y / (pop_sd_x * pop_sd_y);
+		}
+
+		///////////// uncertainty ////////////
+
+		/**
+		 * Gets the estimated uncertainty (standard error or other) of a best fit
+		 * parameter. Returns Double.NaN if uncertainty is unknown or is not best fit.
+		 * 
+		 * @param paramIndex the parameter index
+		 * @return the estimated uncertainty in the parameter
+		 */
+		public double getUncertainty(int paramIndex) {
+			if (uncertainties != null && paramIndex < uncertainties.length && isAutoFit) {
+				return uncertainties[paramIndex];
+			}
+			return Double.NaN;
+		}
+
+		/**
+		 * Gets uncertainties in the parameters of a function. The fitted function's
+		 * parameters must have best fit values.
+		 * 
+		 * @param original the original fit function with all parameters
+		 * @param fitted   the function to determine uncertainties
+		 * @param x        the x data
+		 * @param y        the y data
+		 * 
+		 * @return double[][] {{param uncertainties}, {fit params 1}, {fit params 2},
+		 *         ...}
+		 */
+		private double[][] getUncertainties() {
+			// calibrate (set sigma_y_squared) and get min chi squared (=
+			// x.length-f.paramCount)
+			int fitCount = state.getUnfixedParameterCount();
+			if (fitCount == 0 || x.length - fitCount <= 0)
+				return null;
+
+			double minChiSquared = calibrateChiSquared();
+
+			int allParamCount = state.paramCount;
+			double[] allParams = new double[allParamCount];
+			String[] allParamNames = new String[allParamCount];
+			for (int i = 0; i < allParamCount; i++) {
+				allParams[i] = state.params[i].value;
+				allParamNames[i] = state.params[i].name;
+			}
+
+			int[] fittedParamIndex = new int[allParamCount];
+			for (int i = 0; i < allParamCount; i++) {
+				fittedParamIndex[i] = (state.bsFixed.get(i) ? i : -1);
+			}
+
+			ArrayList<double[]> results = new ArrayList<double[]>();
+
+			// for each parameter in fitted function, measure curvature of chi squared to
+			// get sigma
+			double[] sigmas = new double[allParamCount];
+			for (int i = 0; i < allParamCount; i++) {
+				
+				if (fittedParamIndex[i] < 0) {
+					sigmas[i] = Double.NaN;
+					continue;
+				}
+
+				double val = state.values[i];
+				double delta = (Math.abs(val) + 1.0) / 1e5; // step sizes for the finite differences
+				double chiSq = 0; // sum of both shifted-parameter chi squared values
+				double twiceDeltaChiSq = 0;
+				double[][] testParams = new double[2][];
+				int tries = 0;
+				while ((twiceDeltaChiSq < 0.001 || twiceDeltaChiSq > 2) && tries < 10) {
+					// adjust delta if needed
+					if (twiceDeltaChiSq < 0.001 && twiceDeltaChiSq != 0)
+						delta *= 10;
+					else if (twiceDeltaChiSq > 2)
+						delta /= 10;
+					chiSq = 0;
+					FitState state0 = state;
+					for (int j = 0; j < 2; j++) {
+						double paramVal = j == 0 ? val - delta : val + delta;
+						// get test function with a fixed parameter
+						
+						FitState test = getFixedParameterTestState(state0, i, paramVal);
+						// fit the test function to minimize its chi squared
+						setState(test, true);
+						fit(x, y, false);
+						setState(state0, false);
+						// add chi squared of test function
+						chiSq += getChiSquared();
+					}
+					twiceDeltaChiSq = chiSq - 2 * minChiSquared;
+					tries++;
+				}
+				if (twiceDeltaChiSq > 0) { // success: positive curvature so can determine sigma
+					// use eqn 8.13 in Data Reduction and Error Analysis For the Physical Sciences
+					sigmas[i] = delta * Math.sqrt(2 / twiceDeltaChiSq);
+
+					// offset fixed parameter by +/- sigma and save test parameters for drawer
+					for (int j = 0; j < 2; j++) {
+						double paramVal = j == 0 ? val - sigmas[i] : val + sigmas[i];
+						// get test function from fitted function with fixed parameter
+						FitState state0 = state;
+						FitState test = getFixedParameterTestState(state0, i, paramVal);
+						// fit the test function to minimize its chi squared
+						fit(x, y, false);
+						setState(state0, false);
+						// save array of test fit parameters for drawer
+						testParams[j] = new double[allParamCount];
+						for (int k = 0; k < allParamCount; k++) {
+							testParams[j][k] = test.values[k];
+						}
+						results.add(testParams[j]);
+					}
+				}
+			}
+			results.add(0, sigmas);
+			return results.toArray(new double[results.size()][]);
+		}
+
+		/**
+		 * Sets the uncertainties and uncertainParameters.
+		 * 
+		 * @param sigmas double[][] see getUncertainties(), may be null
+		 */
+		private void setUncertainties(double[][] sigmas) {
+			uncertainties = sigmas == null ? null : sigmas[0];
+			gui.notifyUncertainties(sigmas);
+		}
+
+		/**
+		 * Gets the total deviation squared between function and data
+		 * 
+		 * @param f a Function
+		 * @param x the x data
+		 * @param y the y data
+		 * @return sum of squares of deviations
+		 */
+		private double getDevSquared() {
+			fitEvaluatedToNaN = false;
+			double total = 0;
+			for (int i = 0; i < x.length; i++) {
+				double next = state.evaluate(x[i]);
+				if (fit.evaluatedToNaN()) {
+					fitEvaluatedToNaN = true;
+					break;
+				}
+				double dev = (next - y[i]);
+				total += dev * dev;
+			}
+			gui.notifyFitStatus(fitEvaluatedToNaN);
+			return fitEvaluatedToNaN ? Double.NaN : total;
+		}
+
+		/**
+		 * Calibrates chi squared to (x.length - paramCount) for a function & data.
+		 * 
+		 * @param f a KnownFunction
+		 * @param x the x data
+		 * @param y the y data
+		 * 
+		 * @return calibrated chi squared = x.length - paramCount
+		 */
+		private double calibrateChiSquared() {
+			int paramCount = state.getUnfixedParameterCount();
+			// set sigma so that chi squared is x.length - paramCount
+			sigma_y_squared = getDevSquared() / (x.length - paramCount);
+			return x.length - paramCount;
+		}
+
+		/**
+		 * Gets chi squared between function and data based on existing calibration
+		 * 
+		 * @param f a Function
+		 * @param x the x data
+		 * @param y the y data
+		 * @return chi squared
+		 */
+		private double getChiSquared() {
+			return getDevSquared() / sigma_y_squared;
+		}
+
+		/**
+		 * A function whose value is the total deviation squared between a user function
+		 * and a set of data points. This function is minimized by the HessianMinimize
+		 * class.
+		 */
+		public class MinimizeUserFunction implements MultiVarFunction {
+			private double value;
+
+			// Evaluates this function
+			@Override
+			public double evaluate(double[] params) {
+				// set the parameter values of the user function
+				for (int i = 0; i < params.length; i++) {
+					state.setUnfixedParameterValue(i, params[i]);
+				}
+				double sum = 0.0;
+				for (int i = 0; i < x.length; i++) {
+					// evaluate the user function and find deviation
+					double dev = y[i] - state.evaluate(x[i]);
+					// sum the squares of the deviations
+					sum += dev * dev;
+				}
+				return value = sum;
+			}
+
+			@Override
+			public boolean evaluatedToNaN() {
+				return Double.isNaN(value);
+			}
+
+		}
+
+	}
+//__________________________ inner GUI classes _____________________________
 
 	/**
 	 * A table to display and edit parameters.
@@ -1955,27 +2220,27 @@ public class DatasetCurveFitter extends JPanel {
 			this.addMouseListener(listener);
 			header.addMouseListener(listener);
 		}
-		
+
 		public void showPopup(MouseEvent e) {
 			JPopupMenu popup = new JPopupMenu();
 			JMenuItem item = new JMenuItem(ToolsRes.getString("DatasetCurveFitter.Menuitem.CopyParameters")); //$NON-NLS-1$
 			item.addActionListener((ev) -> {
 				selectAll();
 				ActionEvent event = new ActionEvent(paramTable, ActionEvent.ACTION_PERFORMED, null);
-				getActionMap().get("copy").actionPerformed(event);					
+				getActionMap().get("copy").actionPerformed(event);
 			});
 			popup.add(item);
 			popup.addSeparator();
 			JCheckBoxMenuItem scientificNotationItem = new JCheckBoxMenuItem("Scientific notation"); //$NON-NLS-1$
 			scientificNotationItem.setSelected(!isFixedDecimalFormat);
-			spinCellEditor.field.applyDefaultPattern(!isFixedDecimalFormat); //$NON-NLS-1$			
+			spinCellEditor.field.applyDefaultPattern(!isFixedDecimalFormat); // $NON-NLS-1$
 			scientificNotationItem.addActionListener((ev) -> {
-				isFixedDecimalFormat = !scientificNotationItem.isSelected();	
-				spinCellEditor.field.applyDefaultPattern(!isFixedDecimalFormat); //$NON-NLS-1$					
+				isFixedDecimalFormat = !scientificNotationItem.isSelected();
+				spinCellEditor.field.applyDefaultPattern(!isFixedDecimalFormat); // $NON-NLS-1$
 				repaint();
 			});
 			popup.add(scientificNotationItem);
-			FontSizer.setFonts(popup);				
+			FontSizer.setFonts(popup);
 			popup.show(e.getComponent(), e.getX(), e.getY() - popup.getPreferredSize().height);
 		}
 
@@ -1992,12 +2257,12 @@ public class DatasetCurveFitter extends JPanel {
 			if (column == 1) {
 				return getDefaultEditor(getColumnClass(column));
 			}
-			if (Double.isNaN((Double)getValueAt(row, 2)))
+			if (Double.isNaN((Double) getValueAt(row, 2)))
 				return null;
 			spinCellEditor.rowNumber = row;
-			
+
 			Timer timer = new Timer(10, (e) -> {
-				spinCellEditor.field.selectAll();					
+				spinCellEditor.field.selectAll();
 			});
 			timer.setRepeats(false);
 			timer.start();
@@ -2029,15 +2294,15 @@ public class DatasetCurveFitter extends JPanel {
 	}
 
 	/**
-	 * A class to provide model data for the parameters table.
-	 * Table columns: name, fixed checkbox, value with uncert 
+	 * A class to provide model data for the parameters table. Table columns: name,
+	 * fixed checkbox, value with uncert
 	 */
 	class ParamTableModel extends AbstractTableModel {
 		@Override
 		public String getColumnName(int col) {
 			return (col == 0) ? ToolsRes.getString("Table.Heading.Parameter") : //$NON-NLS-1$
 					(col == 1) ? ToolsRes.getString("DatasetCurveFitter.Table.Heading.FixedParam") : //$NON-NLS-1$
-					ToolsRes.getString("Table.Heading.Value"); //$NON-NLS-1$
+							ToolsRes.getString("Table.Heading.Value"); //$NON-NLS-1$
 		}
 
 		@Override
@@ -2052,34 +2317,24 @@ public class DatasetCurveFitter extends JPanel {
 
 		@Override
 		public Object getValueAt(int row, int col) {
-			boolean[] fixed = getFixedParameters(fit);
 			if (col == 0) {
 				return fit.getParameterName(row);
+			} else if (col == 1) {
+				BitSet fixed = getUserFixedParams();
+				return (fixed != null && fixed.get(row));
 			}
-			else if (col == 1) {
-				return fixed.length < row + 1? false: fixed[row];
-			}
-			
+
 			// if insufficient points to do fit return NaN
-			if (dataset == null)
-				return Double.NaN;
-			if (!fixed[row]) {
-				if (fitEvaluatedToNaN || (autofit && !canFit(fit, dataset)))
-					return Double.NaN;				
-			}
-			
+			if (dataset == null || (autofit && fit.getParameterCount() > dataset.getValidXPoints().length))
+				return Double.valueOf(Double.NaN);
+
 			return Double.valueOf(fit.getParameterValue(row));
 		}
-		
+
 		@Override
 		public void setValueAt(Object value, int row, int col) {
 			if (col == 1) {
-				boolean[] fixed = getFixedParameters(fit);
-				if (fixed.length > row) {
-					fixed[row] = (Boolean)value;
-					checkFit(fit, autofit);
-					tab.repaint();
-				}
+				setUserFixedParam(row, ((Boolean) value).booleanValue());
 			}
 		}
 
@@ -2090,11 +2345,11 @@ public class DatasetCurveFitter extends JPanel {
 
 		@Override
 		public Class<?> getColumnClass(int c) {
-			switch(c) {
-				case 0:
-					return String.class;
-				case 1:
-					return Boolean.class;
+			switch (c) {
+			case 0:
+				return String.class;
+			case 1:
+				return Boolean.class;
 			}
 			return Double.class;
 		}
@@ -2122,14 +2377,15 @@ public class DatasetCurveFitter extends JPanel {
 		}
 
 		private boolean notApplicable;
-	
+
 		private boolean isApplicable() {
 			return !(autofit && notApplicable);
 		}
+
 		public void setNotApplicable(boolean b) {
 			notApplicable = b;
 		}
-		
+
 		// Returns a label for the specified cell.
 		@Override
 		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus,
@@ -2152,29 +2408,22 @@ public class DatasetCurveFitter extends JPanel {
 				DecimalFormat format = spinCellEditor.field.getFormat();
 				format.setDecimalFormatSymbols(OSPRuntime.getDecimalFormatSymbols());
 				double uncertainty = getUncertainty(row);
-				String[] uncert = formatUncertainParameter((double)value, uncertainty, 0, format);
-				if (Double.isNaN((Double)value)) {
-					tooltip = ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"); //$NON-NLS-1$//$NON-NLS-2$
-				}
-				else if (!autofit) {
-					tooltip = ToolsRes.getString("DatasetCurveFitter.SE.Name") + " " +
-							ToolsRes.getString("DatasetCurveFitter.SE.Autofit"); //$NON-NLS-1$//$NON-NLS-2$
-				} 
-				else {
+				String[] uncert = formatUncertainParameter((double) value, uncertainty, 0, format);
+				if (Double.isNaN((Double) value)) {
+					tooltip = ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"); //$NON-NLS-1$ //$NON-NLS-2$
+				} else if (!autofit) {
+					tooltip = ToolsRes.getString("DatasetCurveFitter.SE.Name") + " "
+							+ ToolsRes.getString("DatasetCurveFitter.SE.Autofit"); //$NON-NLS-1$ //$NON-NLS-2$
+				} else {
 					if (uncert != null) {
 						String desc = fit.getParameterDescription(row);
 						String val = fit.getParameterName(row) + " = " + uncert[1];
-						tooltip = desc == null? val: desc + " " + val;
-					}
-					else
-						tooltip = ToolsRes.getString("DatasetCurveFitter.SE.Name") + " " +
-								ToolsRes.getString("DatasetCurveFitter.SE.Unknown"); //$NON-NLS-1$//$NON-NLS-2$
+						tooltip = desc == null ? val : desc + " " + val;
+					} else
+						tooltip = ToolsRes.getString("DatasetCurveFitter.SE.Name") + " "
+								+ ToolsRes.getString("DatasetCurveFitter.SE.Unknown"); //$NON-NLS-1$ //$NON-NLS-2$
 				}
-				setText(isApplicable() ? 
-						uncert != null? uncert[0]:  
-						Double.isNaN((Double)value)? "?": 
-						format.format(value):  
-						"     ---------------");
+				setText(isApplicable() ? uncert != null ? uncert[0] : format.format(value) : "     ---------------");
 			}
 			setToolTipText(tooltip);
 			return this;
@@ -2201,8 +2450,8 @@ public class DatasetCurveFitter extends JPanel {
 			spinner.addChangeListener(new ChangeListener() {
 				@Override
 				public void stateChanged(ChangeEvent e) {
-					boolean[] fixed = fixedParams.get(fit);
-					if (fixed == null || fixed.length <= rowNumber || !fixed[rowNumber])
+					BitSet fixed = getUserFixedParams();
+					if (!fixed.get(rowNumber))
 						setAutoFit(false);
 					double val = ((Double) spinner.getValue()).doubleValue();
 					field.setValue(val);
@@ -2232,14 +2481,14 @@ public class DatasetCurveFitter extends JPanel {
 						}
 					}
 					drawer.functionChanged = true;
-					checkFit(fit, false);
+					checkFit(false);
 					firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
-					
+
 				}
 
 			});
 			field = new DCFNumberField(10);
-			field.applyDefaultPattern(!isFixedDecimalFormat); //$NON-NLS-1$					
+			field.applyDefaultPattern(!isFixedDecimalFormat); // $NON-NLS-1$
 			field.setBorder(BorderFactory.createEmptyBorder(1, 1, 0, 0));
 			spinner.setBorder(BorderFactory.createEmptyBorder(0, 1, 1, 0));
 			spinner.setEditor(field);
@@ -2376,200 +2625,31 @@ public class DatasetCurveFitter extends JPanel {
 
 	}
 
-	/**
-	 * A function whose value is the total deviation squared between a multivariable
-	 * function and a set of data points. This is minimized by the HessianMinimize
-	 * class.
-	 */
-	public class MinimizeMultiVarFunction implements MultiVarFunction {
-		MultiVarFunction f;
-		double[] x, y; // the data
-		double[] vars = new double[5];
-
-		// Constructor
-		MinimizeMultiVarFunction(MultiVarFunction f, double[] x, double[] y) {
-			this.f = f;
-			this.x = x;
-			this.y = y;
-		}
-
-		// Evaluates the function
-		@Override
-		public double evaluate(double[] params) {
-			System.arraycopy(params, 0, vars, 1, 4);
-			double sum = 0.0;
-			for (int i = 0, n = x.length; i < n; i++) {
-				vars[0] = x[i];
-				// evaluate the function and find deviation
-				double dev = y[i] - f.evaluate(vars);
-				// sum the squares of the deviations
-				sum += dev * dev;
-			}
-			return sum;
-		}
-
+	public BitSet getUserFixedParams() {
+		return (bsUserFixed == null ? (bsUserFixed = new BitSet()) : bsUserFixed);
 	}
 
-	/**
-	 * A function whose value is the total deviation squared between a user function
-	 * and a set of data points. This function is minimized by the HessianMinimize
-	 * class.
-	 */
-	public class MinimizeUserFunction implements MultiVarFunction {
-		UserFunction f;
-		double[] x, y; // the data
-
-		// Constructor
-		MinimizeUserFunction(UserFunction f, double[] x, double[] y) {
-			this.f = f;
-			this.x = x;
-			this.y = y;
-		}
-
-		// Evaluates this function
-		@Override
-		public double evaluate(double[] params) {
-			// set the parameter values of the user function
-			for (int i = 0; i < params.length; i++) {
-				f.setParameterValue(i, params[i]);
-			}
-			double sum = 0.0;
-			for (int i = 0; i < x.length; i++) {
-				// evaluate the user function and find deviation
-				double dev = y[i] - f.evaluate(x[i]);
-				// sum the squares of the deviations
-				sum += dev * dev;
-			}
-			return sum;
-		}
-
+	public void notifyUncertainties(double[][] sigmas) {
+		drawer.setUncertainties(sigmas);
 	}
 
-	/**
-	 * A JTextField that accepts only numbers.
-	 */
-	public static class DCFNumberField extends  NumberField {
-		// instance fields
-//		protected DecimalFormat format = (DecimalFormat) NumberFormat.getInstance();
-		protected int preferredWidth;
-
-		/**
-		 * Constructor NumberField
-		 * 
-		 * @param columns
-		 */
-		public DCFNumberField(int columns) {
-			super(columns);
-			applyPattern("0");
-			setForeground(Color.black);
-		}
-
-		@Override
-		public double getValue() {
-			return super.getValue();
-//			if (getText().equals(format.format(prevValue))) {
-//				return prevValue;
-//			}
-//			try {
-//				return format.parse(getText()).doubleValue();
-//			} catch (ParseException e) {
-//				OSPRuntime.beep(why);
-//				setValue(prevValue);
-//				return prevValue;
-//			}
-		}
-		
-		@Override
-		public void setValue(double value) {
-			super.setValue(value);
-//			if (!isVisible()) {
-//				return;
-//			}
-//			format.setDecimalFormatSymbols(OSPRuntime.getDecimalFormatSymbols());
-//			setText(format.format(value));
-//			prevValue = value;
-		}
-
-		@Override
-		public void applyPattern(String pattern) {
-			super.applyPattern(pattern);
-//			try {
-//				// catch occasional exceptions thrown when opening a trk file...
-//				format.applyPattern(pattern);
-//				this.pattern = pattern;
-//			} catch (Exception e) {
-//			}
-		}
-
-		public void applyDefaultPattern(boolean sciNotation) {
-			if (sciNotation)
-				applyPattern("0.000E0"); //$NON-NLS-1$
-			else
-				applyPattern("0.###"); //$NON-NLS-1$					
-		}
-
-		protected void refreshPreferredWidth() {
-			// determine preferred width of field
-			Rectangle2D rect = getFont().getStringBounds(getText(), OSPRuntime.frc);
-			preferredWidth = (int) rect.getWidth() + 8;
-		}
-
-		@Override
-		public Dimension getPreferredSize() {
-			Dimension dim = super.getPreferredSize();
-			dim.width = Math.max(dim.width, preferredWidth);
-			return dim;
-		}
-		
-	}
-
-//_______________________________ static methods _________________________________
-
-	/**
-	 * Sets the default fit functions. Instances of DatasetCurveFitter instantiated
-	 * AFTER this call will make these fits available to the user.
-	 * 
-	 * @param functions the fit functions
-	 */
-	public static void setDefaultFitFunctions(ArrayList<KnownFunction> functions) {
-		if (functions != null) {
-			defaultFits = functions;
+	private void notifyFitStatus(boolean fitEvaluatedToNaN) {
+		if (tab != null) {
+			tab.plot.setMessage(
+					fitEvaluatedToNaN ? ToolsRes.getString("DatasetCurveFitter.Warning.FunctionError") : "",
+					MessageDrawable.TOP_RIGHT);
 		}
 	}
 
-	public void getFits(Map<String, KnownFunction> fits, ArrayList<String> fitnames) {
-		for (int i = 0; i < fitDropDown.getItemCount(); i++) {
-			String name = fitDropDown.getItemAt(i).toString();
-			if (!fitnames.contains(name)) {
-				fitnames.add(name);
-				fits.put(name, fitMap.get(name));
-			}
+	private void setUserFixedParam(int row, boolean isFixed) {
+		BitSet fixed = getUserFixedParams();
+		if (fixed != null) {
+			fixed.set(row, isFixed);
 		}
 	}
 
-	public String[] getFitNames() {
-		int n = fitDropDown.getItemCount();
-		String[] names = new String[n];
-		for (int i = 0; i < n; i++) {
-			names[i] = fitDropDown.getItemAt(i).toString();
-		}
-		return names;
-	}
-
-	public void setSelectedItem(String fitName) {
-		fitDropDown.setSelectedItem(fitName);
-	}
-
-	public void setText(String text) {
-		eqnField.setText(text);
-	}
-
-	boolean hasFit(String name) {
-		return fitMap.containsKey(name);
-	}
-
-	void notifyTabRemoved() {
-		fitBuilder.removePropertyChangeListener(fitListener);
+	public double getUncertainty(int i) {
+		return (fitter == null ?Double.NaN : fitter.getUncertainty(i));
 	}
 
 }

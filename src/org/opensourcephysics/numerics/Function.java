@@ -12,7 +12,44 @@ package org.opensourcephysics.numerics;
  * Description:  A function of one variable.
  */
 public interface Function {
-  /**
+
+	class DVal {
+	
+		public String name;
+		public String description;
+		public double value;
+		public boolean valueFixed;
+		
+		public DVal(String name, double value, String descr) {
+			this.name = name;
+			this.value = value;
+			this.description = descr;
+		}
+		
+		public DVal(DVal dval) {
+			set(dval);
+		}
+	
+		public void set(DVal dval) {
+			this.name = dval.name;
+			this.description = dval.description;
+			this.value = dval.value;
+			this.valueFixed = dval.valueFixed;
+		}
+	
+		public void fix(double value) {
+			this.value = value;
+			this.valueFixed = true;
+		}
+		
+		@Override
+		public String toString() {
+			return name + "=" + value + ";";
+		}
+		
+	}
+
+	/**
    * Evaluates the function at x.
    *
    * @param x

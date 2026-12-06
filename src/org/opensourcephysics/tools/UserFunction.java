@@ -7,9 +7,12 @@
 
 package org.opensourcephysics.tools;
 
+import java.util.BitSet;
+
 import org.opensourcephysics.controls.XML;
 import org.opensourcephysics.controls.XMLControl;
 import org.opensourcephysics.controls.XMLLoader;
+import org.opensourcephysics.numerics.Function;
 import org.opensourcephysics.numerics.MultiVarFunction;
 import org.opensourcephysics.numerics.ParsedMultiVarFunction;
 import org.opensourcephysics.numerics.ParserException;
@@ -22,25 +25,26 @@ import org.opensourcephysics.tools.FunctionEditor.FObject;
  *
  * @author Douglas Brown
  */
-public class UserFunction implements FObject, KnownFunction, MultiVarFunction, Cloneable {
+public class UserFunction extends Function.DVal implements FObject, KnownFunction, MultiVarFunction, Cloneable {
 	// static constants
-	
+
 	protected final static String[] dummyVars = { "'", "@", //$NON-NLS-1$ //$NON-NLS-2$
 			"`", "~", "#" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
 	// instance fields
-	protected String name;
-	protected String[] paramNames = new String[0];
-	protected double[] paramValues = new double[0];
-	protected String[] paramDescriptions = new String[0];
-	protected String[] functionNames = new String[0];
-	protected ParsedMultiVarFunction myFunction = null;
+	protected Function.DVal[] dvals = new Function.DVal[20];
+	protected int nParams = 0;
+	//protected String[] functionNames = new String[0];
 	protected String[] vars = { "x" }; //$NON-NLS-1$
 	protected UserFunction[] references = new UserFunction[0];
 	protected boolean nameEditable = true;
-	protected String description;
+
+	private double[] temp, temp1 = new double[1];
+
+	protected MultiVarFunction myFunction;
 	protected KnownPolynomial polynomial;
+
+	public BitSet myFunctions;
 	
-	private double myval = Double.NaN;
 	private String dummyInputString = SuryonoParser.NULL; //$NON-NLS-1$
 	private String clearExpr;
 	private String clearInput;
@@ -49,21 +53,30 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	/**
 	 * the "0" expression
 	 */
-	private boolean isNull; 
-
+	private boolean isNull;
+	
+	
 	/**
 	 * Constructor.
 	 *
 	 * @param name the function name
 	 */
 	public UserFunction(String name) {
+		this(name, Double.NaN, null);
 		setName(name);
 		try {
-			myFunction = new ParsedMultiVarFunction(SuryonoParser.NULL, new String[0], false); //$NON-NLS-1$
-			functionNames = myFunction.getFunctionNames();
+			myFunction = new ParsedMultiVarFunction(SuryonoParser.NULL, new String[0], false, null); //$NON-NLS-1$
 		} catch (ParserException ex) {
 			/** empty block */
 		}
+	}
+
+	public UserFunction(String name, double value, String descr) {
+		super(name, value, descr);
+	}
+	
+	public UserFunction(Function.DVal d) {
+		super(d);
 	}
 
 	/**
@@ -74,7 +87,7 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	 * @param description
 	 */
 	public UserFunction(String name, String[] funcVars, String description) {
-		this(name);
+		this(name, Double.NaN, description);
 		setNameEditable(false);
 		setExpression(SuryonoParser.NULL, funcVars);
 		setDescription(description);		
@@ -98,13 +111,7 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 		}
 		// set up parameters, reversing order
 		// PolyClone reverses the values of coefficients to their standard order
-		paramNames = poly.paramNames.clone();
-		int n = poly.coefficients.length;
-		paramValues = new double[n];
-		for (int i = 0; i < n; i++) {
-			paramValues[i] = poly.coefficients[n - 1 - i];
-		}
-		paramDescriptions = (poly.paramDescriptions == null ? null : poly.paramDescriptions.clone());
+		setParameters(poly.dvals);
 		setExpression(poly.getExpression(var), new String[] { var });
 	}
 
@@ -225,6 +232,10 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 		return s.replaceAll(" ", "");
 	}
 
+	public boolean setExpression(String exp, String[] vars) {
+		return setExpression(exp, vars, null);
+	}
+
 	/**
 	 * Sets the expression.
 	 *
@@ -232,8 +243,9 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	 * @param vars the names of the independent variables
 	 * @return true if successfully parsed
 	 */
-	public boolean setExpression(String exp, String[] vars) {
+	public boolean setExpression(String exp, String[] vars, BitSet myFunctions) {
 
+		this.myFunctions = myFunctions;
 		paddedInput = exp;
 		clearInput = exp = exp.replaceAll(" ", "");
 		isNull = (exp.equals(SuryonoParser.NULL));
@@ -253,7 +265,9 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 		dummyInputString = exp; // for cloning only
 		// try to parse expression
 		try {
-			myFunction = new ParsedMultiVarFunction(exp, names, false);
+			ParsedMultiVarFunction f = new ParsedMultiVarFunction(exp, names, false, myFunctions);
+			myFunction = f;
+			this.myFunctions = f.getFunctions();			
 			// successful, so save expression unless it contains "="
 			if (isNull || exp.indexOf("=") < 0) { //$NON-NLS-1$
 				if (hasDummy) {
@@ -267,7 +281,11 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 		} catch (ParserException ex) {
 			try {
 				// Note that any constants or unidentified variables will cause this condition.
-				myFunction = new ParsedMultiVarFunction(SuryonoParser.NULL, names, false); //$NON-NLS-1$
+				System.err.println("UF " + exp + " " + myFunctions);
+				ParsedMultiVarFunction f = new ParsedMultiVarFunction(SuryonoParser.NULL, names, false, null); //$NON-NLS-1$
+				myFunction = f;
+				myFunctions = f.getFunctions();
+				System.err.println("UF " + exp + " " + myFunctions);
 			} catch (ParserException ex2) {
 				/** empty block */
 			}
@@ -278,19 +296,40 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 
 	private String[] setVariables(String[] vars) {
 		this.vars = vars;
-		String[] names = new String[vars.length + paramNames.length + references.length];
+		String[] names = new String[vars.length + nParams + references.length];
+		int pt = 0;
 		for (int i = 0; i < vars.length; i++) {
-			names[i] = dummyVars[i];
+			names[pt++] = dummyVars[i];
 		}
-		for (int i = 0; i < paramNames.length; i++) {
-			names[i + vars.length] = paramNames[i];
+		for (int i = 0; i < nParams; i++) {
+			names[pt++] = dvals[i].name;
 		}
 		for (int i = 0; i < references.length; i++) {
-			names[i + vars.length + paramNames.length] = references[i].getName();
+			names[pt++] = references[i].name;
 		}
 		return names;
 	}
 
+	@Override
+	public BitSet getFunctions() {
+		return ((ParsedMultiVarFunction) myFunction).getFunctions();
+	}
+	
+//	private String[] setVariables(String[] vars) {
+//		this.vars = vars;
+//		String[] names = new String[vars.length + paramNames.length + references.length];
+//		for (int i = 0; i < vars.length; i++) {
+//			names[i] = dummyVars[i];
+//		}
+//		for (int i = 0; i < paramNames.length; i++) {
+//			names[i + vars.length] = paramNames[i];
+//		}
+//		for (int i = 0; i < references.length; i++) {
+//			names[i + vars.length + paramNames.length] = references[i].getName();
+//		}
+//		return names;
+//	}
+//
 	private String generateExpressionForVars() {
 		String exp = dummyInputString;
 		// clarify expression
@@ -299,6 +338,7 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 		for (int i = 0; i < vars.length; i++) {
 			exp = exp.replaceAll(dummyVars[i], vars[i]);
 		}
+		
 		paddedExpr = exp;
 		// being equal is the test for isValid()
 		return clearInput = clearExpr = exp.replaceAll(" ", "");
@@ -311,9 +351,13 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	 */
 	@Override
 	public int getParameterCount() {
-		return paramNames.length;
+		return nParams;
 	}
 
+	@Override
+	public KnownPolynomial getPolynomial() {
+		return polynomial;
+	}
 	/**
 	 * Gets a parameter name.
 	 *
@@ -322,7 +366,7 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	 */
 	@Override
 	public String getParameterName(int i) {
-		return paramNames[i];
+		return dvals[i].name;
 	}
 
 	/**
@@ -333,7 +377,7 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	 */
 	@Override
 	public double getParameterValue(int i) {
-		return paramValues[i];
+		return dvals[i].value;
 	}
 
 	/**
@@ -344,20 +388,9 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	 */
 	@Override
 	public void setParameterValue(int i, double value) {
-		paramValues[i] = value;
+		dvals[i].value = value;
 	}
 
-	/**
-	 * BH! never called
-	 * Sets the parameters.
-	 *
-	 * @param names  the parameter names
-	 * @param values the parameter values
-	 */
-	public void setParameters(String[] names, double[] values) {
-		paramNames = names;
-		paramValues = values;
-	}
 
 	/**
 	 * Sets the parameters.
@@ -368,12 +401,12 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	 */
 	@Override
 	public void setParameters(String[] names, double[] values, String[] descriptions) {
-		paramNames = names;
-		paramValues = values;
-		if (descriptions != null) {
-			paramDescriptions = descriptions;
+		nParams = names.length;
+		dvals = new Function.DVal[nParams];
+		for (int i = 0; i < nParams; i++) {
+			dvals[i] = new Function.DVal(names[i], values[i], (descriptions == null ? null : descriptions[i]));
 		}
-		temp = new double[values.length];
+		temp = new double[2 * values.length];
 	}
 
 	/**
@@ -382,7 +415,7 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	public void updateReferenceParameters() {
 		for (int i = 0, n = references.length; i < n; i++) {
 			UserFunction next = references[i];
-			next.setParametersClone(paramNames, paramValues, paramDescriptions);
+			next.setParameters(dvals);
 			next.updateReferenceParameters();
 		}
 	}
@@ -393,7 +426,9 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	 * @param functions the functions referenced by this one
 	 */
 	public void setReferences(UserFunction[] functions) {
-		references = functions;
+		references = new UserFunction[functions.length];
+		for (int i = references.length; --i >= 0;)
+			references[i] = new UserFunction(functions[i]);
 	}
 
 	/**
@@ -424,22 +459,22 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	 */
 	@Override
 	public String getParameterDescription(int i) {
-		if (i >= paramDescriptions.length)
-			return null;
-		return paramDescriptions[i];
+		return dvals[i].description;
 	}
 
-	/**
-	 * Returns function names. Added by D. Brown 10 Dec 2015
-	 *
-	 * @return array of parser function names
-	 */
-	public String[] getFunctionNames() {
-		return functionNames;
-	}
+//	/**
+//	 * Returns function names. Added by D. Brown 10 Dec 2015
+//	 *
+//	 * @return array of parser function names
+//	 */
+//	public String[] getFunctionNames() {
+//		return functionNames;
+//	}
 
 	/**
 	 * Evaluates the function for a single variable x.
+	 * 
+	 * evaluates [x,---params---,---references---]
 	 *
 	 * @param x
 	 * @return f(x)
@@ -449,75 +484,72 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 		if (myFunction == null) {
 			return Double.NaN;
 		}
-		ensureBufferLength(1);
-		temp[0] = x;
-		System.arraycopy(paramValues, 0, temp, 1, paramValues.length);
-		for (int pt = 1 + paramValues.length, n = references.length, i = 0; i < n;) {
-			temp[pt++] = references[i++].evaluate(x);
-		}
+		temp1[0] = x;
+		setTemp(temp1);
 		return myFunction.evaluate(temp);
 	}
 
 	/**
-	 * results [---x---,---params---,---references---]
+	 * Evaluates the function for a variables array xy.
 	 * 
-	 */
-
-	/**
-	 * Evaluates the function for a variables array x.
+	 * evaluates [---xy---,---params---,---references---]
+	 * 
 	 *
-	 * @param x
-	 * @return f(x)
+	 * @param xy
+	 * @return f(x,y)
 	 */
 	@Override
-	public double evaluate(double[] x) {
-		// no longer called?
-		// only called from DynamicParticle.getXYForces?
+	public double evaluate(double[] xy) {
 		if (myFunction == null) {
 			return Double.NaN;
 		}
-		ensureBufferLength(x.length);
-		System.arraycopy(x, 0, temp, 0, x.length);
-		System.arraycopy(paramValues, 0, temp, x.length, paramValues.length);
-		for (int pt = x.length + paramValues.length, n = references.length, i = 0; i < n;) {
-			temp[pt++] = references[i++].evaluate(x);
-		}
+		setTemp(xy);
 		return myFunction.evaluate(temp);
 	}
 
-	public double evaluateMyVal(double[] x) {
+	/**
+	 * 
+	 * @param xy
+	 * @return
+	 */
+	public double evaluateMyVal(double[] xy) {
 		// only called from DynamicParticle.getXYForces?
 		if (myFunction == null) {
 			return Double.NaN;
 		}
 		if (isNull)
 			return 0;
-		// BH 2020.06.24 allow for precalculated value. 
-		if (Double.isNaN(myval)) {
-//			OSPLog.debug("UserFunction.evaluate " + name + " = " + myFunction);
-			ensureBufferLength(x.length);
-			System.arraycopy(x, 0, temp, 0, x.length);
-			System.arraycopy(paramValues, 0, temp, x.length, paramValues.length);
-			for (int pt = x.length + paramValues.length, n = references.length, i = 0; i < n;) {
-				temp[pt++] = references[i++].evaluateMyVal(x);
-			}
-			myval = myFunction.evaluate(temp);
+		if (Double.isNaN(value)) {
+			setTemp(xy);
+			value = myFunction.evaluate(temp);
 		}
-//		OSPLog.debug("UserFunction.evaluate " + name + " = " + myval);
-		return myval;
+		return value;
+	}
+
+	private void setTemp(double[] xy) {
+		ensureBufferLength(xy.length);
+		int pt = 0;
+		for (int i = 0; i < xy.length; i++) {
+			temp[pt++] = xy[i];
+		}
+		for (int i = 0; i < nParams; i++) {
+			temp[pt++] = dvals[i].value;
+		}
+		for (int n = references.length, i = 0; i < n;) {
+			temp[pt++] = references[i++].evaluateMyVal(xy);
+		}
 	}
 
 	public void clear() {
-		myval  = Double.NaN;
+		value  = Double.NaN;
 		for (int i = references.length; --i >= 0;) {
 			 references[i].clear();
 		}
 
 	}
-	private double[] temp;
 
 	private void ensureBufferLength(int xLen) {
-		int n = xLen + paramValues.length + references.length;
+		int n = xLen + nParams + references.length;
 		if (temp == null || temp.length < n)
 			temp = new double[n];
 	}
@@ -527,6 +559,7 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	 *
 	 * @return true if result was converted from NaN to zero
 	 */
+	@Override
 	public boolean evaluatedToNaN() {
 		return (!isNull && myFunction != null && myFunction.evaluatedToNaN());
 	}
@@ -539,14 +572,19 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	@Override
 	public UserFunction clone() {
 		UserFunction clone = new UserFunction(name);
+		return cloneTo(clone);
+	}
+
+	public UserFunction cloneTo(UserFunction clone) {
 		clone.setDescription(description);
 		clone.setNameEditable(nameEditable);
-		clone.setParametersClone(paramNames, paramValues, paramDescriptions);
+		clone.setParameters(dvals);
 		UserFunction[] refs = new UserFunction[references.length];
 		for (int i = 0; i < refs.length; i++) {
 			refs[i] = references[i].clone();
 		}
 		clone.setReferences(refs);
+		clone.myFunctions = (BitSet) myFunctions.clone();
 		clone.setExpression(dummyInputString, vars);
 		clone.polynomial = (polynomial == null ? null : polynomial.clone());
 		return clone;
@@ -565,7 +603,7 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 		UserFunction uf = (UserFunction) f;
 		if (!getName().equals(uf.getName()))
 			return false;
-		if (!getInputString().equals(uf.getInputString()))
+		if (getInputString() != null && !getInputString().equals(uf.getInputString()))
 			return false;
 		int n = getParameterCount();
 		if (n != uf.getParameterCount())
@@ -605,7 +643,7 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 		polynomial.setDescription(this.getDescription());
 
 		// update parameters
-		polynomial.setParameters(paramNames, paramValues, paramDescriptions);
+		polynomial.setParameters(dvals);
 		return true;
 	}
 
@@ -668,9 +706,9 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 			control.setValue("name", f.getName()); //$NON-NLS-1$
 			control.setValue("description", f.getDescription()); //$NON-NLS-1$
 			control.setValue("name_editable", f.isNameEditable()); //$NON-NLS-1$
-			control.setValue("parameter_names", f.paramNames); //$NON-NLS-1$
-			control.setValue("parameter_values", f.paramValues); //$NON-NLS-1$
-			control.setValue("parameter_descriptions", f.paramDescriptions); //$NON-NLS-1$
+			control.setValue("parameter_names", f.getParamNames()); //$NON-NLS-1$
+			control.setValue("parameter_values", f.getParamValues()); //$NON-NLS-1$
+			control.setValue("parameter_descriptions", f.getParamDescriptions()); //$NON-NLS-1$
 			control.setValue("variables", f.getIndependentVariables()); //$NON-NLS-1$
 			control.setValue("expression", f.getInputString()); //$NON-NLS-1$
 			if (f.polynomial != null) {
@@ -713,9 +751,41 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 
 	}
 
-	@Override
-	public String toString() {
-		return "[UserFunction " + name + " = " + myFunction.toString() + "]";
+	public Object getParamDescriptions() {
+		String[] names = new String[nParams];
+		boolean ok = false;
+		for (int i = 0; i < nParams; i++) {
+			if (dvals[i] != null) {
+				names[i] = dvals[i].description;
+				ok = true;
+			}
+		}
+		return (ok ? names : null);
+	}
+
+	public Object getParamValues() {
+		double[] values = new double[nParams];
+		boolean ok = false;
+		for (int i = 0; i < nParams; i++) {
+			double d = dvals[i].value;
+			if (!Double.isNaN(d)) {
+				ok = true;
+			}
+			values[i] = d;
+		}
+		return (ok ? values : null);
+	}
+
+	public String[] getParamNames() {
+		String[] names = new String[nParams];
+		boolean ok = false;
+		for (int i = 0; i < nParams; i++) {
+			if (dvals[i] != null) {
+				names[i] = dvals[i].name;
+				ok = true;
+			}
+		}
+		return (ok ? names : null);
 	}
 
 	public boolean isValid() {
@@ -726,6 +796,67 @@ public class UserFunction implements FObject, KnownFunction, MultiVarFunction, C
 	@Override
 	public UserFunction newUserFunction(String var) {
 		return clone();
+	}
+
+	@Override
+	public void setDVal(int ptParam, double paramVal) {
+		dvals[ptParam].value = paramVal;
+	}
+
+	@Override
+	public void setParameters(Function.DVal[] dvals) {
+		nParams = 0;
+		for (int i = 0; i < dvals.length; i++) {
+			if (dvals[i] == null || dvals[i].name == null)
+				continue;
+			this.dvals[i] = new DVal(dvals[i]);
+			nParams++;
+		}
+	}
+
+	@Override
+	public String toString() {
+		return "[UserFunction " + name + " = " + myFunction.toString() + "]";
+	}
+
+	@Override
+	public Function.DVal[] getDVals() {
+		return dvals;
+	}
+
+	public void setFunction(KnownFunction f) {
+		myFunction = f.getMyFunction();
+	}
+
+	@Override
+	public MultiVarFunction getMyFunction() {
+		return myFunction;
+	}
+
+	
+	static public void main(String[] args) {
+		UserFunction uf;
+		double d;
+		uf = new UserFunction("test1");
+		uf.setParameters(new String[] {"A",  "B"}, new double[] {1,3}, null);
+		uf.setExpression("A+B*x", new String[]{ "x" });
+		d = uf.evaluateMyVal(new double[] {20} );
+		System.out.println(d);
+		uf = new UserFunction("test2");
+		uf.setParameters(new String[] {"A", "B"}, new double[] {1,3}, null);
+		uf.setExpression("A*x+B*y", new String[]{ "x" , "y"});
+		d = uf.evaluateMyVal(new double[] {4, 7});
+		System.out.println(d);		
+		
+	}
+
+	public static UserFunction wrapPolynomial(KnownPolynomial poly) {
+		UserFunction uf = new UserFunction(poly.getName());
+		uf.polynomial = poly;
+		uf.dvals = poly.dvals;
+		uf.myFunction = poly;
+		uf.clearExpr = poly.toString();
+		return uf;
 	}
 
 }

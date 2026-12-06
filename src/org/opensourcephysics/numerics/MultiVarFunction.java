@@ -17,6 +17,8 @@ package org.opensourcephysics.numerics;
 public interface MultiVarFunction {
   public double evaluate(double[] x);
 
+  public boolean evaluatedToNaN();
+	  
 }
 
 /*

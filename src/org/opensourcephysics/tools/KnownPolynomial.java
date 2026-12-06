@@ -7,7 +7,12 @@
 
 package org.opensourcephysics.tools;
 
+import java.util.BitSet;
+
+import org.opensourcephysics.numerics.MultiVarFunction;
+import org.opensourcephysics.numerics.ParsedMultiVarFunction;
 import org.opensourcephysics.numerics.PolynomialLeastSquareFit;
+import org.opensourcephysics.numerics.Function.DVal;
 
 /**
  * A polynomial that implements KnownFunction. Limited to degree 5 or less.
@@ -15,18 +20,27 @@ import org.opensourcephysics.numerics.PolynomialLeastSquareFit;
  * Note that coefficients 
  */
 public class KnownPolynomial extends PolynomialLeastSquareFit implements KnownFunction {
-	String name;
-	String description;
-	String[] paramNames = { "A", "B", "C", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-			"D", "E", "F" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-	String[] paramDescriptions;
 
+	private final static String[] params = { "A", "B", "C", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+			"D", "E", "F" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+
+	DVal[] dvals;
+	
+	private int nParams;
+
+	
 	KnownPolynomial(double[] xdata, double[] ydata, int degree) {
 		super(xdata, ydata, degree);
 	}
 
 	public KnownPolynomial(double[] coeffs) {
 		super(coeffs);
+		nParams = coeffs.length;
+		dvals = new DVal[nParams];
+		for (int i = nParams; --i >= 0;) {
+			String name = (i < 6 ? params[i] : "" + (char)(((int) 'A') + i));
+			dvals[i] = new DVal(name, coeffs[nParams - 1 - i], null);
+		}
 	}
 
 	/**
@@ -47,7 +61,7 @@ public class KnownPolynomial extends PolynomialLeastSquareFit implements KnownFu
 	 */
 	@Override
 	public String getParameterName(int i) {
-		return paramNames[i];
+		return dvals[i].name;
 	}
 
 	/**
@@ -58,15 +72,11 @@ public class KnownPolynomial extends PolynomialLeastSquareFit implements KnownFu
 	 */
 	@Override
 	public String getParameterDescription(int i) {
-		if (paramDescriptions != null && paramDescriptions.length > i) {
-			return paramDescriptions[i];
-		}
-		if (getParameterCount() == 2) {
-			if (i == 0)
-				return ToolsRes.getString("Function.Parameter.Slope.Description"); //$NON-NLS-1$
-			return ToolsRes.getString("Function.Parameter.Intercept.Description"); //$NON-NLS-1$
-		}
-		return null;
+		String s = dvals[i].description;
+		if (s == null && i < 2 && coefficients.length == 2)
+			s = (i == 0 ? ToolsRes.getString("Function.Parameter.Slope.Description")
+					: ToolsRes.getString("Function.Parameter.Intercept.Description")); //$NON-NLS-1$
+		return s;
 	}
 
 	/**
@@ -91,7 +101,7 @@ public class KnownPolynomial extends PolynomialLeastSquareFit implements KnownFu
 	public void setParameterValue(int i, double value) {
 		if (Double.isNaN(value))
 			return;
-		coefficients[coefficients.length - i - 1] = value;
+		coefficients[coefficients.length - i - 1] = dvals[i].value = value;
 	}
 
 	/**
@@ -103,18 +113,29 @@ public class KnownPolynomial extends PolynomialLeastSquareFit implements KnownFu
 	 */
 	@Override
 	public void setParameters(String[] names, double[] values, String[] descriptions) {
-		if (names != null) {
-			for (int i = 0; i < Math.min(names.length, getParameterCount()); i++) {
-				if (names[i] == null || "".equals(names[i].trim())) //$NON-NLS-1$
-					continue;
-				paramNames[i] = names[i];
+		for (int i = 0; i < coefficients.length; i++) {
+			if (names != null && names.length > i && names[i] != null && "".equals(names[i].trim())) { //$NON-NLS-1$
+				dvals[i].name = names[i];
 			}
+			if (values != null && values.length > i) { // $NON-NLS-1$
+				dvals[i].value = values[i];
+			}
+			if (descriptions != null && descriptions.length > i)
+				dvals[i].description = descriptions[i];
+			else
+				dvals[i].description = null;
+
 		}
-		paramDescriptions = descriptions;
-		if (values != null) {
-			for (int i = 0; i < Math.min(values.length, getParameterCount()); i++) {
-				setParameterValue(i, values[i]);
-			}
+	}
+
+	@Override
+	public void setParameters(DVal[] dvals) {
+		nParams = dvals.length;
+		for (int i = 0; i < nParams; i++) {
+			if (dvals[i] == null || dvals[i].name == null)
+				continue;
+			this.dvals[i] = new DVal(dvals[i]);
+			coefficients[nParams - 1 - i] = dvals[i].value;
 		}
 	}
 
@@ -205,15 +226,12 @@ public class KnownPolynomial extends PolynomialLeastSquareFit implements KnownFu
 
 		// set parameters
 		int n = coefficients.length;
-		String[] names = new String[n];
-		String[] desc = new String[n];
+		DVal[] newVals = new DVal[n];
 		for (int i = n; --i >= 0;) {
-			names[i] = paramNames[i];
-			desc[i] = getParameterDescription(i);
+			newVals[i] = new DVal(dvals[i]);
 		}
-		clone.paramNames = names;
+		clone.dvals = newVals;
 		clone.coefficients = coefficients.clone();
-		clone.paramDescriptions = desc;
 		return clone;
 	}
 
@@ -266,6 +284,35 @@ public class KnownPolynomial extends PolynomialLeastSquareFit implements KnownFu
 	public UserFunction newUserFunction(String var) {
 	  return new UserFunction(this, var);
 	}
+
+	private static BitSet bsNone = new BitSet();
+	
+	@Override
+	public BitSet getFunctions() {
+		// TODO Auto-generated method stub
+		return bsNone;
+	}
+
+	@Override
+	public void setDVal(int i, double value) {
+		coefficients[nParams - 1 - i] = dvals[i].value = value;
+	}
+
+	@Override
+	public DVal[] getDVals() {
+		return dvals;
+	}
+
+	@Override
+	public MultiVarFunction getMyFunction() {
+		return this;
+	}
+
+	@Override
+	public KnownPolynomial getPolynomial() {
+		return this;
+	}
+
 
 }
 

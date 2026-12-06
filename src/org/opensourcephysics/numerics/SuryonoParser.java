@@ -9,6 +9,7 @@ package org.opensourcephysics.numerics;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 /*----------------------------------------------------------------------------------------*
  * Parser.java version 1.0                                                    Jun 16 1996 *
  * Parser.java version 2.0                                                    Aug 25 1996 *
@@ -81,14 +82,13 @@ public final class SuryonoParser extends MathExpParser {
 			}
 			String s = "" + function + ":\n";
 			for (int i = 0; i < var_count; i++) {
-				s += var_name[i] + "=" + var_value[i] + ";";
+				s += vars[i].toString();
 			}
 			return s;
 		}
 		
 		protected int var_count = -1; // number of variables
-		protected String var_name[]; // variables' name
-		protected double var_value[]; // value of variables
+		protected DVal[] vars;
 		protected double number[] = new double[MAX_NUM]; // numeric constants in defined function
 		protected Map<String, int[]> references = new Hashtable<>();
 		protected List<String> refnames = new ArrayList<String>();
@@ -107,18 +107,22 @@ public final class SuryonoParser extends MathExpParser {
 
 		// temporary variables
 		private double[] refvalue = null; // temporary values of references
-		private double[] stack = new double[STACK_SIZE]; 
+		private DVal[] stack = new DVal[STACK_SIZE]; 
 		private int numberindex; // pointer to numbers/constants bank
 
 		protected Func(int nVar) {
 			reset(nVar);
+			
 		}
 
 		protected void reset(int nVar) {
 			if (nVar != var_count) {
 				var_count = nVar;
-				var_name = new String[nVar];
-				var_value = new double[nVar];
+				vars = new DVal[nVar];
+				for (int i = 0; i < nVar; i++)
+					vars[i] = new DVal(null, 0, null);
+				for (int i = 0; i < STACK_SIZE; i++)
+					stack[i] = new DVal(null, Double.NaN, null);
 				references.clear();
 				refnames.clear();
 			}
@@ -128,20 +132,20 @@ public final class SuryonoParser extends MathExpParser {
 			if (index > var_count) {
 				return;
 			}
-			var_name[index - 1] = name;
+			vars[index - 1].name = name;
 		}
 
 		public void setVariable(int index, double value) {
 			if (index > var_count) {
 				return;
 			}
-			var_value[index - 1] = value;
+			vars[index - 1].value = value;
 		}
 
 		public void setVariable(String name, double value) {
 			for (int i = 0; i < var_count; i++) {
-				if (var_name[i].equals(name)) {
-					var_value[i] = value;
+				if (name.equals(vars[i].name)) {
+					vars[i].value = value;
 					break;
 				}
 			}
@@ -153,24 +157,25 @@ public final class SuryonoParser extends MathExpParser {
 			}
 			switch (n) {
 			case 3:
-				var_value[2] = z;
+				vars[2].value = z;
 				//$FALL-THROUGH$
 			case 2:
-				var_value[1] = y;
+				vars[1].value = y;
 				//$FALL-THROUGH$
 			case 1:
-				var_value[0] = x;
+				vars[0].value = x;
 			}
 			return evaluate();
 		}
 
 		protected double evaluate(double[] v) {
 			// added by Wolfgang Christian to make it easier to call parser with an array.
-			if (var_value.length != v.length) {
+			if (vars.length > v.length) {
 				System.out.println("SuryonoParser.Func Error: incorrect number of variables."); //$NON-NLS-1$
 				return 0;
 			}
-			System.arraycopy(v, 0, var_value, 0, v.length);
+			for (int i = vars.length; --i >= 0;)
+				vars[i].value = v[i];
 			return evaluate();
 		}
 
@@ -198,7 +203,8 @@ public final class SuryonoParser extends MathExpParser {
 			if (isNaN) {
 				result = 0.0;
 			}			
-			setError(err);
+			if (err != NO_ERROR)
+				setError(err);
 			return result;
 		}
 
@@ -207,7 +213,7 @@ public final class SuryonoParser extends MathExpParser {
 		 *
 		 * @return the result of the subfunction
 		 */
-		private double evaluateSubFunction(int[] codes, double[] stack) {
+		private double evaluateSubFunction(int[] codes, DVal[] stack) {
 			int spt = -1;
 			int cpt = 0;
 			int destination;
@@ -218,57 +224,57 @@ public final class SuryonoParser extends MathExpParser {
 				try {
 					if (cpt == codeLength) {
 						//OSPLog.debug("Suryono result " + stack[0] + " for " + function);
-						return stack[0]; // added by W. Christian. Do not use doing an Exception!
+						return stack[0].value; // added by W. Christian. Do not use doing an Exception!
 					}
 					code = codes[++cpt];
 				} catch (ArrayIndexOutOfBoundsException e) {
-					return stack[0];
+					return stack[0].value;
 				}
 				//OSPLog.debug("Suryono cpt=" + cpt + " code=" + code + " " + Arrays.toString(codes));
 				try {
 					switch (code) {
 					case ADD:
-						stack[--spt] += stack[spt + 1];
+						stack[--spt].value += stack[spt + 1].value;
 						break;
 					case SUB:
-						stack[--spt] -= stack[spt + 1];
+						stack[--spt].value -= stack[spt + 1].value;
 						break;
 					case MUL:
-						stack[--spt] *= stack[spt + 1];
+						stack[--spt].value *= stack[spt + 1].value;
 						break;
 					case DIV:
-						if (stack[spt] == 0) {
-							stack[--spt] /= 1.0e-128; // added by W.Christian to trap for divide by zero.
+						if (stack[spt].value == 0) {
+							stack[--spt].value /= 1.0e-128; // added by W.Christian to trap for divide by zero.
 						} else {
-							stack[--spt] /= stack[spt + 1];
+							stack[--spt].value /= stack[spt + 1].value;
 						}
 						break;
 					case POWER:
-						stack[--spt] = Math.pow(stack[spt], stack[spt + 1]);
+						stack[--spt].value = Math.pow(stack[spt].value, stack[spt + 1].value);
 						break;
 					case NEGATE:
-						stack[spt] = -stack[spt];
+						stack[spt].value = -stack[spt].value;
 						break;
 					case LESS_THAN:
-						stack[--spt] = (stack[spt] < stack[spt + 1]) ? 1.0 : 0.0;
+						stack[--spt].value = (stack[spt].value < stack[spt + 1].value) ? 1.0 : 0.0;
 						break;
 					case GREATER_THAN:
-						stack[--spt] = (stack[spt] > stack[spt + 1]) ? 1.0 : 0.0;
+						stack[--spt].value = (stack[spt].value > stack[spt + 1].value) ? 1.0 : 0.0;
 						break;
 					case LESS_EQUAL:
-						stack[--spt] = (stack[spt] <= stack[spt + 1]) ? 1.0 : 0.0;
+						stack[--spt].value = (stack[spt].value <= stack[spt + 1].value) ? 1.0 : 0.0;
 						break;
 					case GREATER_EQUAL:
-						stack[--spt] = (stack[spt] >= stack[spt + 1]) ? 1.0 : 0.0;
+						stack[--spt].value = (stack[spt].value >= stack[spt + 1].value) ? 1.0 : 0.0;
 						break;
 					case EQUAL:
-						stack[--spt] = (stack[spt] == stack[spt + 1]) ? 1.0 : 0.0;
+						stack[--spt].value = (stack[spt].value == stack[spt + 1].value) ? 1.0 : 0.0;
 						break;
 					case NOT_EQUAL:
-						stack[--spt] = (stack[spt] != stack[spt + 1]) ? 1.0 : 0.0;
+						stack[--spt].value = (stack[spt].value != stack[spt + 1].value) ? 1.0 : 0.0;
 						break;
 					case IF_CODE:
-						if (stack[spt--] != 0) {
+						if (stack[spt--].value != 0) {
 							cpt++;
 							break;
 						}
@@ -289,38 +295,38 @@ public final class SuryonoParser extends MathExpParser {
 					case ENDIF:
 						break; // same as NOP
 					case AND_CODE:
-						stack[--spt] = (stack[spt] != 0 && stack[spt + 1] != 0 ? 1 : 0);
+						stack[--spt].value = (stack[spt].value != 0 && stack[spt + 1].value != 0 ? 1 : 0);
 						break;
 					case OR_CODE:
-						stack[--spt] = (stack[spt] != 0 || stack[spt + 1] != 0 ? 1 : 0);
+						stack[--spt].value = (stack[spt].value != 0 || stack[spt + 1].value != 0 ? 1 : 0);
 						break;
 					case NOT_CODE:
-						stack[spt] = (stack[spt] == 0 ? 1 : 0);
+						stack[spt].value = (stack[spt].value == 0 ? 1 : 0);
 						break;
 					case NUMERIC:
-						stack[++spt] = number[numberindex++];
+						stack[++spt].value = number[numberindex++];
 						break;
 					case PI_CODE:
-						stack[++spt] = Math.PI;
+						stack[++spt].value = Math.PI;
 						break;
 					case E_CODE:
-						stack[++spt] = Math.E;
+						stack[++spt].value = Math.E;
 						break;
 					default:
 						int val = code & ~OFFSET_MASK;
 						switch (code & OFFSET_MASK) {
 						case REF_OFFSET:
-							stack[++spt] = refvalue[val];
+							stack[++spt].value = refvalue[val];
 							break;
 						case VAR_OFFSET:
-							stack[++spt] = var_value[val];
+							stack[++spt].value = vars[val].value;
 							break;
 						case FUNC_OFFSET:
-							stack[spt] = builtInFunction(val, stack[spt]);
+							stack[spt].value = builtInFunction(val, stack[spt].value);
 							break;
 						case EXT_FUNC_OFFSET:
-							stack[--spt] = builtInExtFunction(val, stack[spt],
-									stack[spt + 1]);
+							stack[--spt].value = builtInExtFunction(val, stack[spt].value,
+									stack[spt + 1].value);
 							break;
 						default:
 							err = CODE_DAMAGED;
@@ -438,6 +444,17 @@ public final class SuryonoParser extends MathExpParser {
 			default:
 				err = CODE_DAMAGED;
 				return Double.NaN;
+			}
+		}
+
+		public void ensureVars(int n) {
+			if (vars.length <= n) {
+				DVal[] newvars = new DVal[vars.length + 3];
+				for (int i = 0; i < vars.length; i++)
+					newvars[i] = vars[i];
+				for (int i = vars.length; i < newvars.length; i++)
+					newvars[i] = new DVal(null, Double.NaN, null);
+				vars = newvars;
 			}
 		}
 
@@ -599,31 +616,40 @@ public final class SuryonoParser extends MathExpParser {
 	// extended functions
 	private final static String extfunc[] = { "min", "max", "mod", "atan2" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
 
+	private final static BitSet allFunctions = new BitSet();
+	private final static int extFuncOffset = funcname.length;
+
+	static {
+		allFunctions.set(0, extFuncOffset + extfunc.length);
+	}
+	
 	private boolean allowUnknown; // always false
 
-	private static String[] allFunctions;
+	private BitSet bsFunctions, bsFunctionsNew;
+
 	
+
+	public SuryonoParser(String f, String v) throws ParserException {
+		this(f, v, (BitSet) null);		
+	}
 	/**
 	 * The constructor of <code>Parser</code>.
 	 *
 	 * Added by W. Christian to make it easy to construct a parser for with one
 	 * variable.
 	 *
-	 * @param f function
+	 * @param funcStr function
 	 * @param v variable
 	 *
 	 * @throws ParserException
 	 */
-	public SuryonoParser(String f, String v) throws ParserException {
+	public SuryonoParser(String funcStr, String v, BitSet bsFunctions) throws ParserException {
 		this(1);
 		defineVariable(1, v); // lets the variable be v
-		define(f); // defines function: f
+		define(funcStr); // defines function: f
 		parse(); // parses the function
 		if (getErrorCode() != NO_ERROR) {
-			String msg = "Error in function string: " + f; //$NON-NLS-1$
-			msg = msg + '\n' + "Error: " + getErrorString(); //$NON-NLS-1$
-			msg = msg + '\n' + "Position: " + getErrorPosition(); //$NON-NLS-1$
-			throw new ParserException(msg);
+			throwError(funcStr);
 		}
 	}
 
@@ -637,22 +663,19 @@ public final class SuryonoParser extends MathExpParser {
 	 * Added by W. Christian to make it easy to construct a parser for with two
 	 * variables.
 	 *
-	 * @param f  the function
+	 * @param funcStr  the function
 	 * @param v1 variable 1
 	 * @param v2 variable 2
 	 * @throws ParserException
 	 */
-	public SuryonoParser(String f, String v1, String v2) throws ParserException {
+	public SuryonoParser(String funcStr, String v1, String v2) throws ParserException {
 		this(2);
 		defineVariable(1, v1);
 		defineVariable(2, v2);
-		define(f); // defines function: f
+		define(funcStr); // defines function: f
 		parse(); // parses the function
 		if (getErrorCode() != NO_ERROR) {
-			String msg = "Error in function string: " + f; //$NON-NLS-1$
-			msg = msg + '\n' + "Error: " + getErrorString(); //$NON-NLS-1$
-			msg = msg + '\n' + "Position: " + getErrorPosition(); //$NON-NLS-1$
-			throw new ParserException(msg);
+			throwError(funcStr);
 		}
 	}
 
@@ -666,7 +689,7 @@ public final class SuryonoParser extends MathExpParser {
 	 * @param v variables
 	 * @throws ParserException
 	 */public SuryonoParser(String f, String[] v) throws ParserException {
-			this(f, v, false);
+			this(f, v, false, null);
 		}
 		
 	 /**
@@ -676,19 +699,17 @@ public final class SuryonoParser extends MathExpParser {
 	  * @param allowUnkownIdentifiers always false
 	  * @throws ParserException
 	  */
-	 public SuryonoParser(String funcStr, String[] vars, boolean allowUnkownIdentifiers) throws ParserException {
+	 public SuryonoParser(String funcStr, String[] vars, boolean allowUnkownIdentifiers, BitSet bsFunctions) throws ParserException {
 		this(vars.length);
 		for (int i = 0; i < vars.length; i++) {
 			defineVariable(i + 1, vars[i]);
 		}
 		allowUnknown = allowUnkownIdentifiers; // always false
 		define(funcStr);
+		this.bsFunctions = bsFunctions;
 		parse();
 		if (getErrorCode() != NO_ERROR) {
-			String msg = "Error in function string: " + funcStr; //$NON-NLS-1$
-			msg = msg + '\n' + "Error: " + getErrorString(); //$NON-NLS-1$
-			msg = msg + '\n' + "Position: " + getErrorPosition(); //$NON-NLS-1$
-			throw new ParserException(msg);
+			throwError(funcStr);
 		}
 	}
 
@@ -701,8 +722,11 @@ public final class SuryonoParser extends MathExpParser {
 		f = new Func(nVar);
 	}
 
+	public BitSet getFunctions() {
+		return bsFunctions;
+	}
 	/**
-	 * Sets the funtion to zero.
+	 * Sets the function to zero.
 	 */
 	public void setToZero() {
 		try {
@@ -798,14 +822,11 @@ public final class SuryonoParser extends MathExpParser {
 	/**
 	 * Parses defined function.
 	 */
-	public void parse(String function) throws ParserException {
-		define(function);
+	public void parse(String funcStr) throws ParserException {
+		define(funcStr);
 		parse();
 		if (getErrorCode() != NO_ERROR) {
-			String msg = "Error in function string: " + function; //$NON-NLS-1$
-			msg = msg + '\n' + "Error: " + getErrorString(); //$NON-NLS-1$
-			msg = msg + '\n' + "Position: " + getErrorPosition(); //$NON-NLS-1$
-			throw new ParserException(msg);
+			throwError(funcStr);
 		}
 	}
 
@@ -813,44 +834,42 @@ public final class SuryonoParser extends MathExpParser {
 	 * Parses a function looking for unknown variables. Unknown tokens are used to
 	 * create the variable list in the order that they are found.
 	 */
-	public String[] parseUnknown(String function) throws ParserException {
-		f.var_name = new String[0];
-		f.var_value = new double[0];
+	public String[] parseUnknown(String funcStr) throws ParserException {
+		f.vars = new DVal[0];
 		f.var_count = 0;
 		appendVariables = true;
-		define(function);
+		define(funcStr);
 		parse();
 		if (getErrorCode() != NO_ERROR) {
-			String msg = "Error in function string: " + function; //$NON-NLS-1$
-			msg = msg + '\n' + "Error: " + getErrorString(); //$NON-NLS-1$
-			msg = msg + '\n' + "Position: " + getErrorPosition(); //$NON-NLS-1$
 			appendVariables = false;
-			throw new ParserException(msg);
+			throwError(funcStr);
 		}
 		appendVariables = false;
-		return f.var_name;
+		return getVariableNames();
 	}
 
 	public String[] getVariableNames() {
-		return f.var_name;
+		String[] names = new String[f.var_count];
+		for (int i = f.var_count; i >= 0; --i)
+			names[i] = f.vars[i].name;
+		return names;
 	}
 
-	/**
-	 * Returns all built-in and extended function names. Added by D. Brown 06 Jul
-	 * 2008
-	 *
-	 * @return array of function names
-	 */
-	@Override
-	public String[] getFunctionNames() {
-		if (allFunctions != null)
-			return allFunctions;
-		int len = funcname.length;
-		String[] names = new String[len + extfunc.length];
-		System.arraycopy(funcname, 0, names, 0, len);
-		System.arraycopy(extfunc, 0, names, len, extfunc.length);
-		return allFunctions = names;
-	}
+//	/**
+//	 * Returns all built-in and extended function names. Added by D. Brown 06 Jul
+//	 * 2008
+//	 *
+//	 * @return array of function names
+//	 */
+//	@Override
+//	public BitSet getFunctions() {
+//		return bsFunctions;
+//		if (allFunctions != null)
+//			return allFunctions;
+//		allFunctions = new BitSet();
+//		allFunctions.set(0, funcname.length + extfunc.length);
+//		return allFunctions;
+//	}
 
 	/**
 	 * Parses defined function.
@@ -859,6 +878,16 @@ public final class SuryonoParser extends MathExpParser {
 		if (valid) {
 			return;
 		}
+		if (bsFunctions == null)
+			bsFunctionsNew = new BitSet(40);
+		parsePvt();
+		if (bsFunctionsNew != null) {
+			bsFunctions = bsFunctionsNew;
+			bsFunctionsNew = null;
+		}
+	}
+
+	private void parsePvt() {
 		num = 0;
 		error = NO_ERROR;
 		f.postfix_code[0] = 0;
@@ -867,7 +896,7 @@ public final class SuryonoParser extends MathExpParser {
 		try {
 			switch (function) {
 			case "":
-				error = EXPRESSION_EXPECTED;
+				setError(EXPRESSION_EXPECTED);
 				valid = false;
 				return;
 			case NULL:
@@ -882,7 +911,7 @@ public final class SuryonoParser extends MathExpParser {
 				return;
 			}
 		} catch (ParserException e) {
-			error = e.getErrorCode();
+			setError(e.getErrorCode());
 			valid = false;
 			return;
 		}
@@ -896,7 +925,7 @@ public final class SuryonoParser extends MathExpParser {
 			String refname = null;
 			int separator = function.indexOf(":"); //$NON-NLS-1$
 			if (separator == -1) {
-				error = NO_FUNC_DEFINITION;
+				setError(NO_FUNC_DEFINITION);
 				for (position = 0; position < function.length(); position++) {
 					if (function.charAt(position) != ' ') {
 						break;
@@ -908,7 +937,7 @@ public final class SuryonoParser extends MathExpParser {
 				function = function.substring(separator + 1);
 				refname = refname.trim();
 				if (refname.equals("")) { //$NON-NLS-1$
-					error = REF_NAME_EXPECTED;
+					setError(REF_NAME_EXPECTED);
 					position = 1;
 				} else {
 					index += ++separator;
@@ -929,7 +958,7 @@ public final class SuryonoParser extends MathExpParser {
 		function = orgFunction;
 		valid = (error == NO_ERROR);
 	}
-
+	
 	@Override
 	public double evaluate(double x)
 	// added by Wolfgang Christian to make it easier to call parser.
@@ -970,7 +999,7 @@ public final class SuryonoParser extends MathExpParser {
 	private boolean checkEval() {
 		if (valid)
 			return true;
-		error = UNCOMPILED_FUNCTION;
+		setError(UNCOMPILED_FUNCTION);
 		return false;
 	}
 
@@ -1112,10 +1141,7 @@ public final class SuryonoParser extends MathExpParser {
 		define(function = funcStr);
 		parse();
 		if (error != NO_ERROR) {
-			String msg = "Error in function string: " + funcStr; //$NON-NLS-1$
-			msg = msg + '\n' + "Error: " + toErrorString(error); //$NON-NLS-1$
-			msg = msg + '\n' + "Position: " + getErrorPosition(); //$NON-NLS-1$
-			throw new ParserException(msg);
+			throwError(funcStr);
 		}
 	}
 
@@ -1123,6 +1149,14 @@ public final class SuryonoParser extends MathExpParser {
 	 *                            Private methods begin here                                  *
 	 *----------------------------------------------------------------------------------------*/
 
+	private void throwError(String funcStr) throws ParserException {
+		String msg = "Error in function string: " + funcStr; //$NON-NLS-1$
+		msg = msg + '\n' + "Error: " + getErrorString(); //$NON-NLS-1$
+		msg = msg + '\n' + "Position: " + getErrorPosition(); //$NON-NLS-1$
+		System.err.println(msg);
+		throw new ParserException(msg);
+		
+	}
 	/**
 	 * Advances parsing pointer, skips pass all white spaces.
 	 *
@@ -1267,18 +1301,16 @@ public final class SuryonoParser extends MathExpParser {
 	 */
 	private void scanNonNumeric() throws ParserException {
 		String stream = ""; //$NON-NLS-1$
-		if ((ch == '*') || (ch == '/') || (ch == '^') || (ch == ')') || (ch == ',')
-				|| (ch == '<') || (ch == '>') || (ch == '=') || (ch == '&')
-				|| (ch == '|')) {
+		if ((ch == '*') || (ch == '/') || (ch == '^') || (ch == ')') || (ch == ',') || (ch == '<') || (ch == '>')
+				|| (ch == '=') || (ch == '&') || (ch == '|')) {
 			throw new ParserException(SYNTAX_ERROR);
 		}
 		do {
 			stream += ch;
 			getNextch();
-		} while (!((ch == ' ') || (ch == '+') || (ch == '-') || (ch == '*')
-				|| (ch == '/') || (ch == '^') || (ch == '(') || (ch == ')')
-				|| (ch == ',') || (ch == '<') || (ch == '>') || (ch == '=')
-				|| (ch == '&') || (ch == '|')));
+		} while (!((ch == ' ') || (ch == '+') || (ch == '-') || (ch == '*') || (ch == '/') || (ch == '^') || (ch == '(')
+				|| (ch == ')') || (ch == ',') || (ch == '<') || (ch == '>') || (ch == '=') || (ch == '&')
+				|| (ch == '|')));
 		if (stream.equals("pi")) { //$NON-NLS-1$
 			addCode(PI_CODE);
 			return;
@@ -1298,7 +1330,7 @@ public final class SuryonoParser extends MathExpParser {
 			}
 			addCode(IF_CODE);
 			int[] savecode = Arrays.copyOf(f.postfix_code, f.postfix_code.length);
-			f.postfix_code[0] = 0; //$NON-NLS-1$
+			f.postfix_code[0] = 0; // $NON-NLS-1$
 			scanAndParse();
 			if (ch != ',') {
 				throw new ParserException(COMMA_EXPECTED);
@@ -1306,7 +1338,7 @@ public final class SuryonoParser extends MathExpParser {
 			addCode(JUMP_CODE);
 			savecode = addCode(savecode, f.postfix_code[0] + 2);
 			savecode = addCodes(savecode, f.postfix_code);
-			f.postfix_code[0] = 0; //$NON-NLS-1$
+			f.postfix_code[0] = 0; // $NON-NLS-1$
 			scanAndParse();
 			if (ch != ')') {
 				throw new ParserException(PAREN_EXPECTED);
@@ -1317,49 +1349,38 @@ public final class SuryonoParser extends MathExpParser {
 			getNextch();
 			return;
 		}
-		// built-in function
-		for (int i = 0; i < NO_FUNCS; i++) {
-			if (stream.equals(funcname[i])) {
-				skipSpaces();
-				if (ch != '(') {
-					throw new ParserException(PAREN_EXPECTED);
+
+		if (bsFunctions == null) {
+			// built-in function
+			for (int i = 0; i < NO_FUNCS; i++) {
+				if (checkFunction(stream, i)) {
+					bsFunctionsNew.set(i);
+					return;
 				}
-				scanAndParse();
-				if (ch != ')') {
-					throw new ParserException(PAREN_EXPECTED);
-				}
-				getNextch();
-				addCode(i | FUNC_OFFSET);
-				return;
 			}
-		}
-		// extended functions
-		for (int i = 0; i < NO_EXT_FUNCS; i++) {
-			if (stream.equals(extfunc[i])) {
-				skipSpaces();
-				if (ch != '(') {
-					throw new ParserException(PAREN_EXPECTED);
+			// extended functions
+			for (int i = 0; i < NO_EXT_FUNCS; i++) {
+				if (checkFunctionExt(stream, i)) {
+					bsFunctionsNew.set(i + extFuncOffset);
+					return;
 				}
-				scanAndParse();
-				if (ch != ',') {
-					throw new ParserException(COMMA_EXPECTED);
+			}
+		} else {
+			for (int i = bsFunctions.nextSetBit(0); i >= 0; i++) {
+				if (i < extFuncOffset) {
+					if (checkFunction(stream, i)) {
+						return;
+					}
+				} else {
+					if (checkFunctionExt(stream, i - extFuncOffset)) {
+						return;
+					}
 				}
-				int[] savecode = Arrays.copyOf(f.postfix_code, f.postfix_code.length);
-				f.postfix_code[0] = 0; //$NON-NLS-1$
-				scanAndParse();
-				if (ch != ')') {
-					throw new ParserException(PAREN_EXPECTED);
-				}
-				getNextch();
-				savecode = addCodes(savecode, f.postfix_code);
-				f.postfix_code = Arrays.copyOf(savecode, savecode.length);
-				addCode(i | EXT_FUNC_OFFSET);
-				return;
 			}
 		}
 		// registered variables
 		for (int i = 0; i < f.var_count; i++) {
-			if (stream.equals(f.var_name[i])) {
+			if (stream.equals(f.vars[i].name)) {
 				addCode(i | VAR_OFFSET);
 				return;
 			}
@@ -1371,32 +1392,60 @@ public final class SuryonoParser extends MathExpParser {
 			return;
 		}
 		// appendVariables option added by W. Christian
-		if ((allowUnknown || 
-				appendVariables) && append(stream)) {
+		if ((allowUnknown || appendVariables) && append(stream)) {
 			return;
 		}
 		position = start;
 		throw new ParserException(UNKNOWN_IDENTIFIER);
 	}
 
-	// W. Christian addition to automatically add variables
-	private boolean append(String stream) throws ParserException {
-		String[] var_name2 = new String[f.var_count + 1];
-		double[] var_value2 = new double[f.var_count + 1];
-		System.arraycopy(f.var_name, 0, var_name2, 0, f.var_count);
-		System.arraycopy(f.var_value, 0, var_value2, 0, f.var_count);
-		var_name2[f.var_count] = stream;
-		f.var_name = var_name2;
-		f.var_value = var_value2;
-		f.var_count++;
-		// System.out.println("appended=" + stream);
-		for (int i = 0; i < f.var_count; i++) {
-			if (stream.equals(f.var_name[i])) {
-				addCode(i | VAR_OFFSET);
-				return true;
-			}
+	private boolean checkFunctionExt(String stream, int i) throws ParserException {
+		if (!stream.equals(extfunc[i]))
+			return false;
+		skipSpaces();
+		if (ch != '(') {
+			throw new ParserException(PAREN_EXPECTED);
 		}
-		return false;
+		scanAndParse();
+		if (ch != ',') {
+			throw new ParserException(COMMA_EXPECTED);
+		}
+
+		int[] savecode = Arrays.copyOf(f.postfix_code, f.postfix_code.length);
+		f.postfix_code[0] = 0; // $NON-NLS-1$
+		scanAndParse();
+		if (ch != ')') {
+			throw new ParserException(PAREN_EXPECTED);
+		}
+		getNextch();
+		savecode = addCodes(savecode, f.postfix_code);
+		f.postfix_code = Arrays.copyOf(savecode, savecode.length);
+		addCode(i | EXT_FUNC_OFFSET);
+		return true;
+	}
+
+	private boolean checkFunction(String stream, int i) throws ParserException {
+		if (!stream.equals(funcname[i]))
+			return false;
+		skipSpaces();
+		if (ch != '(') {
+			throw new ParserException(PAREN_EXPECTED);
+		}
+		scanAndParse();
+		if (ch != ')') {
+			throw new ParserException(PAREN_EXPECTED);
+		}
+		getNextch();
+		addCode(i | FUNC_OFFSET);
+		return true;
+	}
+	// W. Christian addition to automatically add variables
+	private boolean append(String name) throws ParserException {
+		int n = f.var_count;
+		f.ensureVars(n + 1);
+		f.vars[n++] = new DVal(name, 0, null);
+		addCode(n | VAR_OFFSET);
+		return true;
 	}
 
 	/**
@@ -1665,13 +1714,14 @@ public final class SuryonoParser extends MathExpParser {
 		try {
 			scanAndParse();
 		} catch (ParserException e) {
-			error = e.getErrorCode();
+			int error = e.getErrorCode();
 			if ((error == SYNTAX_ERROR) && (f.postfix_code[0] == 0)) { //$NON-NLS-1$
 				error = EXPRESSION_EXPECTED;
 			}
+			setError(error);
 		}
 		if ((error == NO_ERROR) && (position != function.length())) {
-			error = PAREN_NOT_MATCH;
+			setError(PAREN_NOT_MATCH);
 		}
 	}
 
