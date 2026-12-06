@@ -39,7 +39,6 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.TreeSet;
 
 import javax.swing.AbstractCellEditor;
 import javax.swing.AbstractSpinnerModel;
@@ -92,12 +91,11 @@ import org.opensourcephysics.display.OSPRuntime;
 import org.opensourcephysics.display.TeXParser;
 import org.opensourcephysics.display.UncertainFunctionDrawer;
 import org.opensourcephysics.media.core.NumberField;
-import org.opensourcephysics.numerics.Function;
+import org.opensourcephysics.numerics.Function.DVal;
 import org.opensourcephysics.numerics.HessianMinimize;
 import org.opensourcephysics.numerics.LUPDecomposition;
 import org.opensourcephysics.numerics.LevenbergMarquardt;
 import org.opensourcephysics.numerics.MultiVarFunction;
-import org.opensourcephysics.numerics.Function.DVal;
 
 /**
  * A panel that displays and controls functional curve fits to a Dataset.
@@ -219,9 +217,13 @@ public class DatasetCurveFitter extends JPanel {
 	Color color = Color.MAGENTA;
 
 	private boolean refreshing;
+	
+	/**
+	 * Exactly what does this mean?
+	 */
 	private boolean isActive;
+
 	private boolean autofit;
-	private boolean neverBeenActive = true;
 
 	private int fontLevel;
 
@@ -262,14 +264,6 @@ public class DatasetCurveFitter extends JPanel {
 		createGUI();
 		fitBuilder.removePropertyChangeListener(fitListener);
 		fitBuilder.addPropertyChangeListener(fitListener);
-	}
-
-	public void setActiveNoFit(boolean b) {
-		isActive = b;
-	}
-
-	public boolean isActive() {
-		return isActive;
 	}
 
 	/**
@@ -313,9 +307,10 @@ public class DatasetCurveFitter extends JPanel {
 	}
 
 	/**
-	 * Sets the dataset.
+	 * Sets the dataset.from DataToolTab
 	 *
 	 * @param data the dataset - if null, then just initializing
+	 * @param dofit
 	 */
 	public void setData(Dataset data, boolean dofit) {
 		dataset = data;
@@ -324,14 +319,11 @@ public class DatasetCurveFitter extends JPanel {
 		if (dofit) {
 			doCheckFit(false);
 		}
-
 		if (dataset != null) {
 			fitBuilder.setDefaultVariables(new String[] { TeXParser.removeSubscripting(dataset.getXColumnName()) });
 			if (!isActive) {
 				// if active, regression done in fit method
-				double[] x = dataset.getValidXPoints();
-				double[] y = dataset.getValidYPoints();
-				fitter.doLinearRegression(x, y);
+				fitter.setLinearCorrelation(dataset);
 				refreshStatusBar();
 			}
 		}
@@ -399,7 +391,7 @@ public class DatasetCurveFitter extends JPanel {
 
 			revalidate();
 		}
-		setActiveAndFit(true);
+		setActiveAndFit();
 	}
 
 	private int getMinCheckboxColumnWidth() {
@@ -1293,28 +1285,46 @@ public class DatasetCurveFitter extends JPanel {
 		paramTable.repaint();
 	}
 
-	private void updateFitDone() {
+	private void updateFitLevelsExhausted() {
 		tab.refreshPlot();
 		drawer.functionChanged = true;
 		paramTable.repaint();
 	}
 
 	/**
-	 * Sets the active flag if not already set and does a fit if setting it to true.
+	 * no references?
+	 * 
+	 * @param b
+	 */
+	@Deprecated
+	public void setActiveNoFit(boolean b) {
+		isActive = b;
+	}
+
+	/**
+	 * no references?
+	 * @return
+	 */
+	@Deprecated
+	public boolean isActive() {
+		return isActive;
+	}
+
+	/**
+	 * If not already activated, set the active flag true and carry out a fit.
+	 * 
+	 * Set autoFit to true and carry out a fit.
+	 * 
+	 * Only called from selectFit.
 	 *
 	 * @param active true
 	 */
-	public void setActiveAndFit(boolean active) {
-		if (isActive == active)
+	public void setActiveAndFit() {
+		if (isActive)
 			return;
-		isActive = active;
-		if (active) {
-			if (neverBeenActive) {
-				neverBeenActive = false;
-				setAutoFit(true);
-			}
-			doCheckFit(false);
-		}
+		isActive = true;
+		setAutoFit(true);
+		doCheckFit(false);
 	}
 
 	/**
@@ -1358,7 +1368,7 @@ public class DatasetCurveFitter extends JPanel {
 	 * @param dataset     the dataset
 	 * @return true if dataset contains enough data
 	 */
-	private boolean canFit(Dataset dataset) {
+	private boolean canFit() {
 		int unfixedParams = selectedFit.getParameterCount() - getUserFixedParams().cardinality();
 		double[] x = dataset.getValidXPoints();
 		double[] y = dataset.getValidYPoints();
@@ -1378,7 +1388,6 @@ public class DatasetCurveFitter extends JPanel {
 
 		final private DatasetCurveFitter gui;
 		final private UserFunction fit;
-		final private int paramCount;
 
 		private double correlation = Double.NaN;
 		private double[] uncertainties = new double[2];
@@ -1394,7 +1403,6 @@ public class DatasetCurveFitter extends JPanel {
 			gui = datasetCurveFitter;
 			isAutoFit = gui.autofit;
 			fit = (f instanceof KnownPolynomial ? UserFunction.wrapPolynomial((KnownPolynomial) f) : (UserFunction) f);
-			paramCount = fit.getDVals().length;
 			initialState = state = new FitState(fit, gui.getUserFixedParams());
 		}
 
@@ -1461,7 +1469,7 @@ public class DatasetCurveFitter extends JPanel {
 			/**
 			 *
 			 * 
-			 * @param n
+			 * @param n nth unfixed parameter, zero-based
 			 * @return
 			 */
 			double getUnfixedParameterValue(int n) {
@@ -1517,6 +1525,17 @@ public class DatasetCurveFitter extends JPanel {
 				return uf.evaluate(x);
 			}
 
+			/**
+			 * Set values from params. For example, after a polynomial fit.
+			 */
+			public void updateValues() {
+				for (int i = paramCount; --i >= 0;)
+					values[i] = params[i].value;
+			}
+
+			/**
+			 * Set params from values.
+			 */
 			private void ensureSyncedValues() {
 				for (int i = paramCount; --i >= 0;)
 					params[i].value = values[i];
@@ -1557,7 +1576,7 @@ public class DatasetCurveFitter extends JPanel {
 		}
 
 		/**
-		 * Fits a fit function to the current data.
+		 * Fits the current state's function to the current data.
 		 * 
 		 * Called by checkFit and getUncertainties
 		 *
@@ -1576,21 +1595,47 @@ public class DatasetCurveFitter extends JPanel {
 
 			// see if all parameters are fixed--no fitting possible!
 			boolean nothingToTest = (state.dim == 0);
-			double devSq = 0;
+			double devSq = -1;
 			if (nothingToTest) {
 				setUncertainties(null);
-				gui.updateFitDone();
+				gui.updateFitLevelsExhausted();
 			} else {
 				devSq = doTheFit();
 			}
-			doLinearRegression(x, y);
-			if (devSq == 0) {
+			setLinearCorrelation(null);
+			if (devSq < 0) {
 				devSq = getDevSquared();
 			}
 			double rmsDev = fit.getParameterCount() > x.length && isAutoFit ? Double.NaN : Math.sqrt(devSq / x.length);
 			if (Double.isNaN(rmsDev))
 				  setUncertainties(null);
 			return rmsDev;
+		}
+
+		/**
+		 * Carry out a linear regression. Fields x, y, and correlation will be set.
+		 * The correlation will be set to Double.NaN if too short or the correlation fails. 
+		 * uncertainty will be nulled if the correlation fails, but not if ther are too few points. 
+		 * 
+		 * BH!? Not clear that is the intended logic here. See below.
+		 * 
+		 * @param dataset The dataset to run this on, or null to use the current data
+		 * 
+		 */
+		public void setLinearCorrelation(Dataset dataset) {
+			if (dataset != null) {
+				x = dataset.getValidXPoints();
+				y = dataset.getValidYPoints();
+			}
+			int n = x.length;
+			// return if less than 3 data points
+			if (n < 3) {
+				correlation = Double.NaN;
+			} else {
+				correlation = linearlyRegress(x, y);
+				if (Double.isNaN(correlation))
+					uncertainties = null;
+			}
 		}
 
 		private void initializeState() {
@@ -1607,8 +1652,13 @@ public class DatasetCurveFitter extends JPanel {
 			}
 		}
 
+		/**
+		 * Carry out the actual fit, either a polynomial fit or a Hessian fit. 
+		 * 
+		 * @return square of the deviation, or -1 if not completed.
+		 */
 		private double doTheFit() {
-			double devSq = 0;
+			double devSq = -1;
 			// get deviation before fitting
 			double prevDevSq = getDevSquared();
 			// autofit if checkbox is selected
@@ -1631,41 +1681,51 @@ public class DatasetCurveFitter extends JPanel {
 		}
 
 		private double fitData(double prevDevSq) {
-			double[] prevParams = null;
-			double devSq = 0;
+			double devSq = -1;
 			// if any parameters are fixed
 			KnownPolynomial poly = state.getPolynomial();
 			if (poly != null) {
+				// this will set the state dvalues but not the state values
 				poly.fitData(x, y);
+				state.updateValues();
 			} else {
-				// use HessianMinimize to autofit user function
-				double[] unfixedParams = state.getUnfixedParameters();
-				// can't autofit if no parameters or data length < parameter count
-				if (unfixedParams.length > 0 && unfixedParams.length <= x.length && unfixedParams.length <= y.length) {
-					MinimizeUserFunction minFunc = new MinimizeUserFunction();
-					prevParams = new double[unfixedParams.length];
-					System.arraycopy(unfixedParams, 0, prevParams, 0, unfixedParams.length);
-					double tol = 1.0E-6;
-					int iterations = 20;
-					hessian.minimize(minFunc, unfixedParams, iterations, tol);
-					// get deviation after minimizing
-					devSq = getDevSquared();
-					// restore parameters and try Levenberg-Marquardt if Hessian fit is worse
-					boolean success = true;
-					if (devSq > prevDevSq) {
-						for (int i = 0; i < prevParams.length; i++) {
-							state.setUnfixedParameterValue(i, prevParams[i]);
-						}
-						success = levmar.minimize(minFunc, unfixedParams, iterations, tol);
-						// get deviation after minimizing
-						devSq = getDevSquared();
-					}
+				devSq = hessianMinimize(x, y, prevDevSq);
+			}
+			return devSq;
+		}
 
-					// restore parameters and deviation if new fit is worse
-					if (!success || devSq > prevDevSq) {
-						state.setUnfixedParameterValues(prevParams);
-						devSq = prevDevSq;
-					}
+		/**
+		 * Use HessianMinimize to autofit user function
+		 * 
+		 * @param x
+		 * @param y
+		 * @return square of deviation
+		 */
+		private double hessianMinimize(double[] x, double[] y, double prevDevSq) {
+			double devSq = 0;
+			double[] prevParams = null;
+			double[] unfixedParams = state.getUnfixedParameters();
+			// can't autofit if no parameters or data length < parameter count
+			if (unfixedParams.length > 0 && unfixedParams.length <= x.length && unfixedParams.length <= y.length) {
+				MinimizeUserFunction minFunc = new MinimizeUserFunction();
+				prevParams = new double[unfixedParams.length];
+				System.arraycopy(unfixedParams, 0, prevParams, 0, unfixedParams.length);
+				double tol = 1.0E-6;
+				int iterations = 20;
+				hessian.minimize(minFunc, unfixedParams, iterations, tol);
+				// get deviation after minimizing
+				devSq = getDevSquared();
+				// restore parameters and try Levenberg-Marquardt if Hessian fit is worse
+				if (devSq > prevDevSq) {
+					state.setUnfixedParameterValues(prevParams);
+					if (!(levmar.minimize(minFunc, unfixedParams, iterations, tol)))
+						return prevDevSq;
+					devSq = getDevSquared();
+				}
+				// restore parameters and deviation if new fit is worse
+				if (devSq > prevDevSq) {
+					state.setUnfixedParameterValues(prevParams);
+					devSq = prevDevSq;
 				}
 			}
 			return devSq;
@@ -1935,19 +1995,16 @@ public class DatasetCurveFitter extends JPanel {
 
 		/**
 		 * Determines the Pearson correlation and linear fit parameter SEs.
+		 * 
 		 *
 		 * @param xd          double[]
 		 * @param yd          double[]
 		 * @param isLinearFit true if linear fit (sets uncertainties to slope and
 		 *                    intercept SE)
+		 * @return correlation cov_x_y * cov_x_y / (pop_sd_x * pop_sd_y)
 		 */
-		public void doLinearRegression(double[] xd, double[] yd) {
+		private static double linearlyRegress(double[] xd, double[] yd) {
 			int n = xd.length;
-			correlation = Double.NaN;
-			// return if less than 3 data points
-			if (n < 3)
-				return;
-
 			double mean_x = xd[0];
 			double mean_y = yd[0];
 			for (int i = 1; i < n; i++) {
@@ -1968,15 +2025,13 @@ public class DatasetCurveFitter extends JPanel {
 				sum_coproduct += delta_x * delta_y;
 			}
 			if (sum_sq_x == 0 || sum_sq_y == 0) {
-				correlation = Double.NaN;
-				uncertainties = null;
-				return;
+				return Double.NaN;
 			}
 
 			double pop_sd_x = sum_sq_x / n;
 			double pop_sd_y = sum_sq_y / n;
 			double cov_x_y = sum_coproduct / n;
-			correlation = cov_x_y * cov_x_y / (pop_sd_x * pop_sd_y);
+			return cov_x_y * cov_x_y / (pop_sd_x * pop_sd_y);
 		}
 
 		///////////// uncertainty ////////////
@@ -2312,20 +2367,23 @@ public class DatasetCurveFitter extends JPanel {
 			return 3;
 		}
 
+		@SuppressWarnings("null")
 		@Override
 		public Object getValueAt(int row, int col) {
-			if (col == 0) {
+
+			BitSet bsFixed = (col == 0 ? null : getUserFixedParams());
+			switch (col) {
+			case 0:
 				return selectedFit.getParameterName(row);
-			} else if (col == 1) {
-				BitSet fixed = getUserFixedParams();
-				return (fixed != null && fixed.get(row));
+			case 1:
+				return bsFixed.get(row);
+			default:
+				// if insufficient points to do fit return NaN
+				return Double.valueOf(dataset == null //
+						|| !bsFixed.get(row) && (fitter != null && fitter.fitEvaluatedToNaN //
+								|| (autofit && !canFit())) ? Double.NaN //
+										: selectedFit.getParameterValue(row));
 			}
-
-			// if insufficient points to do fit return NaN
-			if (dataset == null || (autofit && selectedFit.getParameterCount() > dataset.getValidXPoints().length))
-				return Double.valueOf(Double.NaN);
-
-			return Double.valueOf(selectedFit.getParameterValue(row));
 		}
 
 		@Override

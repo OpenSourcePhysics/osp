@@ -7,12 +7,11 @@
 
 package org.opensourcephysics.tools;
 
+import java.util.Arrays;
 import java.util.BitSet;
 
 import org.opensourcephysics.numerics.MultiVarFunction;
-import org.opensourcephysics.numerics.ParsedMultiVarFunction;
 import org.opensourcephysics.numerics.PolynomialLeastSquareFit;
-import org.opensourcephysics.numerics.Function.DVal;
 
 /**
  * A polynomial that implements KnownFunction. Limited to degree 5 or less.
@@ -296,6 +295,15 @@ public class KnownPolynomial extends PolynomialLeastSquareFit implements KnownFu
 	@Override
 	public void setDVal(int i, double value) {
 		coefficients[nParams - 1 - i] = dvals[i].value = value;
+	}
+
+	@Override
+	public void fitData(double[] x, double[] y) {
+		super.fitData(x, y);
+		for (int i = 0; i < nParams; i++) {
+			dvals[i].value = coefficients[nParams - 1 - i];
+		}
+//		System.err.println("KP " + Arrays.toString(dvals));
 	}
 
 	@Override
