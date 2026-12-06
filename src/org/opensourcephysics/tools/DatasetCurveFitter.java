@@ -247,7 +247,7 @@ public class DatasetCurveFitter extends JPanel {
 
 	private JDialog colorDialog;
 	
-	KnownFunction fit;
+	KnownFunction selectedFit;
 	private BitSet bsUserFixed;
 
 	/**
@@ -392,10 +392,10 @@ public class DatasetCurveFitter extends JPanel {
 
 		if (name == null)
 			name = getPolyFitNameOfDegree(1);
-		fit = fitMap.get(name);
-		if (fit != null) {
+		selectedFit = fitMap.get(name);
+		if (selectedFit != null) {
 			FunctionDrawer prev = drawer;
-			drawer = new UncertainFunctionDrawer(fit);
+			drawer = new UncertainFunctionDrawer(selectedFit);
 			drawer.setColor(color);
 			paramTable.tableChanged(null);
 			// construct equation string
@@ -403,17 +403,17 @@ public class DatasetCurveFitter extends JPanel {
 					TeXParser.removeSubscripting(dataset.getColumnName(1));
 			String indepVar = (dataset == null) ? "x" : //$NON-NLS-1$
 					TeXParser.removeSubscripting(dataset.getColumnName(0));
-			if (fit instanceof UserFunction) {
+			if (selectedFit instanceof UserFunction) {
 				eqnField.setText(depVar + " = " + //$NON-NLS-1$
-						((UserFunction) fit).getFullExpression(new String[] { indepVar }));
+						((UserFunction) selectedFit).getFullExpression(new String[] { indepVar }));
 			} else {
-				eqnField.setText(depVar + " = " + fit.getExpression(indepVar).replace(" ", "")); //$NON-NLS-1$
+				eqnField.setText(depVar + " = " + selectedFit.getExpression(indepVar).replace(" ", "")); //$NON-NLS-1$
 			}
 			firePropertyChange(PROPERTY_DATASETCURVEFITTER_DRAWER, prev, drawer); // $NON-NLS-1$
 			if (isActive)
 				checkFit(false);
 			if (fitBuilder.isVisible()) {
-				fitBuilder.setSelectedPanel(fit.getName());
+				fitBuilder.setSelectedPanel(selectedFit.getName());
 			}
 			paramTable.getColumnModel().getColumn(1).setMaxWidth(getMinCheckboxColumnWidth() + 10);
 
@@ -446,7 +446,7 @@ public class DatasetCurveFitter extends JPanel {
 			f.setName(fitBuilder.getUniqueName(f.getName()));
 		}
 
-		String selectedFitName = (fit == null ? getPolyFitNameOfDegree(1) : fit.getName());
+		String selectedFitName = (selectedFit == null ? getPolyFitNameOfDegree(1) : selectedFit.getName());
 		fitBuilder.addFitFunction(f);
 		fitDropDown.setSelectedItem(selectedFitName);
 	}
@@ -567,11 +567,11 @@ public class DatasetCurveFitter extends JPanel {
 				if (refreshing || (f = fitBuilder.getSelectedCurveFitter()) == null || f != DatasetCurveFitter.this)
 					return;
 				String selection = (String) fitDropDown.getSelectedItem();
-				if (selection != null && fit != null && !selection.equals(fit.getName())) {
+				if (selection != null && selectedFit != null && !selection.equals(selectedFit.getName())) {
 					firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
 				}
 				selectFit(selection);
-				fitDropDown.setToolTipText(fit == null ? null : fit.getDescription());
+				fitDropDown.setToolTipText(selectedFit == null ? null : selectedFit.getDescription());
 
 			}
 
@@ -644,7 +644,7 @@ public class DatasetCurveFitter extends JPanel {
 					if (fitBuilder.getPanelNames().contains(name)) {
 						fitBuilder.setSelectedPanel(name);
 					} else {
-						UserFunction uf = createClone(fit, name);
+						UserFunction uf = createClone(selectedFit, name);
 						UserFunctionEditor editor = new UserFunctionEditor();
 						editor.setMainFunctions(new UserFunction[] { uf });
 						FitFunctionPanel panel = new FitFunctionPanel(editor);
@@ -718,7 +718,7 @@ public class DatasetCurveFitter extends JPanel {
 			@Override
 			public void actionPerformed(ActionEvent e) {
 //				setAutoFit(false);
-				String fitName = fit.getName();
+				String fitName = selectedFit.getName();
 				fitBuilder.refreshDropdown(fitName);
 				if (fitName != null && fitBuilder.getPanelNames().contains(fitName)) {
 					fitBuilder.setSelectedPanel(fitName);
@@ -900,7 +900,7 @@ public class DatasetCurveFitter extends JPanel {
 				refreshing = true;
 				fitDropDown.removeAllItems();
 				for (String name : fitMap.keySet()) {
-					if (fit != null && name.equals(fit.getName())) {
+					if (selectedFit != null && name.equals(selectedFit.getName())) {
 						toSelect = name;
 					}
 					if (!name.equals(line) && !name.equals(parabola)) {
@@ -971,8 +971,8 @@ public class DatasetCurveFitter extends JPanel {
 	 * @param value the value
 	 */
 	protected void setParameterValue(int row, double value) {
-		if (row < fit.getParameterCount()) {
-			fit.setParameterValue(row, value);
+		if (row < selectedFit.getParameterCount()) {
+			selectedFit.setParameterValue(row, value);
 		}
 	}
 
@@ -1323,11 +1323,11 @@ public class DatasetCurveFitter extends JPanel {
 
 		while (true) {
 
-			if (fit == null)
+			if (selectedFit == null)
 				break;
 
 			if (dataset == null) {
-				setGUI(fit, false);
+				setGUI(selectedFit, false);
 				return;
 			}
 			setGUI(null, true);
@@ -1335,7 +1335,7 @@ public class DatasetCurveFitter extends JPanel {
 			double[] x = dataset.getValidXPoints();
 			double[] y = dataset.getValidYPoints();
 			if (x.length > 0 && y.length > 0) {
-				fitter = new Fitter(this, fit);
+				fitter = new Fitter(this, selectedFit);
 				rms = fitter.fit(x, y, fromScratch);
 			}
 			break;
@@ -1350,12 +1350,12 @@ public class DatasetCurveFitter extends JPanel {
 	/**
 	 * Determines if a dataset contains enough data to fit a specified function
 	 *
-	 * @param fit the selected fitting function
+	 * @param selectedFit the selected fitting function
 	 * @param dataset the dataset
 	 * @return true if dataset contains enough data
 	 */
 	private boolean canFit(Dataset dataset) {			
-		int unfixedParams = fit.getParameterCount() - getUserFixedParams().cardinality();
+		int unfixedParams = selectedFit.getParameterCount() - getUserFixedParams().cardinality();
 		double[] x = dataset.getValidXPoints();
 		double[] y = dataset.getValidYPoints();			
 		return !(unfixedParams > x.length || unfixedParams > Dataset.getUniquePointCount(x, y));
@@ -1551,7 +1551,7 @@ public class DatasetCurveFitter extends JPanel {
 		/**
 		 * Fits a fit function to the current data.
 		 *
-		 * @param fit         the function to fit
+		 * @param selectedFit         the function to fit
 		 * @param fromScratch -- from clicking [x] autofit
 		 * @return the rms deviation
 		 */
@@ -2294,7 +2294,7 @@ public class DatasetCurveFitter extends JPanel {
 
 		@Override
 		public int getRowCount() {
-			return (fit == null) ? 0 : fit.getParameterCount();
+			return (selectedFit == null) ? 0 : selectedFit.getParameterCount();
 		}
 
 		@Override
@@ -2305,17 +2305,17 @@ public class DatasetCurveFitter extends JPanel {
 		@Override
 		public Object getValueAt(int row, int col) {
 			if (col == 0) {
-				return fit.getParameterName(row);
+				return selectedFit.getParameterName(row);
 			} else if (col == 1) {
 				BitSet fixed = getUserFixedParams();
 				return (fixed != null && fixed.get(row));
 			}
 
 			// if insufficient points to do fit return NaN
-			if (dataset == null || (autofit && fit.getParameterCount() > dataset.getValidXPoints().length))
+			if (dataset == null || (autofit && selectedFit.getParameterCount() > dataset.getValidXPoints().length))
 				return Double.valueOf(Double.NaN);
 
-			return Double.valueOf(fit.getParameterValue(row));
+			return Double.valueOf(selectedFit.getParameterValue(row));
 		}
 
 		@Override
@@ -2386,7 +2386,7 @@ public class DatasetCurveFitter extends JPanel {
 				setForeground(Color.black);
 				setText(value.toString());
 				if (col == 0) { // parameter name: tooltip is description
-					tooltip = fit.getParameterDescription(row);
+					tooltip = selectedFit.getParameterDescription(row);
 				}
 			} else if (value instanceof Double) { // Double value
 				setFont(fieldFont);
@@ -2403,8 +2403,8 @@ public class DatasetCurveFitter extends JPanel {
 							+ ToolsRes.getString("DatasetCurveFitter.SE.Autofit"); //$NON-NLS-1$ //$NON-NLS-2$
 				} else {
 					if (uncert != null) {
-						String desc = fit.getParameterDescription(row);
-						String val = fit.getParameterName(row) + " = " + uncert[1];
+						String desc = selectedFit.getParameterDescription(row);
+						String val = selectedFit.getParameterName(row) + " = " + uncert[1];
 						tooltip = desc == null ? val : desc + " " + val;
 					} else
 						tooltip = ToolsRes.getString("DatasetCurveFitter.SE.Name") + " "
@@ -2442,10 +2442,10 @@ public class DatasetCurveFitter extends JPanel {
 						setAutoFit(false);
 					double val = ((Double) spinner.getValue()).doubleValue();
 					field.setValue(val);
-					fit.setParameterValue(rowNumber, val);
-					if (fit instanceof UserFunction) {
+					selectedFit.setParameterValue(rowNumber, val);
+					if (selectedFit instanceof UserFunction) {
 						// get dependent parameter values from fit builder
-						UserFunction f = (UserFunction) fit;
+						UserFunction f = (UserFunction) selectedFit;
 						String name = f.getName();
 						FitFunctionPanel panel = (FitFunctionPanel) fitBuilder.getPanel(name);
 						if (panel != null) {
@@ -2543,7 +2543,7 @@ public class DatasetCurveFitter extends JPanel {
 		@Override
 		public Object getCellEditorValue() {
 			if (field.getBackground() == Color.yellow) {
-				fit.setParameterValue(rowNumber, field.getValue());
+				selectedFit.setParameterValue(rowNumber, field.getValue());
 				drawer.functionChanged = true;
 				// no such listener?
 				firePropertyChange(PROPERTY_DATASETCURVEFITTER_FIT, null, null); // $NON-NLS-1$
