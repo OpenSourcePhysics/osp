@@ -1397,6 +1397,7 @@ public class DatasetCurveFitter extends JPanel {
 
 		private FitState state = null;
 		private double[] x, y;
+		private MinimizeUserFunction minFunc;
 
 		public Fitter(DatasetCurveFitter datasetCurveFitter, KnownFunction f) {
 			gui = datasetCurveFitter;
@@ -1443,11 +1444,15 @@ public class DatasetCurveFitter extends JPanel {
 				bsFixed = (fixed == null ? new BitSet() : (BitSet) fixed.clone());
 				params = uf.getDVals();
 				paramCount = params.length;
-				dim = paramCount - bsFixed.cardinality();
+				setDim();
 				values = new double[paramCount];
 				for (int i = paramCount; --i >= 0;) {
 					values[i] = params[i].value;
 				}
+			}
+
+			private void setDim() {
+				dim = paramCount - bsFixed.cardinality();
 			}
 
 			public void fixParam(String paramName, double paramVal, int level) {
@@ -1456,9 +1461,20 @@ public class DatasetCurveFitter extends JPanel {
 					if (params[i].name.equals(paramName)) {
 						setValue(i, paramVal);
 						bsFixed.set(i);
-						dim = bsFixed.cardinality();
 					}
 				}
+				setDim();
+			}
+
+
+			public void fixValue(int i, double paramVal) {
+				if (Double.isNaN(paramVal)) {
+					bsFixed.clear(i);
+				} else {
+					setValue(i, paramVal);
+					bsFixed.set(i);
+				}
+				setDim();
 			}
 
 			private void setValue(int i, double paramVal) {
@@ -1503,6 +1519,8 @@ public class DatasetCurveFitter extends JPanel {
 						setValue(i, a[pt++]);
 					}
 				}
+				if (uf.polynomial != null)
+					uf.polynomial.setParameters(params);
 			}
 
 			public double[] getUnfixedParameters() {
@@ -1521,8 +1539,6 @@ public class DatasetCurveFitter extends JPanel {
 
 			public double evaluate(double x) {
 				ensureSyncedValues();
-				
-				System.err.println(uf.nParams + " " + uf + Arrays.toString(uf.dvals));
 				return uf.evaluate(x);
 			}
 
@@ -1573,6 +1589,7 @@ public class DatasetCurveFitter extends JPanel {
 		private void setState(FitState test, boolean isUncertaintyTest) {
 			test.ensureSyncedValues();
 			test.isUncertaintyTest = isUncertaintyTest;
+			state.uf.setPolynomialEnabled(!isUncertaintyTest);
 			state = test;
 		}
 
@@ -1691,7 +1708,9 @@ public class DatasetCurveFitter extends JPanel {
 				poly.fitData(x, y);
 				state.updateValues();
 			} else {
-				devSq = hessianMinimize(x, y, prevDevSq);
+				if (this.minFunc == null)
+					this.minFunc = new MinimizeUserFunction();
+				devSq = hessianMinimize(x, y, prevDevSq, minFunc);
 			}
 			return devSq;
 		}
@@ -1701,15 +1720,15 @@ public class DatasetCurveFitter extends JPanel {
 		 * 
 		 * @param x
 		 * @param y
+		 * @param minFunc 
 		 * @return square of deviation
 		 */
-		private double hessianMinimize(double[] x, double[] y, double prevDevSq) {
+		private double hessianMinimize(double[] x, double[] y, double prevDevSq, MultiVarFunction minFunc) {
 			double devSq = 0;
 			double[] prevParams = null;
 			double[] unfixedParams = state.getUnfixedParameters();
 			// can't autofit if no parameters or data length < parameter count
 			if (unfixedParams.length > 0 && unfixedParams.length <= x.length && unfixedParams.length <= y.length) {
-				MinimizeUserFunction minFunc = new MinimizeUserFunction();
 				prevParams = new double[unfixedParams.length];
 				System.arraycopy(unfixedParams, 0, prevParams, 0, unfixedParams.length);
 				double tol = 1.0E-6;
@@ -1740,7 +1759,7 @@ public class DatasetCurveFitter extends JPanel {
 			state.setValue(i, paramVal);
 			return state;
 		}
-
+		
 		private FitState getTestState(int level) {
 			while (testStates.size() <= level) {
 				FitState test = new FitState(state, level);
@@ -2081,6 +2100,7 @@ public class DatasetCurveFitter extends JPanel {
 				allParamNames[i] = state.params[i].name;
 			}
 
+			FitState test = new FitState(state, null);
 			int[] fittedParamIndex = new int[allParamCount];
 			for (int i = 0; i < allParamCount; i++) {
 				fittedParamIndex[i] = (state.bsFixed.get(i) ? -1 : i);
@@ -2104,6 +2124,7 @@ public class DatasetCurveFitter extends JPanel {
 				double twiceDeltaChiSq = 0;
 				double[][] testParams = new double[2][];
 				int tries = 0;
+				FitState state0 = state;
 				while ((twiceDeltaChiSq < 0.001 || twiceDeltaChiSq > 2) && tries < 10) {
 					// adjust delta if needed
 					if (twiceDeltaChiSq < 0.001 && twiceDeltaChiSq != 0)
@@ -2111,15 +2132,13 @@ public class DatasetCurveFitter extends JPanel {
 					else if (twiceDeltaChiSq > 2)
 						delta /= 10;
 					chiSq = 0;
-					FitState state0 = state;
 					for (int j = 0; j < 2; j++) {
 						double paramVal = j == 0 ? val - delta : val + delta;
 						// get test function with a fixed parameter
 
-						FitState test = getFixedParameterTestState(state0, i, paramVal);
 						// fit the test function to minimize its chi squared
 						setState(test, true);
-						System.err.println(test);
+						test.fixValue(i, paramVal);
 						fit(x, y, false);
 						// add chi squared of test function
 						chiSq += getChiSquared();
@@ -2136,16 +2155,16 @@ public class DatasetCurveFitter extends JPanel {
 					for (int j = 0; j < 2; j++) {
 						double paramVal = j == 0 ? val - sigmas[i] : val + sigmas[i];
 						// get test function from fitted function with fixed parameter
-						FitState state0 = state;
-						FitState test = getFixedParameterTestState(state0, i, paramVal);
+						setState(test, true);
+						test.fixValue(i, paramVal);
 						// fit the test function to minimize its chi squared
 						fit(x, y, false);
-						setState(state0, false);
 						// save array of test fit parameters for drawer
 						testParams[j] = new double[allParamCount];
 						for (int k = 0; k < allParamCount; k++) {
 							testParams[j][k] = test.values[k];
 						}
+						setState(state0, false);
 						results.add(testParams[j]);
 					}
 				}
@@ -2228,13 +2247,11 @@ public class DatasetCurveFitter extends JPanel {
 			@Override
 			public double evaluate(double[] params) {
 				// set the parameter values of the user function
-				for (int i = 0; i < params.length; i++) {
-					state.setUnfixedParameterValue(i, params[i]);
-				}
+				state.setUnfixedParameterValues(params);
 				double sum = 0.0;
 				for (int i = 0; i < x.length; i++) {
 					// evaluate the user function and find deviation
-					double dev = y[i] - state.evaluate(x[i]);
+					double dev = y[i] - state.uf.evaluate(x[i]);
 					// sum the squares of the deviations
 					sum += dev * dev;
 				}

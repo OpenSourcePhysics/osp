@@ -54,6 +54,7 @@ public class UserFunction extends Function.DVal implements FObject, KnownFunctio
 	 * the "0" expression
 	 */
 	private boolean isNull;
+	private boolean polynomialDisabled;
 	
 	
 	/**
@@ -356,7 +357,7 @@ public class UserFunction extends Function.DVal implements FObject, KnownFunctio
 
 	@Override
 	public KnownPolynomial getPolynomial() {
-		return polynomial;
+		return (polynomialDisabled ? null : polynomial);
 	}
 	/**
 	 * Gets a parameter name.
@@ -858,6 +859,10 @@ public class UserFunction extends Function.DVal implements FObject, KnownFunctio
 		uf.nParams = uf.dvals.length;
 		uf.clearExpr = poly.toString();
 		return uf;
+	}
+
+	public void setPolynomialEnabled(boolean isEnabled) {
+		polynomialDisabled = !isEnabled;
 	}
 
 }
