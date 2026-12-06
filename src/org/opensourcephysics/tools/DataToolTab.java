@@ -3117,7 +3117,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			if (fitTimer != null) {
 				if (isFitterVisible() && !plotAxes.getScaleSetter().isVisible() && curveFitter.isAutoFit()
 						&& DataToolTab.this.dataTool.isVisible()) {
-					curveFitter.checkFit(false);//.doFit(false);
+					curveFitter.runFitFromTimer();
 				} else {
 					plot.repaint();
 				}

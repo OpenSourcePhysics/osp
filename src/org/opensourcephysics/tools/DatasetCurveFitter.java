@@ -246,7 +246,7 @@ public class DatasetCurveFitter extends JPanel {
 	}
 
 	private JDialog colorDialog;
-	
+
 	KnownFunction selectedFit;
 	private BitSet bsUserFixed;
 
@@ -322,7 +322,7 @@ public class DatasetCurveFitter extends JPanel {
 		if (!isActive)
 			return;
 		if (dofit) {
-			checkFit(false);
+			doCheckFit(false);
 		}
 
 		if (dataset != null) {
@@ -361,26 +361,6 @@ public class DatasetCurveFitter extends JPanel {
 		}
 	}
 
-	private void setGUI(KnownFunction fit, boolean enabled) {
-		if (enabled) {
-			autofitCheckBox.setEnabled(true);
-			paramTable.setEnabled(true);
-		} else {
-			if (fit instanceof UserFunction) {
-				eqnField.setText("y = " + //$NON-NLS-1$
-						((UserFunction) fit).getFullExpression(new String[] { "x" })); //$NON-NLS-1$
-			} else {
-				eqnField.setText("y = " + fit.getExpression("x").replace(" ", "")); //$NON-NLS-1$ //$NON-NLS-2$
-			}
-			setAutoFit(false);
-			autofitCheckBox.setEnabled(false);
-			spinCellEditor.stopCellEditing();
-			paramTable.setEnabled(false);
-			rmsField.setText(ToolsRes.getString("DatasetCurveFitter.RMSField.NoData")); //$NON-NLS-1$
-			rmsField.setForeground(Color.RED);
-		}
-	}
-
 	/**
 	 * Select a named fit from the drop-down menu
 	 * 
@@ -411,7 +391,7 @@ public class DatasetCurveFitter extends JPanel {
 			}
 			firePropertyChange(PROPERTY_DATASETCURVEFITTER_DRAWER, prev, drawer); // $NON-NLS-1$
 			if (isActive)
-				checkFit(false);
+				doCheckFit(false);
 			if (fitBuilder.isVisible()) {
 				fitBuilder.setSelectedPanel(selectedFit.getName());
 			}
@@ -485,9 +465,9 @@ public class DatasetCurveFitter extends JPanel {
 				spinCellEditor.stopCellEditing();
 				paramTable.clearSelection();
 				if (autofit) {
-					checkFit(true);
+					doCheckFit(true);
 				} else
-					checkFit(false);
+					doCheckFit(false);
 				firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
 				// BH check
 				paramTable.repaint();
@@ -942,8 +922,8 @@ public class DatasetCurveFitter extends JPanel {
 	public String getPolyFitNameOfDegree(int degree) {
 		for (Entry<String, KnownFunction> e : fitMap.entrySet()) {
 			KnownPolynomial poly = e.getValue().getPolynomial();
-				if (poly != null && poly.getParameterCount() == degree + 1)
-					return e.getKey();
+			if (poly != null && poly.getParameterCount() == degree + 1)
+				return e.getKey();
 		}
 		return null;
 	}
@@ -1253,34 +1233,57 @@ public class DatasetCurveFitter extends JPanel {
 		return params;
 	}
 
-	private void updateGUI(double rms, boolean fromScratch) {
+	/**
+	 * Set up the GUI for fitting before running fit() from checkFit().
+	 * 
+	 * @return false if there is no dataset.
+	 */
+	private boolean preFitSetGUI() {
+		if (dataset == null) {
+			String eqn;
+			if (selectedFit instanceof UserFunction) {
+				eqn = ((UserFunction) selectedFit).getFullExpression(new String[] { "x" }); //$NON-NLS-1$
+			} else {
+				eqn = selectedFit.getExpression("x").replace(" ", ""); //$NON-NLS-1$ //$NON-NLS-2$
+			}
+			eqnField.setText("y = " + eqn);
+			setAutoFit(false);
+			autofitCheckBox.setEnabled(false);
+			spinCellEditor.stopCellEditing();
+			paramTable.setEnabled(false);
+			rmsField.setText(ToolsRes.getString("DatasetCurveFitter.RMSField.NoData")); //$NON-NLS-1$
+			rmsField.setForeground(Color.RED);
+			return false;
+		}
+		autofitCheckBox.setEnabled(true);
+		paramTable.setEnabled(true);
+		return true;
+	}
 
+	/**
+	 * Update the GUI after running fit()
+	 * 
+	 * @param rms
+	 * @param isAutoFitAction
+	 */
+	private void postFitupdateGUI(double rms, boolean isAutoFitAction) {
+		rmsField.setForeground(eqnField.getForeground());
 		boolean nan = Double.isNaN(rms);
 		if (nan) {
-			rmsField.setValue(Double.NaN); //$NON-NLS-1$
+			rmsField.setValue(Double.NaN); // $NON-NLS-1$
 			rmsField.setToolTipText(ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"));
-			SwingUtilities.invokeLater(() -> {paramTable.repaint();});		
+			SwingUtilities.invokeLater(() -> {
+				paramTable.repaint();
+			});
+		} else {
+			rmsField.applyPattern("0.000E0"); //$NON-NLS-1$
+			rmsField.setValue(rms);
+			rmsField.setToolTipText(null);
 		}
-		if (fromScratch) {
-			drawer.setVisible(!nan);
-		}
-
-		
-		
-		
-//		rmsField.setForeground(eqnField.getForeground());
-//		if (Double.isNaN(rmsDev)) {
-//			rmsField.setValue(Double.NaN); // $NON-NLS-1$
-//			rmsField.setToolTipText(ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"));
-//		} else {
-//			rmsField.applyPattern("0.000E0"); //$NON-NLS-1$
-//			rmsField.setValue(rmsDev);
-//			rmsField.setToolTipText(null);
-//		}
-//		refreshStatusBar();
-//		firePropertyChange(PROPERTY_DATASETCURVEFITTER_FIT, null, null);
-//		if (tab != null && tab.areaVisible && tab.measureFit)
-//			tab.plot.refreshArea();
+		refreshStatusBar();
+		firePropertyChange(PROPERTY_DATASETCURVEFITTER_FIT, null, null);
+		if (tab != null && tab.areaVisible && tab.measureFit)
+			tab.plot.refreshArea();
 	}
 
 	private void refreshGUI(boolean isTest) {
@@ -1310,37 +1313,38 @@ public class DatasetCurveFitter extends JPanel {
 				neverBeenActive = false;
 				setAutoFit(true);
 			}
-			checkFit(false);
+			doCheckFit(false);
 		}
 	}
-	
-	void checkFit(boolean fromScratch) {
+
+	/**
+	 * Run the fit from DataToolTab timer. 
+	 */
+	public void runFitFromTimer() {
+		doCheckFit(false);
+	}
+
+	/**
+	 * Set up the GUI, ensuring that a fit is warranted. If so, run the fit and update the GUI.
+	 * 
+	 * @param isAutoFitAction
+	 */
+	private void doCheckFit(boolean isAutoFitAction) {
 		if (drawer == null) {
 			selectFit((String) fitDropDown.getSelectedItem());
 		}
-
 		double rms = Double.NaN;
-
-		while (true) {
-
-			if (selectedFit == null)
-				break;
-
-			if (dataset == null) {
-				setGUI(selectedFit, false);
+		if (selectedFit != null) {
+			if (!preFitSetGUI())
 				return;
-			}
-			setGUI(null, true);
-
 			double[] x = dataset.getValidXPoints();
 			double[] y = dataset.getValidYPoints();
 			if (x.length > 0 && y.length > 0) {
 				fitter = new Fitter(this, selectedFit);
-				rms = fitter.fit(x, y, fromScratch);
+				rms = fitter.fit(x, y, isAutoFitAction);
 			}
-			break;
 		}
-		updateGUI(rms, fromScratch);
+		postFitupdateGUI(rms, isAutoFitAction);
 	}
 
 	public double getCorrelation() {
@@ -1351,16 +1355,16 @@ public class DatasetCurveFitter extends JPanel {
 	 * Determines if a dataset contains enough data to fit a specified function
 	 *
 	 * @param selectedFit the selected fitting function
-	 * @param dataset the dataset
+	 * @param dataset     the dataset
 	 * @return true if dataset contains enough data
 	 */
-	private boolean canFit(Dataset dataset) {			
+	private boolean canFit(Dataset dataset) {
 		int unfixedParams = selectedFit.getParameterCount() - getUserFixedParams().cardinality();
 		double[] x = dataset.getValidXPoints();
-		double[] y = dataset.getValidYPoints();			
+		double[] y = dataset.getValidYPoints();
 		return !(unfixedParams > x.length || unfixedParams > Dataset.getUniquePointCount(x, y));
 	}
-	
+
 	private static class Fitter {
 		//////////////// fitting //////////////////
 
@@ -1385,23 +1389,28 @@ public class DatasetCurveFitter extends JPanel {
 		private FitState state = null;
 		private double[] x, y;
 		private boolean isTest;
-		
+
 		public Fitter(DatasetCurveFitter datasetCurveFitter, KnownFunction f) {
 			gui = datasetCurveFitter;
 			isAutoFit = gui.autofit;
-			fit = (f instanceof KnownPolynomial ? UserFunction.wrapPolynomial((KnownPolynomial)f) : (UserFunction) f);
+			fit = (f instanceof KnownPolynomial ? UserFunction.wrapPolynomial((KnownPolynomial) f) : (UserFunction) f);
 			paramCount = fit.getDVals().length;
 			initialState = state = new FitState(fit, gui.getUserFixedParams());
 		}
 
 		private static class FitFunction extends UserFunction {
 
+			/**
+			 * Just an idea; not implemented
+			 * 
+			 * @param uf
+			 */
 			public FitFunction(UserFunction uf) {
 				super(uf.getName());
 				uf.cloneTo(this);
 			}
 		}
-		
+
 		private static class FitState {
 			final private UserFunction uf;
 			final private DVal[] params;
@@ -1464,8 +1473,7 @@ public class DatasetCurveFitter extends JPanel {
 				}
 				return Double.NaN;
 			}
-			
-			
+
 			/**
 			 * 
 			 * @param n
@@ -1478,15 +1486,15 @@ public class DatasetCurveFitter extends JPanel {
 					if (!bsFixed.get(i) && pt++ == n) {
 						setValue(i, value);
 						return;
-					}					
+					}
 				}
 			}
-			
+
 			public void setUnfixedParameterValues(double[] a) {
 				for (int i = 0, pt = 0; pt < dim && i < paramCount; i++) {
 					if (!bsFixed.get(i)) {
 						setValue(i, a[pt++]);
-					}					
+					}
 				}
 			}
 
@@ -1495,23 +1503,23 @@ public class DatasetCurveFitter extends JPanel {
 				for (int i = 0, pt = 0; pt < dim && i < paramCount; i++) {
 					if (!bsFixed.get(i)) {
 						a[pt++] = values[i];
-					}					
+					}
 				}
 				return a;
 			}
-			
+
 			public int getUnfixedParameterCount() {
 				return dim;
 			}
-		    
+
 			public double evaluate(double x) {
 				ensureSyncedValues();
 				return uf.evaluate(x);
 			}
-			
+
 			private void ensureSyncedValues() {
 				for (int i = paramCount; --i >= 0;)
-				  params[i].value = values[i];
+					params[i].value = values[i];
 			}
 
 			public void updateUserFunction(FitState state) {
@@ -1532,9 +1540,9 @@ public class DatasetCurveFitter extends JPanel {
 					if (fs.values[i] != values[i])
 						return false;
 				}
-				return true;				
+				return true;
 			}
-			
+
 			@Override
 			public int hashCode() {
 				return Arrays.hashCode(values);
@@ -1550,16 +1558,18 @@ public class DatasetCurveFitter extends JPanel {
 
 		/**
 		 * Fits a fit function to the current data.
+		 * 
+		 * Called by checkFit and getUncertainties
 		 *
 		 * @param selectedFit         the function to fit
-		 * @param fromScratch -- from clicking [x] autofit
+		 * @param isAutofitAction -- from clicking [x] autofit
 		 * @return the rms deviation
 		 */
-		private double fit(double[] x, double[] y, boolean fromScratch) {
+		private double fit(double[] x, double[] y, boolean isAutofitAction) {
 			this.x = x;
 			this.y = y;
 			isTest = (state != null && state != initialState);
-			if (fromScratch || !isTest) {
+			if (isAutofitAction || !isTest) {
 				initializeState();
 			}
 			state = fixedParams.get(fit);
@@ -2025,7 +2035,7 @@ public class DatasetCurveFitter extends JPanel {
 			// get sigma
 			double[] sigmas = new double[allParamCount];
 			for (int i = 0; i < allParamCount; i++) {
-				
+
 				if (fittedParamIndex[i] < 0) {
 					sigmas[i] = Double.NaN;
 					continue;
@@ -2048,7 +2058,7 @@ public class DatasetCurveFitter extends JPanel {
 					for (int j = 0; j < 2; j++) {
 						double paramVal = j == 0 ? val - delta : val + delta;
 						// get test function with a fixed parameter
-						
+
 						FitState test = getFixedParameterTestState(state0, i, paramVal);
 						// fit the test function to minimize its chi squared
 						setState(test, true);
@@ -2468,7 +2478,7 @@ public class DatasetCurveFitter extends JPanel {
 						}
 					}
 					drawer.functionChanged = true;
-					checkFit(false);
+					doCheckFit(false);
 					firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
 
 				}
@@ -2622,8 +2632,7 @@ public class DatasetCurveFitter extends JPanel {
 
 	private void notifyFitStatus(boolean fitEvaluatedToNaN) {
 		if (tab != null) {
-			tab.plot.setMessage(
-					fitEvaluatedToNaN ? ToolsRes.getString("DatasetCurveFitter.Warning.FunctionError") : "",
+			tab.plot.setMessage(fitEvaluatedToNaN ? ToolsRes.getString("DatasetCurveFitter.Warning.FunctionError") : "",
 					MessageDrawable.TOP_RIGHT);
 		}
 	}
@@ -2636,7 +2645,7 @@ public class DatasetCurveFitter extends JPanel {
 	}
 
 	public double getUncertainty(int i) {
-		return (fitter == null ?Double.NaN : fitter.getUncertainty(i));
+		return (fitter == null ? Double.NaN : fitter.getUncertainty(i));
 	}
 
 }
