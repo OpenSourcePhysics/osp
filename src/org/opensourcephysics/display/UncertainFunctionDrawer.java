@@ -14,6 +14,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
+import java.util.Arrays;
 import java.util.Stack;
 
 import org.opensourcephysics.tools.KnownFunction;
@@ -208,6 +209,8 @@ public class UncertainFunctionDrawer extends FunctionDrawer {
 			uncertainties = sigmasAndParams[0];
 			uncertainParams = new double[sigmasAndParams.length - 1][];
 			System.arraycopy(sigmasAndParams, 1, uncertainParams, 0, uncertainParams.length);
+			for (int i = 0; i < sigmasAndParams.length; i++)
+				System.out.println(Arrays.toString(sigmasAndParams[i]));
 		}
 		functionChanged = true;
 	}

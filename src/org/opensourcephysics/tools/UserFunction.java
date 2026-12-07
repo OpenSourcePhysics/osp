@@ -635,14 +635,15 @@ public class UserFunction extends Function.DVal implements FObject, KnownFunctio
 	 * 
 	 * @return true if updated
 	 */
-	public boolean updatePolynomial() {
+	public boolean updatePolynomial(boolean isAll) {
 		if (polynomial == null)
 			return false;
+		if (isAll) {
 		// update name and description
-		// see if function name is different than default polynomial name
-		polynomial.setName(this.getName());
+			// see if function name is different than default polynomial name
+			polynomial.setName(this.getName());
 		polynomial.setDescription(this.getDescription());
-
+		}
 		// update parameters
 		polynomial.setParameters(dvals);
 		return true;

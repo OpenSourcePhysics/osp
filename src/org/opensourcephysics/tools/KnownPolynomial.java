@@ -130,10 +130,12 @@ public class KnownPolynomial extends PolynomialLeastSquareFit implements KnownFu
 	@Override
 	public void setParameters(DVal[] dvals) {
 		nParams = dvals.length;
+		this.dvals = dvals;
+		updateCoordinates();
+	}
+
+	private void updateCoordinates() {
 		for (int i = 0; i < nParams; i++) {
-			if (dvals[i] == null || dvals[i].name == null)
-				continue;
-			this.dvals[i] = new DVal(dvals[i]);
 			coefficients[nParams - 1 - i] = dvals[i].value;
 		}
 	}
