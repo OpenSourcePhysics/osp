@@ -139,7 +139,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	protected static DecimalFormat correlationFormat = (DecimalFormat) NumberFormat.getInstance();
 	private static final Cursor SELECT_CURSOR, SELECT_ZOOM_CURSOR;
 	private static final Cursor SELECT_REMOVE_CURSOR, SELECT_ADD_CURSOR;
-	// mouse states
+	// mouse states	
 	private final static int STATE_INACTIVE = 0;
 	private final static int STATE_SELECT = 1;
 	private final static int STATE_SELECT_ADD = 2;
@@ -177,7 +177,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		checkGUI();
 		return curveFitter;
 	}
-
+	
 	protected DataTool dataTool; // the DataTool that displays this tab
 	protected int originatorID = 0; // the ID of the Data object that owns this tab
 	protected DatasetManager dataManager = new DatasetManager(); // datasets in this tab
@@ -226,7 +226,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	protected ShiftEditListener shiftEditListener;
 	protected JLabel shiftXLabel, shiftYLabel, selectedXLabel, selectedYLabel;
 	protected int selectedDataIndex = -1;
-	protected boolean toggleMeasurement, freezeMeasurement;
+	protected boolean toggleMeasurement, freezeMeasurement;	
 	private int mouseState = STATE_INACTIVE;
 	private BitSet rowsInside = new BitSet(); // points inside selectionBox
 	private BitSet recent = new BitSet(); // points recently added or removed
@@ -587,7 +587,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	 */
 	public FunctionTool getDataBuilder() {
 //		if (dataTool != null) {
-		return dataTool.getDataBuilder();
+			return dataTool.getDataBuilder();
 //		}
 //		if (dataBuilder == null) { // create new tool if none exists
 //			dataBuilder = new FunctionTool(this) {
@@ -947,7 +947,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		if (dataBuilder != null) {
 			dataBuilder.setFontLevel(level);
 		}
-		Action a = isFitterVisible() ? showFitterAction : hideFitterAction;
+		Action a = isFitterVisible()? showFitterAction: hideFitterAction;
 		a.actionPerformed(null);
 		propsTable.refreshTable();
 
@@ -972,7 +972,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		// millisecond!
 		propsAndStatsAction.actionPerformed(null);
 		OSPRuntime.trigger(1, (e) -> {
-			propsAndStatsAction.actionPerformed(null);
+				propsAndStatsAction.actionPerformed(null);
 		});
 	}
 
@@ -1081,7 +1081,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	 * tabs.
 	 *
 	 * @param asFormatted true to return formatted data
-	 * @param delimiter   the columns delimiter to use
+	 * @param delimiter the columns delimiter to use
 	 * @return a String containing the data.
 	 */
 	protected String getSelectedTableData(boolean asFormatted, String delimiter) {
@@ -1089,7 +1089,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		if (getName() != null) {
 			buf.append(getName() + "\n"); //$NON-NLS-1$
 		}
-
+		
 		if (asFormatted) {
 			// if no rows selected, select all
 			if (dataTable.getSelectedRows().length == 0) {
@@ -1098,11 +1098,11 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			buf.append(dataTable.getData(true));
 			return buf.toString();
 		}
-
+		
 		int[] columns = null;
 		if (dataTable.getRowCount() == 0) {
 			columns = new int[dataTable.getColumnCount() - 1];
-			for (int i = 0; i < columns.length; i++)
+			for (int i = 0; i < columns.length; i++) 
 				columns[i] = i + 1;
 //			return buf.toString();
 		}
@@ -1142,7 +1142,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					continue;
 				}
 				Object value = dataTable.getValueAt(rows[i], col);
-				if (value instanceof Double && Double.isNaN(((Double) value).doubleValue()))
+				if (value instanceof Double && Double.isNaN(((Double)value).doubleValue()))
 					value = null;
 				if (value != null) {
 					if (value instanceof java.util.Date) {
@@ -1165,7 +1165,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		if (haveGUI)
 			return;
 		haveGUI = true;
-		ToolsRes.addPropertyChangeListener(ToolsRes.OSP_PROPERTY_LOCALE, new PropertyChangeListener() { // $NON-NLS-1$
+		ToolsRes.addPropertyChangeListener(ToolsRes.OSP_PROPERTY_LOCALE, new PropertyChangeListener() { //$NON-NLS-1$
 			@Override
 			public void propertyChange(PropertyChangeEvent e) {
 				refreshGUI();
@@ -1223,7 +1223,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		addComponentListener(new ComponentAdapter() {
 			@Override
 			public void componentResized(ComponentEvent e) {
-				Action a = isFitterVisible() ? showFitterAction : hideFitterAction;
+				Action a = isFitterVisible()? showFitterAction: hideFitterAction;
 				a.actionPerformed(null);
 			}
 
@@ -1232,7 +1232,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		dataTool.addWindowListener(new java.awt.event.WindowAdapter() {
 			@Override
 			public void windowOpened(java.awt.event.WindowEvent e) {
-				Action a = isFitterVisible() ? showFitterAction : hideFitterAction;
+				Action a = isFitterVisible()? showFitterAction: hideFitterAction;
 				a.actionPerformed(null);
 			}
 		});
@@ -1241,7 +1241,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		dataScroller = new JScrollPane(dataTable);
 		dataTable.refreshTable(DataTable.MODE_CREATE);
 		dataTable.addPropertyChangeListener(DataTable.PROPERTY_DATATABLE_FORMAT, (e) -> {
-			refreshShiftFields();
+				refreshShiftFields();
 		});
 
 		dataScroller.addMouseListener(new MouseAdapter() {
@@ -1299,7 +1299,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			}
 
 		};
-
+		
 		hideFitterAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
@@ -1314,9 +1314,9 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			}
 
 		};
-
+		
 		fitMenu = new JMenu();
-
+		
 		fourierCheckbox = new JCheckBoxMenuItem();
 		fourierCheckbox.setSelected(false);
 		fourierCheckbox.addActionListener(new ActionListener() {
@@ -1477,10 +1477,11 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				}
 			}
 		});
-
+		
+		
 		// create edit data button
-		editDataButton = DataTool.createButton(ToolsRes.getString("DataToolTab.Button.EditAsText.Text"));
-		editDataButton.setToolTipText(ToolsRes.getString("DataToolTab.Button.EditAsText.Tooltip"));
+		editDataButton = DataTool.createButton(ToolsRes.getString("DataToolTab.Button.EditAsText.Text")); 
+		editDataButton.setToolTipText(ToolsRes.getString("DataToolTab.Button.EditAsText.Tooltip")); 
 		editDataButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
@@ -1488,7 +1489,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			}
 
 		});
-
+		
 		// create dataBuilderButton
 		dataBuilderButton = DataTool.createButton(ToolsRes.getString("DataToolTab.Button.DataBuilder.Text")); //$NON-NLS-1$
 		dataBuilderButton.setToolTipText(ToolsRes.getString("DataToolTab.Button.DataBuilder.Tooltip")); //$NON-NLS-1$
@@ -1520,7 +1521,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			}
 
 		});
-
+		
 		// create valueCheckbox
 		valueCheckbox = new JCheckBoxMenuItem(ToolsRes.getString("DataToolTab.Checkbox.Position")); //$NON-NLS-1$
 		valueCheckbox.setSelected(false);
@@ -1733,7 +1734,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					plot.setMouseCursor(SELECT_ZOOM_CURSOR);
 					//$FALL-THROUGH$
 				case STATE_MOVE:
-					return;
+					return;					
 				case STATE_SELECT:
 				case STATE_SELECT_ADD:
 				case STATE_SELECT_REMOVE:
@@ -1764,6 +1765,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			public void mouseEntered(MouseEvent e) {
 				dataTable.dataToolTab.refreshStatusBar(null);
 			}
+
 
 		};
 		plot.addMouseListener(mouseSelector);
@@ -1800,7 +1802,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		propsTable.addPropertyChangeListener(new PropertyChangeListener() {
 			@Override
 			public void propertyChange(PropertyChangeEvent e) {
-				if (e.getPropertyName().equals(DataToolPropsTable.PROPERTY_PROPTABLE_DISPLAY)) { // $NON-NLS-1$
+				if (e.getPropertyName().equals(DataToolPropsTable.PROPERTY_PROPTABLE_DISPLAY)) { //$NON-NLS-1$
 					refreshPlot();
 				}
 			}
@@ -2128,15 +2130,15 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		plot.selectionBox.setSize(0, 0);
 		refreshPlot(true);
 		plot.repaint();
-		prevShiftY = refreshShiftFields();
+		prevShiftY = refreshShiftFields();		 
 	}
-
+	
 	private int getMouseState(MouseEvent e) {
 		boolean button3 = (e.getModifiersEx() & MouseEvent.BUTTON3_DOWN_MASK) == MouseEvent.BUTTON3_DOWN_MASK;
 		boolean shift = e.isShiftDown();
 		boolean ctrl = e.isControlDown();
 		boolean zoom = button3 || OSPRuntime.isPopupTrigger(e);
-		boolean remove = OSPRuntime.isMac ? shift && ctrl : ctrl;
+		boolean remove = OSPRuntime.isMac? shift && ctrl: ctrl;
 		return zoom? STATE_ZOOM: 
 			e.isAltDown()? STATE_MOVE: 
 			remove? STATE_SELECT_REMOVE:
@@ -2191,7 +2193,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			plot.lockedYMin = plot.mouseDownYMin + deltaY;
 			plot.lockedYMax = plot.mouseDownYMax + deltaY;
 			plot.repaint();
-
+			
 			return;
 		}
 
@@ -2202,13 +2204,13 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		if (data == null) {
 			return;
 		}
-
+		
 		// don't show selection box if adjusting an area limit line or zooming
 		boolean isSelectionBoxActive = mouseState != STATE_ZOOM &&
 				mouseDrawable != plot.areaLimits[0] && 
 				mouseDrawable != plot.areaLimits[1];
 		plot.selectionBox.visible = isSelectionBoxActive;
-
+		
 		int dx = point.x - plot.selectionBox.xstart;
 		int dy = point.y - plot.selectionBox.ystart;
 		plot.selectionBox.setSize(dx, dy);
@@ -2272,14 +2274,14 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	protected void mousePressedAction(MouseEvent e, boolean controlDown, boolean shiftDown) {
 		Point point = e.getPoint();
 		mouseDrawable = plot.getInteractive();
-
+		
 		if (mouseDrawable == plot.origin) {
 			plot.selectionBox.visible = false;
 			plot.origin.mouseDownPt = point;
 			plot.lockScale(true);
 			return;
 		}
-
+		
 		if (mouseDrawable == plot.areaLimits[0]) {
 			plot.areaLimits[0].setX(plot.areaLimits[0].trueLimit);
 			plot.areaLimits[0].isAdjusting = true;
@@ -2288,7 +2290,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			plot.areaLimits[1].setX(plot.areaLimits[1].trueLimit);
 			plot.areaLimits[1].isAdjusting = true;
 		}
-
+		
 		// add or remove point if Interactive is dataset
 		if (mouseDrawable instanceof HighlightableDataset) {
 
@@ -2312,7 +2314,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			if (controlDown || shiftDown) {
 				BitSet rows = dataTable.getSelectedModelRowsBS();
 				if (shiftDown) {
-					rows.set(index);
+					rows.set(index);					
 				}
 				else if (rows.get(index)) {
 					rows.clear(index);
@@ -2362,7 +2364,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		if (timerToFindHits != null)
 			timerToFindHits.start();
 	}
-
+	
 	private boolean isFitterVisible() {
 //		return splitPanes[1].getDividerLocation() <= splitPanes[1].getMaximumDividerLocation();
 		return curveFitter != null && splitPanes[1].getBottomComponent() == curveFitter;
@@ -2460,9 +2462,9 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		if (!haveGUI)
 			return;
 		boolean changed = tabChanged;
-
-		editDataButton.setText(ToolsRes.getString("DataToolTab.Button.EditData.Text") + "..."); //$NON-NLS-1$
-		editDataButton.setToolTipText(ToolsRes.getString("DataToolTab.Button.EditData.Tooltip")); //$NON-NLS-1$
+		
+		editDataButton.setText(ToolsRes.getString("DataToolTab.Button.EditData.Text")+"..."); //$NON-NLS-1$
+		editDataButton.setToolTipText(ToolsRes.getString("DataToolTab.Button.EditData.Tooltip")); //$NON-NLS-1$ 		
 		newColumnButton.setText(ToolsRes.getString("DataToolTab.Button.NewColumn.Text")); //$NON-NLS-1$
 		newColumnButton.setToolTipText(ToolsRes.getString("DataToolTab.Button.NewColumn.Tooltip")); //$NON-NLS-1$
 		dataBuilderButton.setText(ToolsRes.getString("DataToolTab.Button.DataBuilder.Text")); //$NON-NLS-1$
@@ -2509,7 +2511,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		if (isUserEditable()) {
 			int n = toolbar.getComponentIndex(helpButton);
 			toolbar.add(newColumnButton, n);
-			toolbar.add(editDataButton, n);
+			toolbar.add(editDataButton, n);			
 			toolbar.validate();
 		}
 		toolbar.remove(refreshDataButton);
@@ -2535,7 +2537,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	 */
 	protected void refreshDecimalSeparators() {
 		DecimalFormatSymbols sym = OSPRuntime.getDecimalFormatSymbols();
-
+		
 		plot.sciFormat.setDecimalFormatSymbols(sym);
 		plot.fixedFormat.setDecimalFormatSymbols(sym);
 		correlationFormat.setDecimalFormatSymbols(sym);
@@ -2585,7 +2587,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					int labelCol = dataTable.convertColumnIndexToView(0);
 					// find specified variable and move to x or y column
 					int col = isHorzVarPopup ? dataTable.getXColumn() : dataTable.getYColumn();
-					dataTable.moveColumn(var, col);
+					dataTable.moveColumn(var,  col);
 					// restore other variable if needed
 					if (!var.equals(otherVar)) {
 						col = isHorzVarPopup ? dataTable.getYColumn() : dataTable.getXColumn();
@@ -2787,7 +2789,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		}
 		return null;
 	}
-
+	
 	/**
 	 * Sets the table data to the specified delimited text. Posts an undoable
 	 * edit if prevString is given.
@@ -2819,8 +2821,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			tabChanged(true);
 			if (prevString != null) {
 				// post edit: target is prev data, value is new data
-				TableEdit edit = dataTable.new TableEdit(DataToolTable.DELIMITED_TEXT_EDIT, null, prevString,
-						dataString);
+				TableEdit edit = dataTable.new TableEdit(DataToolTable.DELIMITED_TEXT_EDIT, null,
+						prevString, dataString);
 				undoSupport.postEdit(edit);
 				refreshUndoItems();
 				return true;
@@ -2838,7 +2840,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		getCurveFitter().setData(selectedData, dofit);
 		if (fourierPanel != null) {
 			try {
-				fourierPanel.refreshFourierData(selectedData, getName());
+			fourierPanel.refreshFourierData(selectedData, getName());
 			} catch (Exception e) {
 				e.printStackTrace();
 			}
@@ -2875,7 +2877,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	protected void refreshPlot() {
 		refreshPlot(false);
 	}
-
+	
 	/**
 	 * Refreshes the plot.
 	 */
@@ -2947,8 +2949,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			plot.setAxisLabels(xLabel, yLabel);
 
 			// construct equation string
-			KnownFunction selectedFit = curveFitter.getSelectedFit();
-			if (selectedFit != null) {
+			if (curveFitter.fit != null) {
 				String depVar = TeXParser.removeSubscripting(workingData.getColumnName(1));
 				String indepVar = TeXParser.removeSubscripting(workingData.getColumnName(0));
 				if (originShiftEnabled) {
@@ -2956,9 +2957,9 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					indepVar += DataTable.SHIFTED;
 				}
 				curveFitter.setText(depVar + " = " + //$NON-NLS-1$
-						(selectedFit instanceof UserFunction
-								? ((UserFunction) selectedFit).getFullExpression(new String[] { indepVar })
-								: selectedFit.getExpression(indepVar)));
+						(curveFitter.fit instanceof UserFunction
+								? ((UserFunction) curveFitter.fit).getFullExpression(new String[] { indepVar })
+								: curveFitter.fit.getExpression(indepVar)));
 			}
 		} else { // working data is null
 			plot.setXLabel(""); //$NON-NLS-1$
@@ -2976,7 +2977,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			plot.refreshArea();
 		}
 		// BH was this.repaint?
-		if (fitTimer == null || !fitTimer.isRunning() || !curveFitter.isAutoFit())
+		if (fitTimer == null || !fitTimer.isRunning() || ! curveFitter.isAutoFit())
 			plot.repaint();
 		refreshFit();
 	}
@@ -3029,10 +3030,10 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	 */
 	protected String getCorrelationString() {
 		String s = ToolsRes.getString("DataToolTab.Status.Correlation"); //$NON-NLS-1$
-		if (Double.isNaN(curveFitter.getCorrelation())) {
+		if (Double.isNaN(curveFitter.correlation)) {
 			s += " " + ToolsRes.getString("DataToolTab.Status.Correlation.Undefined"); //$NON-NLS-1$ //$NON-NLS-2$
 		} else {
-			s += " = " + correlationFormat.format(curveFitter.getCorrelation()); //$NON-NLS-1$
+			s += " = " + correlationFormat.format(curveFitter.correlation); //$NON-NLS-1$
 		}
 		return s;
 	}
@@ -3116,17 +3117,18 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		@Override
 		public void actionPerformed(ActionEvent e) {
 			if (fitTimer != null) {
-				if (isFitterVisible() && !plotAxes.getScaleSetter().isVisible() && curveFitter.isAutoFit()
-						&& DataToolTab.this.dataTool.isVisible()) {
-					curveFitter.runFitFromTimer();
-				} else {
-					plot.repaint();
+				if (isFitterVisible() && !plotAxes.getScaleSetter().isVisible()
+						&& curveFitter.isAutoFit() && DataToolTab.this.dataTool.isVisible()) {
+					curveFitter.checkFit(curveFitter.fit, false);
 				}
-			}
+				else 
+					plot.repaint();
+			}					
 		}
+
 	};
 
-	private static final int fitDelayMS = (OSPRuntime.isJS ? 250 : 2000);
+	private static final int fitDelayMS = (OSPRuntime.isJS ? 250 : 200);
 
 	void refreshFit() {
 		if (fitTimer == null) {
@@ -3241,7 +3243,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			}
 			return varPopup;
 		}
-
+		
 	} // end DataToolAxes class
 
 	/**
@@ -3290,7 +3292,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 			// create key listener to move origin, fix measurements and extend slope line
 			addKeyListener(new KeyAdapter() {
-
+				
 				private BitSet keyBits = new BitSet(256);
 
 				@Override
@@ -3401,7 +3403,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					if (!Double.isNaN(dx) || !Double.isNaN(dy)) {
 						if (!Double.isNaN(dx)) {
 							Dataset data = dataTable.getDataset(plot.xVar);
-
+							
+							
 							if (data != null && data instanceof DataColumn) {
 								DataColumn col = (DataColumn) data;
 								col.setShift(col.getShift() - dx);
@@ -3423,7 +3426,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 								tabChanged(true);
 							}
 						}
-
+						
 						refreshAll(DataTable.MODE_VALUES);
 
 						((CrawlerSpinnerModel) shiftXSpinner.getModel()).refreshDelta();
@@ -3434,7 +3437,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 				@Override
 				public void keyReleased(KeyEvent e) {
-					keyBits.clear(e.getKeyCode());
+	        keyBits.clear(e.getKeyCode());
 					if (e.getKeyCode() == KeyEvent.VK_ALT) {
 						plot.setMouseCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
 						return;
@@ -3444,8 +3447,9 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 							return;
 						switch (mouseState) {
 						case STATE_INACTIVE:
-							plot.setMouseCursor(e.isControlDown() && !OSPRuntime.isMac ? SELECT_REMOVE_CURSOR
-									: Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+							plot.setMouseCursor(e.isControlDown() && !OSPRuntime.isMac? 
+									SELECT_REMOVE_CURSOR:
+									Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
 							return;
 						case STATE_ZOOM:
 						case STATE_MOVE:
@@ -3454,7 +3458,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 						case STATE_SELECT_ADD:
 						case STATE_SELECT_REMOVE:
 							boolean remove = e.isControlDown(); // we know that shift is up
-							mouseState = remove ? STATE_SELECT_REMOVE : STATE_SELECT;
+							mouseState = remove ? STATE_SELECT_REMOVE: STATE_SELECT;
 							plot.setMouseCursor(remove ? SELECT_REMOVE_CURSOR : SELECT_CURSOR);
 						}
 						return;
@@ -3464,8 +3468,9 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 							return;
 						switch (mouseState) {
 						case STATE_INACTIVE:
-							plot.setMouseCursor(e.isShiftDown() ? SELECT_ADD_CURSOR
-									: Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+							plot.setMouseCursor(e.isShiftDown()? 
+									SELECT_ADD_CURSOR:
+									Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
 							return;
 						case STATE_ZOOM:
 						case STATE_MOVE:
@@ -3473,8 +3478,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 						case STATE_SELECT:
 						case STATE_SELECT_ADD:
 						case STATE_SELECT_REMOVE:
-							mouseState = e.isShiftDown() ? STATE_SELECT_ADD : STATE_SELECT;
-							plot.setMouseCursor(e.isShiftDown() ? SELECT_ADD_CURSOR : SELECT_CURSOR);
+							mouseState = e.isShiftDown()? STATE_SELECT_ADD: STATE_SELECT;
+							plot.setMouseCursor(e.isShiftDown()? SELECT_ADD_CURSOR: SELECT_CURSOR);
 						}
 						if (!toggleMeasurement)
 							return;
@@ -3494,20 +3499,22 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 			});
 		}
-
+		
 		@Override
 		public boolean isZoomEvent(MouseEvent e) {
-			return OSPRuntime.isPopupTrigger(e) && !(mouseState == STATE_SELECT || mouseState == STATE_SELECT_ADD
-					|| mouseState == STATE_SELECT_REMOVE);
+			return OSPRuntime.isPopupTrigger(e) && 
+					!(mouseState == STATE_SELECT || 
+					mouseState == STATE_SELECT_ADD || 
+					mouseState == STATE_SELECT_REMOVE);
 		}
 
-		@Override
-		public Interactive getInteractive() {
-			interactive = origin.findInteractive(this, mouseEvent.getX(), mouseEvent.getY());
-			if (interactive == null)
-				interactive = super.getInteractive();
-			return interactive;
-		}
+	  @Override
+	  public Interactive getInteractive() {
+	  	interactive = origin.findInteractive(this, mouseEvent.getX(), mouseEvent.getY());
+      if (interactive == null)
+      	interactive = super.getInteractive();
+	    return interactive;
+	  }
 
 		@Override
 		protected void refreshDecimalSeparators() {
@@ -3542,6 +3549,22 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			} else {
 				super.scale(tempList);
 			}
+		}
+		
+		@Override
+		protected void paintDrawableList(Graphics g, ArrayList<Drawable> tempList) {
+			String s = message;
+			if (curveFitter.getDrawer() != null && curveFitter.getDrawer().isVisible() && tempList.contains(curveFitter.getDrawer())) {
+				double[] ylimits = curveFitter.getDrawer().getYRange();
+				if (ylimits[0] != ylimits[1] && (ylimits[0] >= this.getYMax() || ylimits[1] <= this.getYMin())) {
+					s = ToolsRes.getString("DataToolTab.Plot.Message.FitNotVisible")
+							+ (message == null || s == "" ? "" : "  " + s);
+				}
+			}
+			super.paintDrawableList(g, tempList);
+			setMessage(s);
+			slopeLine.draw(g);
+			valueCrossbars.draw(g);
 		}
 
 		/**
@@ -3580,28 +3603,11 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			setMessage(createMessage());
 		}
 
-		@Override
-		protected void paintDrawableList(Graphics g, ArrayList<Drawable> tempList) {
-			String s = null;
-			if (curveFitter.getDrawer() != null
-					&& curveFitter.getDrawer().isVisible() && tempList.contains(curveFitter.getDrawer())) {
-				double[] ylimits = curveFitter.getDrawer().getYRange();
-				if (ylimits[0] != ylimits[1] && (ylimits[0] >= this.getYMax() || ylimits[1] <= this.getYMin())) {
-					s = ToolsRes.getString("DataToolTab.Plot.Message.FitNotVisible")
-							+ (message == null || message == "" ? "" : "  " + message);
-				}
-			}
-			super.paintDrawableList(g, tempList);
-			setMessage(s);
-			slopeLine.draw(g);
-			valueCrossbars.draw(g);
-		}
-
 		/**
 		 * Refreshes the coordinate, slope and area measurements.
 		 */
 		protected void refreshMeasurements() {
-
+			
 			HighlightableDataset data = dataTable.workingData;
 			if (mouseEvent != null) {
 				Interactive ia = plot.getInteractive();
@@ -3609,12 +3615,12 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					data = (HighlightableDataset) ia;
 				}
 			}
-
+			
 			if (data != null && (positionVisible || slopeVisible || areaVisible)) {
-
+				
 				int j = measurementIndex;
 				double x = plot.pixToX(measurementX);
-				if (data.getIndex() > 0 && j < 0) {
+					if (data.getIndex() > 0 && j < 0) {
 					measurementIndex = j = plot.findIndexNearestX(x, data);
 				}
 
@@ -3627,7 +3633,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 				boolean positionOrSlopeChanged = false;
 				if (positionVisible) {
-
+					
 					double xtemp = Double.NaN, ytemp = Double.NaN;
 					if (measureData && j > -1 && !Double.isNaN(ypoints[j])) {
 						xtemp = xpoints[j];
@@ -3636,20 +3642,20 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 						xtemp = x;
 						ytemp = drawer.evaluate(x);
 					}
-
-					positionOrSlopeChanged = (!Double.isNaN(xtemp) && !Double.isNaN(ytemp)
-							&& (xtemp != plot.valueCrossbars.x || ytemp != plot.valueCrossbars.y));
-
+					
+					positionOrSlopeChanged = (!Double.isNaN(xtemp) && !Double.isNaN(ytemp) &&
+							(xtemp != plot.valueCrossbars.x || ytemp != plot.valueCrossbars.y));
+					
 					if (positionOrSlopeChanged) {
 						plot.value = ytemp;
 						plot.valueCrossbars.x = xtemp;
 						plot.valueCrossbars.y = ytemp;
 						plot.xVar = data.getXColumnName();
-						plot.yVar = data.getYColumnName();
+						plot.yVar = data.getYColumnName();						
 					}
 				}
 				if (slopeVisible) {
-
+					
 					double xtemp = Double.NaN, ytemp = Double.NaN, slopetemp = Double.NaN;
 					if (measureData && j > 0 && j < data.getIndex() - 1 && !Double.isNaN(ypoints[j])) {
 						xtemp = xpoints[j];
@@ -3661,11 +3667,13 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 						double dx = 1 / plot.getXPixPerUnit();
 						slopetemp = (drawer.evaluate(x + dx) - drawer.evaluate(x - dx)) / (2 * dx);
 					}
-
-					positionOrSlopeChanged = positionOrSlopeChanged || (!Double.isNaN(xtemp) && !Double.isNaN(ytemp)
-							&& !Double.isNaN(slopetemp)
-							&& (xtemp != plot.slopeLine.x || ytemp != plot.slopeLine.y || slopetemp != plot.slope));
-
+					
+					positionOrSlopeChanged = positionOrSlopeChanged ||
+						(!Double.isNaN(xtemp) && !Double.isNaN(ytemp) && !Double.isNaN(slopetemp) &&
+						(xtemp != plot.slopeLine.x || 
+						ytemp != plot.slopeLine.y ||  
+						slopetemp != plot.slope));
+					
 					if (positionOrSlopeChanged) {
 						plot.slopeLine.x = xtemp;
 						plot.slopeLine.y = ytemp;
@@ -3673,14 +3681,15 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					}
 				}
 				plot.setMessage(plot.createMessage());
-
+				
 				if (positionOrSlopeChanged)
 					plot.repaint();
-			} else {
-				plot.slope = plot.value = Double.NaN;
+			}
+			else {
+				plot.slope = plot.value = Double.NaN;				
 			}
 		}
-
+		
 		/**
 		 * Fills the areaDataset with points whose x values are between the limit lines.
 		 */
@@ -4026,20 +4035,20 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					trueLimitColor = color.brighter().brighter().brighter();
 				}
 				Graphics2D g2 = (Graphics2D) g.create();
-
+				
 				// set this to current limit line position
 				int y0 = plot.getTopGutter();
 				int y1 = plot.getBounds().height - plot.getBottomGutter();
 				int x1 = plot.xToPix(x);
 				setLine(x1 + 1, y0, x1 + 1, y1);
-
+				
 				// draw limit line if adjusting
 				if (isAdjusting) {
 					g2.setColor(color);
 					g2.setStroke(stroke);
 					g2.draw(this);
 				}
-
+				
 				// draw truelimit line and set hitRect
 				x1 = plot.xToPix(trueLimit);
 				g2.setColor(trueLimitColor);
@@ -4632,7 +4641,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 //		return -1; // none found (should never get here)
 //}
 
-	/**
+/**
 	 * Far more efficient method of searching a sparse array. Just track the closest
 	 * point, running linearly through the array.
 	 * 
@@ -4750,9 +4759,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			// note: as of Dec 2014, no longer save ALL fitBuilder panels since most
 			// are for default or autoloaded functions
 			tab.getCurveFitter();
-			KnownFunction selectedFit = tab.curveFitter.getSelectedFit();
-			if (tab.dataTool.fitBuilder != null && selectedFit != null) {
-				String fitName = selectedFit.getName();
+			if (tab.dataTool.fitBuilder != null && tab.curveFitter.fit != null) {
+				String fitName = tab.curveFitter.fit.getName();
 				FitFunctionPanel panel = (FitFunctionPanel) tab.dataTool.fitBuilder.getPanel(fitName);
 				if (panel != null) {
 					ArrayList<FunctionPanel> fits = new ArrayList<FunctionPanel>();
@@ -4760,13 +4768,17 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					control.setValue("fits", fits); //$NON-NLS-1$
 				}
 				// save selected fit name
-				control.setValue("selected_fit", selectedFit.getName()); //$NON-NLS-1$
+				control.setValue("selected_fit", tab.curveFitter.fit.getName()); //$NON-NLS-1$
 			}
 			// save autofit status
 			control.setValue("autofit", tab.curveFitter.isAutoFit()); //$NON-NLS-1$
 			// save fit parameters
 //      if (!tab.curveFitter.autofitCheckBox.isSelected()) {
-			double[] params = tab.curveFitter.getParamValues();
+			double[] params = new double[tab.curveFitter.paramModel.getRowCount()];
+			for (int i = 0; i < params.length; i++) {
+				Double val = (Double) tab.curveFitter.paramModel.getValueAt(i, 2);
+				params[i] = val.doubleValue();
+			}
 			control.setValue("fit_parameters", params); //$NON-NLS-1$
 //      }
 			// save fit color
@@ -4902,7 +4914,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			tab.curveFitter.setColor(color);
 			// load fit visibility
 			if (control.getBoolean("fit_visible")) //$NON-NLS-1$
-				tab.showFitterAction.actionPerformed(null);
+			 tab.showFitterAction.actionPerformed(null);
 
 //      // don't load load props visibility: always visible!
 //      vis = control.getBoolean("props_visible"); //$NON-NLS-1$
@@ -4939,7 +4951,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			Runnable runner = new Runnable() {
 				@Override
 				public synchronized void run() {
-					Action a = tab.isFitterVisible() ? tab.showFitterAction : tab.hideFitterAction;
+					Action a = tab.isFitterVisible()? tab.showFitterAction: tab.hideFitterAction;
 					a.actionPerformed(null);
 					tab.propsAndStatsAction.actionPerformed(null);
 					tab.splitPanes[0].setDividerLocation(loc);
@@ -4964,15 +4976,17 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 	} // end Loader class
 
+	
+
 	/**
-	 * This Component has been detacched from its parent. Presumption here is that
-	 * it can be disposed.
+	 * This Component has been detacched from its parent. 
+	 * Presumption here is that it can be disposed. 
 	 */
-	@Override
+    @Override
 	public void removeNotify() {
-		super.removeNotify();
-		dispose();
-	}
+    	super.removeNotify();
+    	dispose();
+    }
 
 	public void dispose() {
 		System.out.println("DataToolTab.dispose");
@@ -4980,7 +4994,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			propsTable.dispose();
 		propsTable = null;
 	}
-
+	
 	@Override
 	public void finalize() {
 		OSPLog.finalized(this);

@@ -928,8 +928,9 @@ public class VideoPanel extends InteractivePanel implements PropertyChangeListen
 		
 		public Video finalizeClip() {
 			Video video = (clip == null ? null : clip.getVideo());
-			if (clip != null && video != null) {
-				if (video instanceof AsyncVideoI) {
+			// set video clip and finalize video if any
+			if (clip != null) {
+				if (video != null && video instanceof AsyncVideoI) {
 					clip.loader.finalizeLoading();
 				}
 				videoPanel.getPlayer().setVideoClip(clip);
