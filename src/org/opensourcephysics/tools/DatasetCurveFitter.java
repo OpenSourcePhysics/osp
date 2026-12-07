@@ -598,10 +598,12 @@ public class DatasetCurveFitter extends JPanel {
 			if (nothingToTest) {
 				setUncertainties(null);
 				gui.updateFitNothingToTest();
-				devSq = getDevSquared(true);
+				devSq = -1;
 			} else {
 				devSq = doTheFit();
 			}
+			if (devSq < 0)
+				devSq = getDevSquared(true);
 			setLinearCorrelation(null);
 			double rmsDev = (state.paramCount > x.length && guiAutoFit ? Double.NaN 
 					: Math.sqrt(devSq / x.length));
