@@ -42,7 +42,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.logging.Level;
 import java.util.zip.ZipEntry;
 
 import javax.swing.AbstractAction;
@@ -3501,15 +3500,6 @@ public class LibraryBrowser extends JPanel {
 
 		private class LibrarySearchWorker extends OSPRuntime.OSPWorker<LibraryTreeNode, Object> {
 			private String searchTerm;
-//    		private boolean useRPN = true;
-			private boolean doLog;
-
-//    		// static constants
-//    		private final static String AND = " AND "; //$NON-NLS-1$
-//    		private final static String OR = " OR "; //$NON-NLS-1$
-//    		private final static String OPENING = "("; //$NON-NLS-1$
-//    		private final static String CLOSING = ")"; //$NON-NLS-1$
-//
 
 			public LibrarySearchWorker(String searchTerm) {
 				this.searchTerm = searchTerm;
@@ -3546,17 +3536,13 @@ public class LibraryBrowser extends JPanel {
 				if (searchPhrase == null || searchPhrase.trim().equals("")) //$NON-NLS-1$
 					return null;
 
-				doLog = (OSPLog.getLevelValue() <= Level.FINER.intValue());
 				Set<LibraryResource> found = new HashSet<>();
-//    			if (useRPN) {
-				// rpnTokens are now set
 				RPN rpn = new RPN();
 				String err = rpn.parse(searchPhrase);
 				if (err != null) {
 					System.err.println(err);
 					return null;
 				}
-//    			}
 				for (LibraryResource target : searchTargets) {
 					if (target == null)
 						continue;
@@ -4014,212 +4000,6 @@ public class LibraryBrowser extends JPanel {
 				}
 			}
 
-//			@SuppressWarnings("null")
-//    		private Set<LibraryResource> processANDOR(String searchPhrase, LibraryCollection collection, boolean ) {
-//    			boolean haveAnd = searchPhrase.contains(AND);
-//    			boolean haveOr = searchPhrase.contains(OR);
-//    			if (!haveAnd && !haveOr) {
-//    			// just a phrase, no AND or OR
-//    				return searchCollectionText(searchPhrase, collection, justOne);
-//    			}
-//    			String[] toAND = (haveAnd ? searchPhrase.split(AND) : null);
-//    			String[] toOR = (haveOr ? searchPhrase.split(OR) : null);
-//    			if (!haveOr) {
-//    				Set<LibraryResource> results = processANDOR(toAND[0], collection, justOne);
-//    				if (doLog)
-//    					OSPLog.finer("AND '" + toAND[0] + "' (found: " + results.size() + ")"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-//    				for (int i = 1; i < toAND.length; i++) {
-//    					Set<LibraryResource> next = processANDOR(toAND[i], collection, justOne);
-//    					if (doLog)
-//    						OSPLog.finer("AND '" + toAND[i] + "' (found: " + results.size() + ")"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-//    					results = applyAND(results, next);
-//    				}
-//    				if (doLog)
-//    					OSPLog.finer("AND found: " + results.size()); //$NON-NLS-1$
-//    				return results;
-//    			} else if (!haveAnd) {
-//    				Set<LibraryResource> results = processANDOR(toOR[0], collection, justOne);
-//    				if (doLog)
-//    					OSPLog.finer("OR '" + toOR[0] + "' (found: " + results.size() + ")"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-//    				for (int i = 1; i < toOR.length; i++) {
-//    					Set<LibraryResource> next = processANDOR(toOR[i], collection, justOne);
-//    					if (doLog)
-//    						OSPLog.finer("OR '" + toOR[i] + "' (found: " + results.size() + ")"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-//    					results = applyOR(results, next);
-//    				}
-//    				if (doLog)
-//    					OSPLog.finer("OR found: " + results.size()); //$NON-NLS-1$
-//    				return results;
-//    			}
-//    			// haveAnd && haveOr
-//    			// apply operations in left-to-right order but give precedence to parentheses
-//    			String[] split = getNextSplit(searchPhrase);
-//    			Set<LibraryResource> results = processANDOR(split[0], collection, justOne);
-//    			while (split.length > 2) {
-//    				String operator = split[1];
-//    				String remainder = split[2];
-//    				split = getNextSplit(remainder);
-//    				Set<LibraryResource> next = processANDOR(split[0], collection, justOne);
-//    				if (operator.equals(AND)) {
-//    					results = applyAND(results, next);
-//    				} else if (operator.equals(OR)) {
-//    					results = applyOR(results, next);
-//    				}
-//    			}
-//    			return results;
-//    		}
-//
-//    		/**
-//    		 * Searches a LibraryResource for matches to a search phrase.
-//    		 * 
-//    		 * 
-//    		 * 
-//    		 * @param text the text to search for
-//    		 * @param record       the LibraryResource
-//    		 * @param justOne      true to return if any hit is found (always true)
-//    		 * @return a List of String[] {category where match found, value where match
-//    		 *         found}, or null if no match found
-//    		 *         
-//    		 */
-//    		protected List<String[]> searchResourceText(String text, LibraryResource record, boolean justOne) {
-//    			String toMatch = text.toLowerCase();
-//    			ArrayList<String[]> foundData = new ArrayList<>();
-//    			// search node name
-//    			String name = record.getName();
-//    			if (name.toLowerCase().contains(toMatch)) {
-//    				foundData.add(new String[] { "name", name }); //$NON-NLS-1$
-//    				if (justOne)
-//    					return foundData;
-//    			}
-//    			// search node type
-//    			String type = record.getType();
-//    			if (type.toLowerCase().contains(toMatch)) {
-//    				foundData.add(new String[] { "type", type }); //$NON-NLS-1$
-//    				if (justOne)
-//    					return foundData;
-//    			}
-//    			// search metadata
-//    			Set<Metadata> metadata = record.getMetadata();
-//    			if (metadata != null) {
-//    				for (Metadata next : metadata) {
-//    					String key = next.getData()[0];
-//    					String value = next.getData()[1];
-//    					if (value.toLowerCase().indexOf(toMatch) > -1) {
-//    						foundData.add(new String[] { key, value });
-//    						if (justOne)
-//    							return foundData;
-//    					}
-//    				}
-//    			}
-//    			return foundData.isEmpty() ? null : foundData;
-//    		}
-//
-//    		/**
-//    		 * Returns the phrase before the next AND or OR operator, the operator itself,
-//    		 * and the remainder of the phrase.
-//    		 *
-//    		 * @param phrase a search phrase
-//    		 * @return String[]
-//    		 */
-//    		protected String[] getNextSplit(String phrase) {
-//    			String[] and = phrase.split(AND, 2);
-//    			String[] or = phrase.split(OR, 2);
-//    			String[] open = phrase.split(Pattern.quote(OPENING), 2);
-//    			int which = and[0].length() <= or[0].length() ? and[0].length() <= open[0].length() ? 0 : 2
-//    					: or[0].length() <= open[0].length() ? 1 : 2;
-//    			if (which == 2 && open.length > 1) { // found opening parentheses
-//
-//    				// split remainder into parenthesis contents and remainder
-//    				String[] split = getParenthesisSplit(open[1]);
-//    				if (split.length == 1) {
-//    					return new String[] { split[0] };
-//    				}
-//    				int n = split[1].indexOf(AND);
-//    				int m = split[1].indexOf(OR);
-//    				if (n == -1 && m == -1) {
-//    					return new String[] { open[1] };
-//    				}
-//    				if (n > -1 && (m == -1 || n < m)) { // AND
-//    					return new String[] { split[0], AND, split[1].substring(n + AND.length()) };
-//    				}
-//    				if (m > -1 && (n == -1 || m < n)) { // OR
-//    					return new String[] { split[0], OR, split[1].substring(m + OR.length()) };
-//    				}
-//    			}
-//    			switch (which) {
-//    			case 0:
-//    				if (and.length == 1)
-//    					return new String[] { and[0] };
-//    				return new String[] { and[0], AND, and[1] };
-//    			case 1:
-//    				if (or.length == 1)
-//    					return new String[] { or[0] };
-//    				return new String[] { or[0], OR, or[1] };
-//    			}
-//    			return new String[] { phrase };
-//    		}
-//
-//    		/**
-//    		 * Returns the phrase enclosed in parentheses along with the remainder of a
-//    		 * phrase.
-//    		 *
-//    		 * @param phrase a phrase that starts immediately AFTER an opening parenthesis
-//    		 * @return String[] {the enclosed phrase, the remainder}
-//    		 */
-//    		private String[] getParenthesisSplit(String phrase) {
-//
-//    			int index = 1; // index of closing parenthesis
-//    			int n = 1; // number of unpaired opening parentheses
-//    			int opening = phrase.indexOf(OPENING, index);
-//    			int closing = phrase.indexOf(CLOSING, index);
-//    			while (n > 0) {
-//    				if (opening > -1 && opening < closing) {
-//    					n++;
-//    					index = opening + 1;
-//    					opening = phrase.indexOf(OPENING, index);
-//    				} else if (closing > -1) {
-//    					n--;
-//    					index = closing + 1;
-//    					closing = phrase.indexOf(CLOSING, index);
-//    				} else
-//    					return new String[] { phrase };
-//    			}
-//    			String token = phrase.substring(0, index - 1);
-//    			String remainder = phrase.substring(index);
-//    			return remainder.trim().equals("") ? new String[] { token } : new String[] { token, remainder }; //$NON-NLS-1$
-//    		}
-//
-//    		/**
-//    		 * Returns the resources that are contained in the keysets of both of two input
-//    		 * maps.
-//    		 * 
-//    		 * @param results1
-//    		 * @param results2
-//    		 * @return map of resources found in both keysets
-//    		 */
-//    		private Set<LibraryResource> applyAND(Set<LibraryResource> results1,
-//    				Set<LibraryResource> results2) {
-//    			Set<LibraryResource> result = new TreeSet<>(results1);
-//    			result.retainAll(results2);
-//    			return result;
-//    		}
-//
-//    		/**
-//    		 * Returns the resources that are contained in the keysets of either of two
-//    		 * input maps.
-//    		 * 
-//    		 * @param results1
-//    		 * @param results2
-//    		 * @return map of resources found in either keyset
-//    		 */
-//    		private Set<LibraryResource> applyOR(Set<LibraryResource> results1,
-//    				Set<LibraryResource> results2) {
-//    			Set<LibraryResource> result = new TreeSet<>(results1);
-//    			result.addAll(results2);
-//    			return result;
-//    		}
-//
-//
 		}
 
 		/**
@@ -4263,11 +4043,10 @@ public class LibraryBrowser extends JPanel {
 					if (!control.failedToRead() && LibraryResource.class.isAssignableFrom(control.getObjectClass())) {
 						LibraryCollection collection = (LibraryCollection) control.loadObject(null);
 						collection.collectionPath = path;
-						workerManager.addSearchResource(collection);
+						addSearchResource(collection);
 					}
 				}
 			}
-
 		}
 
 		public boolean checkResourceAvailableAsycWorker(LibraryTreeNode node, String path, boolean isCollection) {
@@ -4290,6 +4069,7 @@ public class LibraryBrowser extends JPanel {
 		 * Adds a searchable collection to the search resource map.
 		 */
 		private void addSearchResource(LibraryResource resource) {
+
 			if (searchResourceMap == null)
 				searchResourceMap = new HashMap<>();
 			String s = resource.collectionPath;
