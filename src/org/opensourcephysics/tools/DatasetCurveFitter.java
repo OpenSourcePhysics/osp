@@ -153,7 +153,7 @@ import org.opensourcephysics.numerics.MultiVarFunction;
 @SuppressWarnings("serial")
 public class DatasetCurveFitter extends JPanel {
 
-	private static boolean testing = false;
+	private static boolean testing = true;
 	
 	public static final String PROPERTY_DATASETCURVEFITTER_CHANGED = "changed";
 	public static final String PROPERTY_DATASETCURVEFITTER_DRAWER = "drawer";
@@ -1061,7 +1061,7 @@ public class DatasetCurveFitter extends JPanel {
 				}
 			}
 			results.add(0, sigmas);
-			if (testing) {
+			if (true) {
 				for (int i = 0; i < results.size(); i++)
 					System.out.println(Arrays.toString(results.get(i)));
 
@@ -2069,6 +2069,10 @@ public class DatasetCurveFitter extends JPanel {
 		}
 
 		@Override
+		public void setText(String s) {
+			super.setText(s);
+		}
+		@Override
 		public void applyPattern(String pattern) {
 			super.applyPattern(pattern);
 		}
@@ -2532,7 +2536,10 @@ public class DatasetCurveFitter extends JPanel {
 						tooltip = ToolsRes.getString("DatasetCurveFitter.SE.Name") + " "
 								+ ToolsRes.getString("DatasetCurveFitter.SE.Unknown"); //$NON-NLS-1$ //$NON-NLS-2$
 				}
-				setText(isApplicable() ? uncert != null ? uncert[0] : format.format(value) : "     ---------------");
+				String s = isApplicable() ? uncert != null ? uncert[0] : format.format(value) : "     ---------------";
+				if (s.endsWith("E0"))
+					s = s.substring(0, s.length() - 2);
+				setText(s);
 			}
 			setToolTipText(tooltip);
 			return this;
