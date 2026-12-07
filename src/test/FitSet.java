@@ -28,10 +28,8 @@ class FitSet {
 	public static void showLevels(List<List<BitSet>> levels) {
 		for (int i = 0; i < levels.size(); i++) {
 			List<BitSet> set = levels.get(i);
-			int j = 0;
-			for (BitSet fit : set) {
-				System.out.println(i + " " + j + " " + strof(fit));
-				j++;
+			for (int j = 0; j < set.size(); j++) {
+				System.out.println(i + " " + j + " " + strof(set.get(j)));
 			}
 			System.out.println();
 		}
