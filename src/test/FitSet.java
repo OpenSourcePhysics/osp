@@ -2,7 +2,6 @@ package test;
 
 import java.util.ArrayList;
 import java.util.BitSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -16,7 +15,7 @@ class FitSet extends BitSet implements Comparable<FitSet> {
 
 	@Override
 	public int compareTo(FitSet o) {
-		return (strof().compareTo(o.strof()));
+		return (Byte.compare(toByteArray()[0], o.toByteArray()[0]));
 	}
 
 	private static List<Set<FitSet>> getLevelSets(int n) {
