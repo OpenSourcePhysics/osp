@@ -1711,7 +1711,7 @@ public class DatasetCurveFitter extends JPanel {
 			double prevDevSq = getDevSquared();
 			// autofit if checkbox is selected
 			if (isAutoFit && !Double.isNaN(prevDevSq)) {
-				devSq = fitData(prevDevSq);
+				devSq = fitData(prevDevSq, true);
 				if (!isTest) {
 					// fit is not a test function
 					if (isAutoFit) {
@@ -1727,10 +1727,10 @@ public class DatasetCurveFitter extends JPanel {
 			return devSq;
 		}
 
-		private double fitData(double prevDevSq) {
+		private double fitData(double prevDevSq, boolean allowPoly) {
 			double devSq = -1;
 			// if any parameters are fixed
-			KnownPolynomial poly = state.getPolynomial();
+			KnownPolynomial poly = (allowPoly ? state.getPolynomial() : null);
 			if (poly != null) {
 				// this will set the state dvalues but not the state values
 				poly.fitData(x, y);
@@ -2128,6 +2128,7 @@ public class DatasetCurveFitter extends JPanel {
 					continue;
 				}
 
+				double prevDevSq = getDevSquared();
 				double val = state.values[i];
 				double delta = (Math.abs(val) + 1.0) / 1e5; // step sizes for the finite differences
 				double chiSq = 0; // sum of both shifted-parameter chi squared values
@@ -2144,15 +2145,12 @@ public class DatasetCurveFitter extends JPanel {
 					for (int j = 0; j < 2; j++) {
 						double paramVal = j == 0 ? val - delta : val + delta;
 						// get test function with a fixed parameter
-
 						// fit the test function to minimize its chi squared
 						state.save();
-						state.uf.setPolynomialEnabled(false);
 						state.fixValue(i, paramVal);
-						doTheFit(true);
+						fitData(prevDevSq, false);
 						// add chi squared of test function
 						chiSq += getChiSquared();
-						state.uf.setPolynomialEnabled(true);
 						state.restore();
 					}
 					twiceDeltaChiSq = chiSq - 2 * minChiSquared;
@@ -2169,7 +2167,8 @@ public class DatasetCurveFitter extends JPanel {
 						state.save();
 						state.fixValue(i, paramVal);
 						// fit the test function to minimize its chi squared
-						doTheFit(true);
+						// autofit if checkbox is selected
+						fitData(prevDevSq, false);
 						// save array of test fit parameters for drawer
 						testParams[j] = new double[allParamCount];
 						for (int k = 0; k < allParamCount; k++) {
