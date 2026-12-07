@@ -32,6 +32,7 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
 import java.util.EventObject;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
@@ -153,8 +154,8 @@ import org.opensourcephysics.numerics.MultiVarFunction;
 @SuppressWarnings("serial")
 public class DatasetCurveFitter extends JPanel {
 
-	private static boolean testing = true;
-	
+	private static boolean testing = false;
+
 	public static final String PROPERTY_DATASETCURVEFITTER_CHANGED = "changed";
 	public static final String PROPERTY_DATASETCURVEFITTER_DRAWER = "drawer";
 	public static final String PROPERTY_DATASETCURVEFITTER_FIT = "fit";
@@ -344,7 +345,9 @@ public class DatasetCurveFitter extends JPanel {
 		/**
 		 * passed from the GUI
 		 */
-		final private boolean isAutoFit;
+		final private boolean guiAutoFit;
+		final private HashMap<UserFunction, Fitter.FitState> fixedParams = new HashMap<>();
+		final private DVal[] guiDVals;
 
 		/**
 		 * The only constructor, private to DatasetCurveFitter.java
@@ -355,7 +358,8 @@ public class DatasetCurveFitter extends JPanel {
 		 */
 		private Fitter(DatasetCurveFitter datasetCurveFitter, KnownFunction f) {
 			gui = datasetCurveFitter;
-			isAutoFit = gui.autofit;
+			guiDVals = f.getDVals();
+			guiAutoFit = gui.autofit;
 			fit = (f instanceof KnownPolynomial ? UserFunction.wrapPolynomial((KnownPolynomial) f) : (UserFunction) f);
 			initialState = state = new FitState(fit, gui.getUserFixedParams());
 		}
@@ -601,25 +605,23 @@ public class DatasetCurveFitter extends JPanel {
 		private double fitFromGUI(double[] x, double[] y, boolean isAutofitAction) {
 			this.x = x;
 			this.y = y;
-			boolean isTest = (state != null && state != initialState);
-			if (isAutofitAction || !isTest) {
+			if (isAutofitAction) {
 				initializeState();
 			}
 
 			// see if all parameters are fixed--no fitting possible!
 			boolean nothingToTest = (state.dim == 0);
-			double devSq = -1;
+			double devSq;
 			if (nothingToTest) {
 				setUncertainties(null);
 				gui.updateFitNothingToTest();
+				devSq = getDevSquared(true);
 			} else {
-				devSq = doTheFit(isTest);
+				devSq = doTheFit();
 			}
 			setLinearCorrelation(null);
-			if (devSq < 0) {
-				devSq = getDevSquared(true);
-			}
-			double rmsDev = fit.getParameterCount() > x.length && isAutoFit ? Double.NaN : Math.sqrt(devSq / x.length);
+			double rmsDev = (state.paramCount > x.length && guiAutoFit ? Double.NaN 
+					: Math.sqrt(devSq / x.length));
 			if (Double.isNaN(rmsDev))
 				setUncertainties(null);
 			return rmsDev;
@@ -662,7 +664,7 @@ public class DatasetCurveFitter extends JPanel {
 			if (scratchParams != null) {
 				for (int i = 0; i < scratchParams.length; i++) {
 					if (!state.bsFixed.get(i))
-						fit.setParameterValue(i, scratchParams[i]);
+						state.setValue(i, scratchParams[i]);
 				}
 			}
 		}
@@ -674,25 +676,21 @@ public class DatasetCurveFitter extends JPanel {
 		 * 
 		 * @return square of the deviation, or -1 if not completed.
 		 */
-		private double doTheFit(boolean isTest) {
+		private double doTheFit() {
 			double devSq = -1;
 			// get deviation before fitting
-			double prevDevSq = getDevSquared(true);
+			double prevDevSq = getDevSquared(false);
 			// autofit if checkbox is selected
-			if (isAutoFit && !Double.isNaN(prevDevSq)) {
+			if (guiAutoFit && !Double.isNaN(prevDevSq)) {
 				devSq = fitData(prevDevSq);
-				if (!isTest) {
-					// fit is not a test function
-					if (isAutoFit) {
-						setUncertainties(getUncertainties());
-					} else {
-						setUncertainties(null);
-					}
+				// fit is not a test function
+				if (guiAutoFit) {
+					setUncertainties(getUncertainties());
+				} else {
+					setUncertainties(null);
 				}
-				gui.refreshGUI(isTest);
+				gui.refreshGUIFromFit();
 			}
-			// set the parameter values of original fit to those of testFit
-			initialState.updateUserFunction(state);
 			return devSq;
 		}
 
@@ -700,20 +698,21 @@ public class DatasetCurveFitter extends JPanel {
 		 * The core GUI-free fitting method. Called by doTheFit() and
 		 * getUncertainties().
 		 * 
-		 * @param prevDevSq
+		 * @param prevDevSq optional; -1 if unknown
 		 * @param allowPoly
 		 * @return
 		 */
 		private double fitData(double prevDevSq) {
-			double devSq = -1;
+			double devSq;
 			// if any parameters are fixed
 			KnownPolynomial poly = (state.hasFixedParameters() ? null : state.getPolynomial());
 			if (poly != null) {
 				// this will set the state dvalues but not the state values
 				poly.fitData(x, y);
 				state.updateValues();
+				devSq = getDevSquared(false);
 			} else {
-				devSq = hessianMinimize(x, y, prevDevSq, minFunc);
+				devSq = hessianMinimize(x, y, minFunc, prevDevSq);
 			}
 			return devSq;
 		}
@@ -726,32 +725,35 @@ public class DatasetCurveFitter extends JPanel {
 		 * @param prevDevSq initial square of the deviation, calculated after setting a
 		 *                  fixed test parameter
 		 * @param minFunc
+		 * @param prevDevSq
 		 * @return square of deviation
 		 */
-		private double hessianMinimize(double[] x, double[] y, double prevDevSq, MultiVarFunction minFunc) {
-			double devSq = 0;
-			double[] prevParams = null;
+		private double hessianMinimize(double[] x, double[] y, MultiVarFunction minFunc, double prevDevSq) {
+			double devSq = -1;
+			if (prevDevSq == -1)
+				prevDevSq = getDevSquared(false);
 			double[] unfixedParams = state.getUnfixedParameters();
 			// can't autofit if no parameters or data length < parameter count
-			if (unfixedParams.length > 0 && unfixedParams.length <= x.length && unfixedParams.length <= y.length) {
-				prevParams = new double[unfixedParams.length];
-				System.arraycopy(unfixedParams, 0, prevParams, 0, unfixedParams.length);
-				double tol = 1.0E-6;
-				int iterations = 20;
-				hessian.minimize(minFunc, unfixedParams, iterations, tol);
-				// get deviation after minimizing
-				devSq = getDevSquared(true);
-				// restore parameters and try Levenberg-Marquardt if Hessian fit is worse
-				if (devSq > prevDevSq) {
-					state.setUnfixedParameterValues(prevParams);
-					if (!(levmar.minimize(minFunc, unfixedParams, iterations, tol)))
-						return prevDevSq;
-					devSq = getDevSquared(true);
-				}
-				// restore parameters and deviation if new fit is worse
-				if (devSq > prevDevSq) {
-					state.setUnfixedParameterValues(prevParams);
+			if (unfixedParams.length == 0 || unfixedParams.length > x.length || unfixedParams.length > y.length) {
+				return prevDevSq;
+			}
+			double[] inputParams = new double[unfixedParams.length];
+			System.arraycopy(unfixedParams, 0, inputParams, 0, unfixedParams.length);
+			double tol = 1.0E-6;
+			int iterations = 20;
+			// note: these functions may change inputParams
+			hessian.minimize(minFunc, unfixedParams, iterations, tol);
+			// get deviation after minimizing
+			devSq = getDevSquared(false);
+			// restore parameters and try Levenberg-Marquardt if Hessian fit is worse
+			if (devSq > prevDevSq) {
+				devSq = prevDevSq;
+				state.setUnfixedParameterValues(unfixedParams);
+				System.arraycopy(unfixedParams, 0, inputParams, 0, unfixedParams.length);
+				if (!levmar.minimize(minFunc, inputParams, iterations, tol)
+						|| (devSq = getDevSquared(false)) > prevDevSq) {
 					devSq = prevDevSq;
+					state.setUnfixedParameterValues(unfixedParams);
 				}
 			}
 			return devSq;
@@ -993,7 +995,7 @@ public class DatasetCurveFitter extends JPanel {
 		 * @return the estimated uncertainty in the parameter
 		 */
 		public double getUncertainty(int paramIndex) {
-			if (uncertainties != null && paramIndex < uncertainties.length && isAutoFit) {
+			if (uncertainties != null && paramIndex < uncertainties.length && guiAutoFit) {
 				return uncertainties[paramIndex];
 			}
 			return Double.NaN;
@@ -1061,7 +1063,7 @@ public class DatasetCurveFitter extends JPanel {
 				}
 			}
 			results.add(0, sigmas);
-			if (true) {
+			if (testing) {
 				for (int i = 0; i < results.size(); i++)
 					System.out.println(Arrays.toString(results.get(i)));
 
@@ -1088,7 +1090,7 @@ public class DatasetCurveFitter extends JPanel {
 				// ........... fixed the specified parameter
 				state.fixValue(i, paramVal);
 				// ........... fit the function to minimize its chi squared
-				fitData(getDevSquared(false));
+				fitData(-1);
 				// ........... add chi squared of test function
 				chiSq += getChiSquared();
 				// ........... restore the state
@@ -1151,7 +1153,7 @@ public class DatasetCurveFitter extends JPanel {
 		 * @return chi squared
 		 */
 		private double getChiSquared() {
-			return getDevSquared(true) / sigma_y_squared;
+			return getDevSquared(false) / sigma_y_squared;
 		}
 
 		/**
@@ -2072,6 +2074,7 @@ public class DatasetCurveFitter extends JPanel {
 		public void setText(String s) {
 			super.setText(s);
 		}
+
 		@Override
 		public void applyPattern(String pattern) {
 			super.applyPattern(pattern);
@@ -2207,8 +2210,8 @@ public class DatasetCurveFitter extends JPanel {
 			tab.plot.refreshArea();
 	}
 
-	private void refreshGUI(boolean isTest) {
-		if (!isTest && tab != null)
+	private void refreshGUIFromFit() {
+		if (tab != null)
 			tab.refreshPlot();
 		drawer.functionChanged = true;
 		paramTable.repaint();
@@ -2282,7 +2285,7 @@ public class DatasetCurveFitter extends JPanel {
 			double[] y = dataset.getValidYPoints();
 			if (x.length > 0 && y.length > 0) {
 				fitter = new Fitter(this, selectedFit);
-				rms = fitter.fitFromGUI(x, y, isAutoFitAction);
+				rms = fitter.fitFromGUI(x, y, isAutoFitAction || isAutoFit());
 			}
 		}
 		postFitupdateGUI(rms, isAutoFitAction);
