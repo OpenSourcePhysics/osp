@@ -4,8 +4,14 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 
+/**
+ * Test to generate all required fixed parameters for a given number of parameters,
+ * sorted by bit count.
+ * 
+ * @author Bob Hanson
+ *
+ */
 class FitSet {
-	
 	
 	private static List<List<BitSet>> getLevelSets(int n) {
 		int top = (1 << n) - 1;
