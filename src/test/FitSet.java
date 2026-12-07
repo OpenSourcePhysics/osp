@@ -39,7 +39,11 @@ class FitSet extends BitSet implements Comparable<FitSet> {
 	public static void main(String[] args) {
 		int n = 4;
 		List<Set<FitSet>> levels = FitSet.getLevelSets(n);
-		for (int i = 0; i < n; i++) {
+		FitSet.showLevels(levels);
+	}
+
+	private static void showLevels(List<Set<FitSet>> levels) {
+		for (int i = 0; i < levels.size(); i++) {
 			Set<FitSet> set = levels.get(i);
 			int j = 0;
 			for (FitSet fit : set) {
@@ -57,7 +61,5 @@ class FitSet extends BitSet implements Comparable<FitSet> {
 			levels.add(new TreeSet<>());
 		createList(bs, n, levels);
 		return levels;
-
-		
 	}
 }
