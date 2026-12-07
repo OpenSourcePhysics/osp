@@ -1649,7 +1649,7 @@ public class DatasetCurveFitter extends JPanel {
 			}
 			setLinearCorrelation(null);
 			if (devSq < 0) {
-				devSq = getDevSquared();
+				devSq = getDevSquared(true);
 			}
 			double rmsDev = fit.getParameterCount() > x.length && isAutoFit ? Double.NaN : Math.sqrt(devSq / x.length);
 			if (Double.isNaN(rmsDev))
@@ -1708,7 +1708,7 @@ public class DatasetCurveFitter extends JPanel {
 		private double doTheFit(boolean isTest) {
 			double devSq = -1;
 			// get deviation before fitting
-			double prevDevSq = getDevSquared();
+			double prevDevSq = getDevSquared(true);
 			// autofit if checkbox is selected
 			if (isAutoFit && !Double.isNaN(prevDevSq)) {
 				devSq = fitData(prevDevSq, true);
@@ -1763,13 +1763,13 @@ public class DatasetCurveFitter extends JPanel {
 				int iterations = 20;
 				hessian.minimize(minFunc, unfixedParams, iterations, tol);
 				// get deviation after minimizing
-				devSq = getDevSquared();
+				devSq = getDevSquared(true);
 				// restore parameters and try Levenberg-Marquardt if Hessian fit is worse
 				if (devSq > prevDevSq) {
 					state.setUnfixedParameterValues(prevParams);
 					if (!(levmar.minimize(minFunc, unfixedParams, iterations, tol)))
 						return prevDevSq;
-					devSq = getDevSquared();
+					devSq = getDevSquared(true);
 				}
 				// restore parameters and deviation if new fit is worse
 				if (devSq > prevDevSq) {
@@ -2111,8 +2111,12 @@ public class DatasetCurveFitter extends JPanel {
 				return null;
 			ArrayList<double[]> results = new ArrayList<double[]>();
 
-			double minChiSquared = calibrateChiSquared();
-
+			
+			// set sigma so that chi squared is x.length - paramCount
+			int paramCount = state.getUnfixedParameterCount();
+			double minChiSquared = x.length - paramCount;	
+			sigma_y_squared = getChiSquared() / minChiSquared;
+	
 			int allParamCount = state.paramCount;
 			int[] fittedParamIndex = new int[allParamCount];
 			for (int i = 0; i < allParamCount; i++) {
@@ -2127,13 +2131,10 @@ public class DatasetCurveFitter extends JPanel {
 					sigmas[i] = Double.NaN;
 					continue;
 				}
-
-				double prevDevSq = getDevSquared();
 				double val = state.values[i];
 				double delta = (Math.abs(val) + 1.0) / 1e5; // step sizes for the finite differences
 				double chiSq = 0; // sum of both shifted-parameter chi squared values
 				double twiceDeltaChiSq = 0;
-				double[][] testParams = new double[2][];
 				int tries = 0;
 				while ((twiceDeltaChiSq < 0.001 || twiceDeltaChiSq > 2) && tries < 10) {
 					// adjust delta if needed
@@ -2142,45 +2143,45 @@ public class DatasetCurveFitter extends JPanel {
 					else if (twiceDeltaChiSq > 2)
 						delta /= 10;
 					chiSq = 0;
-					for (int j = 0; j < 2; j++) {
-						double paramVal = j == 0 ? val - delta : val + delta;
-						// get test function with a fixed parameter
-						// fit the test function to minimize its chi squared
-						state.save();
-						state.fixValue(i, paramVal);
-						fitData(prevDevSq, false);
-						// add chi squared of test function
-						chiSq += getChiSquared();
-						state.restore();
-					}
+					chiSq += runUncertaintyCheck(i, val, delta, null);
 					twiceDeltaChiSq = chiSq - 2 * minChiSquared;
 					tries++;
 				}
-				if (twiceDeltaChiSq > 0) { // success: positive curvature so can determine sigma
+				if (twiceDeltaChiSq > 0) { 
+					// success: positive curvature so can determine sigma
 					// use eqn 8.13 in Data Reduction and Error Analysis For the Physical Sciences
 					sigmas[i] = delta * Math.sqrt(2 / twiceDeltaChiSq);
-
-					// offset fixed parameter by +/- sigma and save test parameters for drawer
-					for (int j = 0; j < 2; j++) {
-						double paramVal = j == 0 ? val - sigmas[i] : val + sigmas[i];
-						// get test function from fitted function with fixed parameter
-						state.save();
-						state.fixValue(i, paramVal);
-						// fit the test function to minimize its chi squared
-						// autofit if checkbox is selected
-						fitData(prevDevSq, false);
-						// save array of test fit parameters for drawer
-						testParams[j] = new double[allParamCount];
-						for (int k = 0; k < allParamCount; k++) {
-							testParams[j][k] = state.values[k];
-						}
-						state.restore();
-						results.add(testParams[j]);
-					}
+					runUncertaintyCheck(i, val, delta, results);
 				}
 			}
 			results.add(0, sigmas);
 			return results.toArray(new double[results.size()][]);
+		}
+
+		private double runUncertaintyCheck(int i, double val, double delta, ArrayList<double[]> results) {
+			// offset fixed parameter by +/- sigma and save test parameters for drawer
+			double chiSq = 0;
+			for (int j = 0; j < 2; j++) {
+				double paramVal = j == 0 ? val - delta : val + delta;
+				// get test function with a fixed parameter
+				// fit the test function to minimize its chi squared
+				double d2 = getDevSquared(false);
+				state.save();
+				state.fixValue(i, paramVal);
+				fitData(d2, false);
+				// add chi squared of test function
+				chiSq += getChiSquared();
+				if (results != null) {
+					// save array of test fit parameters for drawer
+					double[] testParams = new double[state.paramCount];
+					for (int k = state.paramCount; --k >= 0;) {
+						testParams[k] = state.values[k];
+					}
+					results.add(testParams);
+				}
+				state.restore();
+			}
+			return chiSq;
 		}
 
 		/**
@@ -2195,13 +2196,14 @@ public class DatasetCurveFitter extends JPanel {
 
 		/**
 		 * Gets the total deviation squared between function and data
-		 * 
+		 * @param doNotify TODO
 		 * @param f a Function
 		 * @param x the x data
 		 * @param y the y data
+		 * 
 		 * @return sum of squares of deviations
 		 */
-		private double getDevSquared() {
+		private double getDevSquared(boolean doNotify) {
 			fitEvaluatedToNaN = false;
 			double total = 0;
 			for (int i = 0; i < x.length; i++) {
@@ -2213,24 +2215,10 @@ public class DatasetCurveFitter extends JPanel {
 				double dev = (next - y[i]);
 				total += dev * dev;
 			}
-			gui.notifyFitStatus(fitEvaluatedToNaN);
+			if (doNotify) {
+				gui.notifyFitStatus(fitEvaluatedToNaN);
+			}
 			return fitEvaluatedToNaN ? Double.NaN : total;
-		}
-
-		/**
-		 * Calibrates chi squared to (x.length - paramCount) for a function & data.
-		 * 
-		 * @param f a KnownFunction
-		 * @param x the x data
-		 * @param y the y data
-		 * 
-		 * @return calibrated chi squared = x.length - paramCount
-		 */
-		private double calibrateChiSquared() {
-			int paramCount = state.getUnfixedParameterCount();
-			// set sigma so that chi squared is x.length - paramCount
-			sigma_y_squared = getDevSquared() / (x.length - paramCount);
-			return x.length - paramCount;
 		}
 
 		/**
@@ -2242,7 +2230,7 @@ public class DatasetCurveFitter extends JPanel {
 		 * @return chi squared
 		 */
 		private double getChiSquared() {
-			return getDevSquared() / sigma_y_squared;
+			return getDevSquared(true) / sigma_y_squared;
 		}
 
 		/**
