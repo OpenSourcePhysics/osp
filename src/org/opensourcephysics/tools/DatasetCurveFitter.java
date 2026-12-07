@@ -32,7 +32,6 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
 import java.util.EventObject;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
@@ -322,8 +321,6 @@ public class DatasetCurveFitter extends JPanel {
 		final private DatasetCurveFitter gui;
 		final private UserFunction fit;
 
-		final private FitState initialState;
-
 		private double correlation = Double.NaN;
 		private double[] uncertainties = new double[2];
 		private boolean fitEvaluatedToNaN = false;
@@ -346,8 +343,6 @@ public class DatasetCurveFitter extends JPanel {
 		 * passed from the GUI
 		 */
 		final private boolean guiAutoFit;
-		final private HashMap<UserFunction, Fitter.FitState> fixedParams = new HashMap<>();
-		final private DVal[] guiDVals;
 
 		/**
 		 * The only constructor, private to DatasetCurveFitter.java
@@ -358,10 +353,9 @@ public class DatasetCurveFitter extends JPanel {
 		 */
 		private Fitter(DatasetCurveFitter datasetCurveFitter, KnownFunction f) {
 			gui = datasetCurveFitter;
-			guiDVals = f.getDVals();
 			guiAutoFit = gui.autofit;
 			fit = (f instanceof KnownPolynomial ? UserFunction.wrapPolynomial((KnownPolynomial) f) : (UserFunction) f);
-			initialState = state = new FitState(fit, gui.getUserFixedParams());
+			state = new FitState(fit, gui.getUserFixedParams());
 		}
 
 		/**
@@ -535,17 +529,6 @@ public class DatasetCurveFitter extends JPanel {
 				for (int i = paramCount; --i >= 0;)
 					params[i].value = values[i];
 				uf.updatePolynomial(false);
-			}
-
-			/**
-			 * Update a the UserFunction from another state; probably not necessary.
-			 * 
-			 * @param state
-			 */
-			public void updateUserFunction(FitState state) {
-				if (state != this)
-					for (int i = paramCount; --i >= 0;)
-						setValue(i, state.values[i]);
 			}
 
 			/**
