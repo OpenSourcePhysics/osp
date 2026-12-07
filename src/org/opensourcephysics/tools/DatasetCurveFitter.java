@@ -1070,7 +1070,7 @@ public class DatasetCurveFitter extends JPanel {
 				double paramVal = j == 0 ? val - delta : val + delta;
 				// ........... save the state
 				state.save();
-				// ........... fixed the specified parameter
+				// ........... fix the specified parameter
 				state.fixValue(i, paramVal);
 				// ........... fit the function to minimize its chi squared
 				fitData(-1);
