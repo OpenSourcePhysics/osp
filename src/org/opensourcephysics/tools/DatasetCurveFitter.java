@@ -1031,7 +1031,7 @@ public class DatasetCurveFitter extends JPanel {
 				}
 			}
 			results.add(0, sigmas);
-			if (true || testing) {
+			if (testing) {
 				for (int i = 0; i < results.size(); i++)
 					System.err.println(Arrays.toString(results.get(i)));
 
