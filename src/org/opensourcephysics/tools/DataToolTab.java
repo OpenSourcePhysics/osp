@@ -2947,7 +2947,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			plot.setAxisLabels(xLabel, yLabel);
 
 			// construct equation string
-			if (curveFitter.selectedFit != null) {
+			KnownFunction selectedFit = curveFitter.getSelectedFit();
+			if (selectedFit != null) {
 				String depVar = TeXParser.removeSubscripting(workingData.getColumnName(1));
 				String indepVar = TeXParser.removeSubscripting(workingData.getColumnName(0));
 				if (originShiftEnabled) {
@@ -2955,9 +2956,9 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					indepVar += DataTable.SHIFTED;
 				}
 				curveFitter.setText(depVar + " = " + //$NON-NLS-1$
-						(curveFitter.selectedFit instanceof UserFunction
-								? ((UserFunction) curveFitter.selectedFit).getFullExpression(new String[] { indepVar })
-								: curveFitter.selectedFit.getExpression(indepVar)));
+						(selectedFit instanceof UserFunction
+								? ((UserFunction) selectedFit).getFullExpression(new String[] { indepVar })
+								: selectedFit.getExpression(indepVar)));
 			}
 		} else { // working data is null
 			plot.setXLabel(""); //$NON-NLS-1$
@@ -4749,8 +4750,9 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			// note: as of Dec 2014, no longer save ALL fitBuilder panels since most
 			// are for default or autoloaded functions
 			tab.getCurveFitter();
-			if (tab.dataTool.fitBuilder != null && tab.curveFitter.selectedFit != null) {
-				String fitName = tab.curveFitter.selectedFit.getName();
+			KnownFunction selectedFit = tab.curveFitter.getSelectedFit();
+			if (tab.dataTool.fitBuilder != null && selectedFit != null) {
+				String fitName = selectedFit.getName();
 				FitFunctionPanel panel = (FitFunctionPanel) tab.dataTool.fitBuilder.getPanel(fitName);
 				if (panel != null) {
 					ArrayList<FunctionPanel> fits = new ArrayList<FunctionPanel>();
@@ -4758,7 +4760,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					control.setValue("fits", fits); //$NON-NLS-1$
 				}
 				// save selected fit name
-				control.setValue("selected_fit", tab.curveFitter.selectedFit.getName()); //$NON-NLS-1$
+				control.setValue("selected_fit", selectedFit.getName()); //$NON-NLS-1$
 			}
 			// save autofit status
 			control.setValue("autofit", tab.curveFitter.isAutoFit()); //$NON-NLS-1$
