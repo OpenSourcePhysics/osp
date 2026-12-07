@@ -32,7 +32,6 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
 import java.util.EventObject;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
@@ -129,15 +128,16 @@ import org.opensourcephysics.numerics.MultiVarFunction;
  * void updateValues()
  * 
  * Thus, all we are doing here is modifying the state of the UserFunction used
- * for fitting. This simplifies the objective considerably. To "fix" a parameter, 
- * we simply set that parameter to a fixed value and mark that parameter with a 
- * BitSet FitState.bsFixed. The free dimension FitState.dim is then just 
+ * for fitting. This simplifies the objective considerably. To "fix" a
+ * parameter, we simply set that parameter to a fixed value and mark that
+ * parameter with a BitSet FitState.bsFixed. The free dimension FitState.dim is
+ * then just
  * 
  * dim = FitState.paramCount - FitState.bsFixed.cardinality()
  * 
- * When we modify just the unfixed values, say the first and the third, with [b, c],
- * all we are doing is copying that array into the DVal[i].value field, skipping the 
- * BitSet value array indices that are fixed. 
+ * When we modify just the unfixed values, say the first and the third, with [b,
+ * c], all we are doing is copying that array into the DVal[i].value field,
+ * skipping the BitSet value array indices that are fixed.
  * 
  * Using DVal objects to hold variable and parameter information in
  * UserFunction, we can avoid the need to do multiple parsing of String
@@ -153,6 +153,8 @@ import org.opensourcephysics.numerics.MultiVarFunction;
 @SuppressWarnings("serial")
 public class DatasetCurveFitter extends JPanel {
 
+	private static boolean testing = false;
+	
 	public static final String PROPERTY_DATASETCURVEFITTER_CHANGED = "changed";
 	public static final String PROPERTY_DATASETCURVEFITTER_DRAWER = "drawer";
 	public static final String PROPERTY_DATASETCURVEFITTER_FIT = "fit";
@@ -300,48 +302,40 @@ public class DatasetCurveFitter extends JPanel {
 	}
 
 	/**
-	 * A class to handle all fitting. A single "selectedFit" UserFuction or KnownPolynomial 
-	 * is the starting point.
+	 * A class to handle all fitting. A single "selectedFit" UserFuction or
+	 * KnownPolynomial is the starting point.
 	 * 
-	 * @author hanso
+	 * @author Bob Hanson
 	 *
 	 */
 	private static class Fitter {
 
 		final private static HessianMinimize hessian = new HessianMinimize();
 		final private static LevenbergMarquardt levmar = new LevenbergMarquardt();
-		//final private ArrayList<FitState> testStates = new ArrayList<FitState>();
 
 		/**
 		 * only used within Hessianminimize
 		 */
 		final private MinimizeUserFunction minFunc = new MinimizeUserFunction();
-		
-		/**
-		 * currently not used, but may be used for level-based fitting
-		 * 
-		 */
-		final private HashMap<UserFunction, FitState> fixedParams = new HashMap<>();
 
 		final private DatasetCurveFitter gui;
 		final private UserFunction fit;
 
 		final private FitState initialState;
 
-
 		private double correlation = Double.NaN;
 		private double[] uncertainties = new double[2];
 		private boolean fitEvaluatedToNaN = false;
 		/**
-		 *  an estimate of the SD in the y deviations from the fit
+		 * an estimate of the SD in the y deviations from the fit
 		 */
-		private double sigma_y_squared = 1; 
+		private double sigma_y_squared = 1;
 
 		/**
 		 * the working state
 		 */
 		private FitState state;
-		
+
 		/**
 		 * the curve
 		 */
@@ -351,7 +345,6 @@ public class DatasetCurveFitter extends JPanel {
 		 * passed from the GUI
 		 */
 		final private boolean isAutoFit;
-
 
 		/**
 		 * The only constructor, private to DatasetCurveFitter.java
@@ -368,7 +361,7 @@ public class DatasetCurveFitter extends JPanel {
 		}
 
 		/**
-		 * The central concept -- a snapshot of the state of the UserFunction. 
+		 * The central concept -- a snapshot of the state of the UserFunction.
 		 * 
 		 * @author hanso
 		 *
@@ -392,12 +385,12 @@ public class DatasetCurveFitter extends JPanel {
 			 */
 			final private int paramCount;
 			/**
-			 *  the unfixed parameter count
+			 * the unfixed parameter count
 			 */
 			private int dim;
 			/**
-			 *  a saved copy of bsFixed and values[], which can be restored;
-			 *  used during uncertainty calculation fitting
+			 * a saved copy of bsFixed and values[], which can be restored; used during
+			 * uncertainty calculation fitting
 			 */
 			private FitState saved;
 
@@ -445,6 +438,7 @@ public class DatasetCurveFitter extends JPanel {
 
 			/**
 			 * fix or unfix a parameter
+			 * 
 			 * @param i
 			 * @param paramVal Double.NaN to unfix
 			 */
@@ -475,6 +469,10 @@ public class DatasetCurveFitter extends JPanel {
 				params[i].value = values[i] = paramVal;
 			}
 
+			public boolean hasFixedParameters() {
+				return dim < paramCount;
+			}
+
 			/**
 			 * Set a set of unfixed values, both in values[] and params.
 			 * 
@@ -491,8 +489,8 @@ public class DatasetCurveFitter extends JPanel {
 			}
 
 			/**
-			 * Set a set of unfixed values, both in values[] and params.
-			 * Used by hessianMinimize.
+			 * Set a set of unfixed values, both in values[] and params. Used by
+			 * hessianMinimize.
 			 * 
 			 * return an array of dimension dim
 			 */
@@ -507,8 +505,8 @@ public class DatasetCurveFitter extends JPanel {
 			}
 
 			/**
-			 * Convenience "safe" evaluation based on values in values[].
-			 * Included updating of the coordinates[] array in a Polynomial.
+			 * Convenience "safe" evaluation based on values in values[]. Included updating
+			 * of the coordinates[] array in a Polynomial.
 			 * 
 			 * @param x
 			 * @return
@@ -608,14 +606,12 @@ public class DatasetCurveFitter extends JPanel {
 				initializeState();
 			}
 
-			state = fixedParams.get(fit);
-
 			// see if all parameters are fixed--no fitting possible!
 			boolean nothingToTest = (state.dim == 0);
 			double devSq = -1;
 			if (nothingToTest) {
 				setUncertainties(null);
-				gui.updateFitLevelsExhausted();
+				gui.updateFitNothingToTest();
 			} else {
 				devSq = doTheFit(isTest);
 			}
@@ -645,9 +641,9 @@ public class DatasetCurveFitter extends JPanel {
 				x = dataset.getValidXPoints();
 				y = dataset.getValidYPoints();
 			}
-			int n = x.length;
 			// return if less than 3 data points
-			if (n < 3) {
+			if (x.length < 3) {
+				// maybe cannot get here because of earlier canFit check
 				correlation = Double.NaN;
 				// intentinally not setting uncertainties null?
 			} else {
@@ -658,14 +654,10 @@ public class DatasetCurveFitter extends JPanel {
 		}
 
 		/**
-		 * Set the initial parameters for a fit; fixedParams is not actually used yet.
-		 * It is a carryover from ver 1.0.
+		 * Set the initial parameters for a fit.
+		 * 
 		 */
 		private void initializeState() {
-			// this is a non-test function being fit from scratch
-			if (fixedParams.get(fit) == null)
-				fixedParams.put(fit, state);
-
 			double[] scratchParams = getScratchParams();
 			if (scratchParams != null) {
 				for (int i = 0; i < scratchParams.length; i++) {
@@ -688,7 +680,7 @@ public class DatasetCurveFitter extends JPanel {
 			double prevDevSq = getDevSquared(true);
 			// autofit if checkbox is selected
 			if (isAutoFit && !Double.isNaN(prevDevSq)) {
-				devSq = fitData(prevDevSq, true);
+				devSq = fitData(prevDevSq);
 				if (!isTest) {
 					// fit is not a test function
 					if (isAutoFit) {
@@ -705,16 +697,17 @@ public class DatasetCurveFitter extends JPanel {
 		}
 
 		/**
-		 * The core GUI-free fitting method. Called by doTheFit() and getUncertainties().
+		 * The core GUI-free fitting method. Called by doTheFit() and
+		 * getUncertainties().
 		 * 
 		 * @param prevDevSq
 		 * @param allowPoly
 		 * @return
 		 */
-		private double fitData(double prevDevSq, boolean allowPoly) {
+		private double fitData(double prevDevSq) {
 			double devSq = -1;
 			// if any parameters are fixed
-			KnownPolynomial poly = (allowPoly ? state.getPolynomial() : null);
+			KnownPolynomial poly = (state.hasFixedParameters() ? null : state.getPolynomial());
 			if (poly != null) {
 				// this will set the state dvalues but not the state values
 				poly.fitData(x, y);
@@ -763,62 +756,6 @@ public class DatasetCurveFitter extends JPanel {
 			}
 			return devSq;
 		}
-
-// fragments of what might be used for level-enabled fitting;
-// not ready for prime time.
-//		
-//		private FitState getTestState(int level) {
-//			while (testStates.size() <= level) {
-//				FitState test = new FitState(state, level);
-//				testStates.add(test);
-//			}
-//			return testStates.get(level);
-//		}
-//
-//		/**
-//		 * Gets a test function that mimics an input function but fixes one of the
-//		 * parameters.
-//		 * 
-//		 * Implement? How?
-//		 * 
-//		 * @param f         a KnownFunction
-//		 * @param paramName name of the fixed parameter
-//		 * @param paramVal  value of the fixed parameter
-//		 * @return the test function
-//		 */
-//		private FitState getTestFunction(FitState state, String paramName, double paramVal) {
-//
-//			int level = 0;
-//			for (int i = 0; i < testStates.size(); i++) {
-//				if (testStates.get(i) == state) {
-//					level = i + 1;
-//					break;
-//				}
-//			}
-//			FitState testState = getTestState(level);
-//
-//			// set up parameters, without this parameter name
-//			int len = state.getUnfixedParameterCount();
-//			if (len < 1)
-//				return null;
-//
-//			testState.fixParam(paramName, paramVal, level);
-//			return testState;
-//		}
-//
-//		/**
-//		 * Gets a test function that mimics an input function but fixes some parameters.
-//		 * 
-//		 * @param f               a KnownFunction
-//		 * @param userFixedParams boolean[] of fixed indices, may be null
-//		 * @return the test function
-//		 */
-//		private FitState getTestState(FitState state, BitSet fixedParams) {
-//			if (fixedParams == null)
-//				return state;
-//			state = new FitState(state, fixedParams);
-//			return state;
-//		}
 
 		/**
 		 * Get parameter estimates from scratch based on the fit function and data. May
@@ -1080,21 +1017,21 @@ public class DatasetCurveFitter extends JPanel {
 			if (fitCount == 0 || x.length - fitCount <= 0)
 				return null;
 			ArrayList<double[]> results = new ArrayList<double[]>();
-			
+
 			// set sigma so that chi squared is x.length - paramCount
 			int paramCount = state.dim;
-			double minChiSquared = x.length - paramCount;	
+			double minChiSquared = x.length - paramCount;
 			sigma_y_squared = getChiSquared() / minChiSquared;
-	
+
 			int allParamCount = state.paramCount;
 			int[] fittedParamIndex = new int[allParamCount];
 			for (int i = 0; i < allParamCount; i++) {
 				fittedParamIndex[i] = (state.bsFixed.get(i) ? -1 : i);
 			}
 
-			// for each parameter in fitted function, 
+			// for each parameter in fitted function,
 			// measure curvature of chi squared to get sigma
-			
+
 			double[] sigmas = new double[allParamCount];
 			for (int i = 0; i < allParamCount; i++) {
 				if (fittedParamIndex[i] < 0) {
@@ -1103,23 +1040,20 @@ public class DatasetCurveFitter extends JPanel {
 				}
 				double val = state.values[i];
 				// starting step size for the finite differences
-				double delta = (Math.abs(val) + 1.0) / 1e5; 
+				double delta = (Math.abs(val) + 1.0) / 1e5;
 				// sum of both shifted-parameter chi squared values
-				double chiSq = 0; 
+				double chiSq = 0;
 				double twiceDeltaChiSq = 0;
-				int tries = 0;
-				while ((twiceDeltaChiSq < 0.001 || twiceDeltaChiSq > 2) && tries < 10) {
+				for (int tries = 0; (twiceDeltaChiSq < 0.001 || twiceDeltaChiSq > 2) && tries < 10; tries++) {
 					// adjust delta if needed
 					if (twiceDeltaChiSq < 0.001 && twiceDeltaChiSq != 0)
 						delta *= 10;
 					else if (twiceDeltaChiSq > 2)
 						delta /= 10;
-					chiSq = 0;
-					chiSq += runUncertaintyCheck(i, val, delta, null);
+					chiSq = runUncertaintyCheck(i, val, delta, null);
 					twiceDeltaChiSq = chiSq - 2 * minChiSquared;
-					tries++;
 				}
-				if (twiceDeltaChiSq > 0) { 
+				if (twiceDeltaChiSq > 0) {
 					// success: positive curvature so can determine sigma
 					// use eqn 8.13 in Data Reduction and Error Analysis For the Physical Sciences
 					sigmas[i] = delta * Math.sqrt(2 / twiceDeltaChiSq);
@@ -1127,32 +1061,37 @@ public class DatasetCurveFitter extends JPanel {
 				}
 			}
 			results.add(0, sigmas);
+			if (testing) {
+				for (int i = 0; i < results.size(); i++)
+					System.out.println(Arrays.toString(results.get(i)));
+
+			}
 			return results.toArray(new double[results.size()][]);
 		}
 
 		/**
 		 * Carry out the uncertainty inner-loop check for getUncertainties().
 		 * 
-		 * @param i
-		 * @param val
-		 * @param delta
-		 * @param results
-		 * @return
+		 * @param i       the fixed parameter index
+		 * @param val     the fixed value (center of two trials)
+		 * @param delta   range to test
+		 * @param results null if preliminary; return array if final
+		 * @return chi squared
 		 */
 		private double runUncertaintyCheck(int i, double val, double delta, ArrayList<double[]> results) {
 			// offset fixed parameter by +/- sigma and save test parameters for drawer
 			double chiSq = 0;
 			for (int j = 0; j < 2; j++) {
 				double paramVal = j == 0 ? val - delta : val + delta;
-				//........... save the state
+				// ........... save the state
 				state.save();
-				//........... set the state with a fixed parameter
+				// ........... fixed the specified parameter
 				state.fixValue(i, paramVal);
-				//........... fit the test function to minimize its chi squared
-				fitData(getDevSquared(false), false);
-				//........... add chi squared of test function
+				// ........... fit the function to minimize its chi squared
+				fitData(getDevSquared(false));
+				// ........... add chi squared of test function
 				chiSq += getChiSquared();
-				//........... restore the state
+				// ........... restore the state
 				state.restore();
 				if (results != null) {
 					// save array of test fit parameters for the original
@@ -1216,19 +1155,17 @@ public class DatasetCurveFitter extends JPanel {
 		}
 
 		/**
-		 * A function whose return value is the total deviation squared between a user function
-		 * and a set of data points. 
+		 * A function whose return value is the total deviation squared between a user
+		 * function and a set of data points.
 		 * 
-		 * This function is minimized by the HessianMinimize
-		 * class.
+		 * This function is minimized by the HessianMinimize class.
 		 */
 		public class MinimizeUserFunction implements MultiVarFunction {
 			private double value;
 
-			// Evaluates this function
 			@Override
 			public double evaluate(double[] params) {
-				// set the parameter values of the user function
+				// set the unfixed parameter values of the user function
 				state.setUnfixedParameterValues(params);
 				double sum = 0.0;
 				for (int i = 0; i < x.length; i++) {
@@ -2273,7 +2210,7 @@ public class DatasetCurveFitter extends JPanel {
 		paramTable.repaint();
 	}
 
-	private void updateFitLevelsExhausted() {
+	private void updateFitNothingToTest() {
 		tab.refreshPlot();
 		drawer.functionChanged = true;
 		paramTable.repaint();
@@ -2800,6 +2737,7 @@ public class DatasetCurveFitter extends JPanel {
 	public KnownFunction getSelectedFit() {
 		return selectedFit;
 	}
+
 	public BitSet getUserFixedParams() {
 		return (bsUserFixed == null ? (bsUserFixed = new BitSet()) : bsUserFixed);
 	}
@@ -2825,6 +2763,15 @@ public class DatasetCurveFitter extends JPanel {
 	public double getUncertainty(int i) {
 		return (fitter == null ? Double.NaN : fitter.getUncertainty(i));
 	}
+
+//	badminton parabola test
+// 			[0.16725748427134604, 0.2782312128950158, 0.09692695947039341]
+//			[-5.876532862087763, 8.605495649410809, 1.3075619429443057]
+//			[-5.542017893545071, 8.605495649410809, 1.3075619429443057]
+//			[-5.709275377816417, 8.327264436515794, 1.3075619429443057]
+//			[-5.709275377816417, 8.883726862305824, 1.3075619429443057]
+//			[-5.709275377816417, 8.605495649410809, 1.2106349834739123]
+//			[-5.709275377816417, 8.605495649410809, 1.4044889024146991]
 
 }
 

@@ -209,8 +209,6 @@ public class UncertainFunctionDrawer extends FunctionDrawer {
 			uncertainties = sigmasAndParams[0];
 			uncertainParams = new double[sigmasAndParams.length - 1][];
 			System.arraycopy(sigmasAndParams, 1, uncertainParams, 0, uncertainParams.length);
-			for (int i = 0; i < sigmasAndParams.length; i++)
-				System.out.println(Arrays.toString(sigmasAndParams[i]));
 		}
 		functionChanged = true;
 	}
