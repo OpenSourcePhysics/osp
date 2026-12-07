@@ -594,13 +594,20 @@ public class DatasetCurveFitter extends JPanel {
 
 			// see if all parameters are fixed--no fitting possible!
 			boolean nothingToTest = (state.dim == 0);
-			double devSq;
+			double devSq = -1;
 			if (nothingToTest) {
 				setUncertainties(null);
 				gui.updateFitNothingToTest();
-				devSq = -1;
-			} else {
-				devSq = doTheFit();
+			} else if (guiAutoFit) {
+				// get deviation before fitting
+				double prevDevSq = getDevSquared(false);
+				// autofit if checkbox is selected
+				if (!Double.isNaN(prevDevSq)) {
+					devSq = fitData(prevDevSq);
+					// fit is not a test function
+					setUncertainties(getUncertainties());
+					gui.refreshGUIFromFit();
+				}
 			}
 			if (devSq < 0)
 				devSq = getDevSquared(true);
@@ -654,30 +661,6 @@ public class DatasetCurveFitter extends JPanel {
 			}
 		}
 
-		/**
-		 * GUI-based fit between checkFit() and fitData().
-		 * 
-		 * @param isTest would be for looping; not useful yet
-		 * 
-		 * @return square of the deviation, or -1 if not completed.
-		 */
-		private double doTheFit() {
-			double devSq = -1;
-			// get deviation before fitting
-			double prevDevSq = getDevSquared(false);
-			// autofit if checkbox is selected
-			if (guiAutoFit && !Double.isNaN(prevDevSq)) {
-				devSq = fitData(prevDevSq);
-				// fit is not a test function
-				if (guiAutoFit) {
-					setUncertainties(getUncertainties());
-				} else {
-					setUncertainties(null);
-				}
-				gui.refreshGUIFromFit();
-			}
-			return devSq;
-		}
 
 		/**
 		 * The core GUI-free fitting method. Called by doTheFit() and
@@ -1048,9 +1031,9 @@ public class DatasetCurveFitter extends JPanel {
 				}
 			}
 			results.add(0, sigmas);
-			if (testing) {
+			if (true || testing) {
 				for (int i = 0; i < results.size(); i++)
-					System.out.println(Arrays.toString(results.get(i)));
+					System.err.println(Arrays.toString(results.get(i)));
 
 			}
 			return results.toArray(new double[results.size()][]);
