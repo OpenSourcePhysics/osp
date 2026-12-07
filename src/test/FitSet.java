@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.TreeSet;
 
 class FitSet extends BitSet implements Comparable<FitSet> {
+	
+	
 	public FitSet() {
 		super();
 	}
@@ -17,7 +19,28 @@ class FitSet extends BitSet implements Comparable<FitSet> {
 		return (strof().compareTo(o.strof()));
 	}
 
-	static void createList(FitSet bs, int n, List<Set<FitSet>> levels) {
+	private static List<Set<FitSet>> getLevelSets(int n) {
+		FitSet bs = new FitSet();
+		List<Set<FitSet>> levels = new ArrayList<>();
+		for (int i = 0; i < n; i++)
+			levels.add(new TreeSet<>());
+		createList(bs, n, levels);
+		return levels;
+	}
+
+	public static void showLevels(List<Set<FitSet>> levels) {
+		for (int i = 0; i < levels.size(); i++) {
+			Set<FitSet> set = levels.get(i);
+			int j = 0;
+			for (FitSet fit : set) {
+				System.out.println(i + " " + j + " " + fit.strof());
+				j++;
+			}
+			System.out.println();
+		}
+	}
+
+	private static void createList(FitSet bs, int n, List<Set<FitSet>> levels) {
 		for (int i = bs.length(); i < n; i = bs.nextClearBit(i + 1)) {
 			FitSet bs2 = (FitSet) bs.clone();
 			bs2.set(i);
@@ -30,7 +53,7 @@ class FitSet extends BitSet implements Comparable<FitSet> {
 		}
 	}
 
-	String strof() {
+	public String strof() {
 		byte[] b = toByteArray();
 		String s = "00000000" + Integer.toBinaryString(b[0]);
 		return s.substring(s.length() - 8);
@@ -42,24 +65,4 @@ class FitSet extends BitSet implements Comparable<FitSet> {
 		FitSet.showLevels(levels);
 	}
 
-	private static void showLevels(List<Set<FitSet>> levels) {
-		for (int i = 0; i < levels.size(); i++) {
-			Set<FitSet> set = levels.get(i);
-			int j = 0;
-			for (FitSet fit : set) {
-				System.out.println(i + " " + j + " " + fit.strof());
-				j++;
-			}
-			System.out.println();
-		}
-	}
-
-	private static List<Set<FitSet>> getLevelSets(int n) {
-		FitSet bs = new FitSet();
-		List<Set<FitSet>> levels = new ArrayList<>();
-		for (int i = 0; i < n; i++)
-			levels.add(new TreeSet<>());
-		createList(bs, n, levels);
-		return levels;
-	}
 }
