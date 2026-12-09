@@ -588,7 +588,7 @@ public class DatasetCurveFitter extends JPanel {
 		private double fitFromGUI(double[] x, double[] y, boolean isAutofitAction) {
 			this.x = x;
 			this.y = y;
-			if (isAutofitAction) {
+			if (isAutofitAction && gui.getUserFixedParams().isEmpty()) {
 				initializeState();
 			}
 
