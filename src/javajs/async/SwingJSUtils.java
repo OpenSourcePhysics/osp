@@ -393,6 +393,7 @@ public class SwingJSUtils {
 					stateTimer.setRepeats(false);
 					stateTimer.start();
 				} else {
+					stateTimer.setInitialDelay(ms);
 					stateTimer.restart();
 				}
 			}
