@@ -1229,7 +1229,6 @@ public final class SuryonoParser extends MathExpParser {
 		// changed by W. Christian to parse numbers with leading zeros.
 		String numstr = ""; //$NON-NLS-1$
 		double value;
-		boolean havePeriod = false;
 		if (num == MAX_NUM) {
 			throw new ParserException(TOO_MANY_CONSTS);
 		}
@@ -1241,10 +1240,9 @@ public final class SuryonoParser extends MathExpParser {
 		} else {
 			numstr += '0';
 		} // added by W. Christian
-		if (ch == ',' && !havePeriod)
+		if (ch == ',')
 			ch = '.';
 		if (ch == '.') {
-			havePeriod = true;
 			do {
 				numstr += ch;
 				getNextch();
