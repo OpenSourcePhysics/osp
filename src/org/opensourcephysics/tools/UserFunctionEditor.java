@@ -35,7 +35,6 @@ public class UserFunctionEditor extends FunctionEditor {
 		super();
 	}
 
-
 	@Override
 	protected void setTitles() {
 		// nothing to do?
@@ -200,7 +199,7 @@ public class UserFunctionEditor extends FunctionEditor {
 	public FObject addObject(FObject obj, int row, boolean postEdit, boolean firePropertyChange) {
 		obj = super.addObject(obj, row, postEdit, firePropertyChange);
 		if (obj != null) {
-			firePropertyChange(DataFunctionEditor.PROPERTY_DATAFUNCTIONEDITOR_FUNCTION, null, obj); //$NON-NLS-1$
+			firePropertyChange(DataFunctionEditor.PROPERTY_DATAFUNCTIONEDITOR_FUNCTION, null, obj); // $NON-NLS-1$
 		}
 		return obj;
 	}
@@ -216,7 +215,7 @@ public class UserFunctionEditor extends FunctionEditor {
 	public FObject removeObject(FObject obj, boolean postEdit) {
 		obj = super.removeObject(obj, postEdit);
 		if (obj != null) {
-			firePropertyChange(DataFunctionEditor.PROPERTY_DATAFUNCTIONEDITOR_FUNCTION, obj, null); //$NON-NLS-1$
+			firePropertyChange(DataFunctionEditor.PROPERTY_DATAFUNCTIONEDITOR_FUNCTION, obj, null); // $NON-NLS-1$
 		}
 		return obj;
 	}
@@ -240,42 +239,45 @@ public class UserFunctionEditor extends FunctionEditor {
 	@Override
 	public void propertyChange(PropertyChangeEvent e) {
 		String propName = e.getPropertyName();
-		if (propName.equals("param_description")) { //$NON-NLS-1$
+		switch (propName) {
+		case "param_description": //$NON-NLS-1$
 			// parameter description has changed
 			updateAllFunctions(paramEditor);
-		} else if (propName.equals("edit")) { //$NON-NLS-1$
+			break;
+		case "edit": //$NON-NLS-1$
 			// parameter has changed
 			UserFunction[] mainFunctions = getMainFunctions();
-			if (mainFunctions.length > 0) {
-				String newName = (String) e.getOldValue();
-				String oldName = null;
-				Object obj = e.getNewValue();
-				UserFunction func = getMainFunctions()[0];
-				if (func.polynomial != null && obj != null) {
-					if (obj instanceof DefaultEdit) {
-						DefaultEdit edit = (DefaultEdit) obj;
-						if (edit.editType != FunctionEditor.NAME_EDIT) {
-							super.propertyChange(e);
-							return;
-						}
-						oldName = (String) edit.undoObj;
-					} else if (obj instanceof String) {
-						oldName = (String) obj;
+			if (mainFunctions.length == 0)
+				break;
+			String newName = (String) e.getOldValue();
+			String oldName = null;
+			Object obj = e.getNewValue();
+			UserFunction func = getMainFunctions()[0];
+			if (func.polynomial != null && obj != null) {
+				if (obj instanceof DefaultEdit) {
+					DefaultEdit edit = (DefaultEdit) obj;
+					if (edit.editType != FunctionEditor.NAME_EDIT) {
+						super.propertyChange(e);
+						return;
 					}
-					if (oldName != null) {
-						for (UserFunction f : getMainFunctions()) {
-							f.setParametersClone(paramEditor.getNames(), paramEditor.getValues(),
-									paramEditor.getDescriptions());
-							f.replaceParameterNameInExpression(oldName, newName);
-						}
-						for (UserFunction f : getSupportFunctions()) {
-							f.setParametersClone(paramEditor.getNames(), paramEditor.getValues(),
-									paramEditor.getDescriptions());
-							f.replaceParameterNameInExpression(oldName, newName);
-						}
+					oldName = (String) edit.undoObj;
+				} else if (obj instanceof String) {
+					oldName = (String) obj;
+				}
+				if (oldName != null) {
+					for (UserFunction f : getMainFunctions()) {
+						f.setParametersClone(paramEditor.getNames(), paramEditor.getValues(),
+								paramEditor.getDescriptions());
+						f.replaceParameterNameInExpression(oldName, newName);
+					}
+					for (UserFunction f : getSupportFunctions()) {
+						f.setParametersClone(paramEditor.getNames(), paramEditor.getValues(),
+								paramEditor.getDescriptions());
+						f.replaceParameterNameInExpression(oldName, newName);
 					}
 				}
 			}
+			break;
 		}
 
 		super.propertyChange(e);
