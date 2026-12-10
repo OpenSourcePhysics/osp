@@ -404,7 +404,9 @@ public class UserFunction extends Function.DVal implements FObject, KnownFunctio
 		nParams = names.length;
 		dvals = new Function.DVal[nParams];
 		for (int i = 0; i < nParams; i++) {
-			dvals[i] = new Function.DVal(names[i], values[i], (descriptions == null ? null : descriptions[i]));
+			dvals[i] = new Function.DVal(names[i], values[i], 
+					(descriptions == null || descriptions.length <= i? null: 
+					descriptions[i]));
 		}
 		temp = new double[2 * values.length];
 	}
@@ -661,6 +663,9 @@ public class UserFunction extends Function.DVal implements FObject, KnownFunctio
 	}
 
 	public static String padNames(String exp) {
+		if (exp == null) {
+			int pig = 0;
+		}
 		// but not 5.0E3 or 5.0E-3
 //		return exp.replaceAll("([A-Za-z_θω]\\w*)", " $1 ").replaceAll("([0123456789\\.]) ([eE])", "$1$2");
 		return exp.replaceAll("([A-Za-z_θω]\\w*)", " $1 ")
