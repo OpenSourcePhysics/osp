@@ -47,6 +47,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JMenuBar;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
@@ -116,7 +117,9 @@ public class GUIUtils {
 				return;
 	
 			// Attach to this component if eligible
-			attachFullFrameDragAdapter(comp, w);
+			if (!attachFullFrameDragAdapter(comp, w)) {
+				return; // don't search children, either
+			}
 	
 			if (comp instanceof JScrollPane) {
 				JScrollPane sp = (JScrollPane) comp;
@@ -178,54 +181,54 @@ public class GUIUtils {
 		}
 	
 		/**
-		 * Determines whether a component should receive the window drag listener.
-		 * Interactive components (buttons, editable text fields, dropdowns, scrollbars,
-		 * and UI-based SplitPaneDividers [excluded already])
-		 * are excluded already so their primary interactions are preserved.
+		 * Determine whether a component or any of its children should receive the
+		 * window drag listener. Interactive components (buttons, editable text fields,
+		 * dropdowns, scrollbars, and UI-based SplitPaneDividers [excluded already]) are
+		 * excluded already so their primary interactions are preserved.
+
+		 * @return false to abort creating a handler for this or any of its children.
 		 */
 		private static boolean isEligibleForDrag(Component comp) {
 			return (comp instanceof JComponent 
-					&& !isTabHeader(comp)
 					&& !(comp instanceof AbstractButton)
 					&& !(comp instanceof JComboBox)
 					&& !(comp instanceof JScrollBar)
 					&& !(comp instanceof JTextComponent 
 							&& ((JTextComponent) comp).isEditable())
-					
+					&& !isTabContainer(comp)					
 					);
 		}
 
 		/** Tab headers must keep their mouse events for tab selection. */
-		private static boolean isTabHeader(Component comp) {
-			if (comp instanceof JTabbedPane)
-				return true;
-			Component child = comp;
-			for (Container parent = comp.getParent(); parent != null; parent = parent.getParent()) {
-				if (parent instanceof JTabbedPane) {
-					JTabbedPane tabs = (JTabbedPane) parent;
-					for (int i = 0; i < tabs.getTabCount(); i++) {
-						if (tabs.getComponentAt(i) == child)
-							return false; // Keep dragging available in collection content.
-					}
-					return true; // Custom tab title or look-and-feel tab-strip component.
-				}
-				child = parent;
-			}
-			return false;
+		private static boolean isTabContainer(Component comp) {
+			return (comp instanceof JPanel && comp.getClass().getName().indexOf("TabContainer") >= 0);
+//			Component child = comp;
+//			for (Container parent = comp.getParent(); parent != null; parent = parent.getParent()) {
+//				if (parent instanceof JTabbedPane) {
+//					JTabbedPane tabs = (JTabbedPane) parent;
+//					for (int i = 0; i < tabs.getTabCount(); i++) {
+//						if (tabs.getComponentAt(i) == child)
+//							return false; // Keep dragging available in collection content.
+//					}
+//					return true; // Custom tab title or look-and-feel tab-strip component.
+//				}
+//				child = parent;
+//			}
+//			return false;
 		}
 	
-		private static void attachFullFrameDragAdapter(Component comp, Window window) {
+		private static boolean attachFullFrameDragAdapter(Component comp, Window window) {
 			if (!isEligibleForDrag(comp))
-				return;
-
+				return false; // don't add to this, nor any children of this
 			JComponent jc = (JComponent) comp;
 			if (jc.getClientProperty(DRAG_LISTENER_KEY) != null) {
-				return; // already attached
+				return true; // already attached, but continue
 			}
 			jc.putClientProperty(DRAG_LISTENER_KEY, Boolean.TRUE);
 			FullFrameDragMouseAdapter adapter = new FullFrameDragMouseAdapter(window);
 			comp.addMouseListener(adapter);
 			comp.addMouseMotionListener(adapter);
+			return true;
 		}
 	
 		/**
