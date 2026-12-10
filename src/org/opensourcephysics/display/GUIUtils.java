@@ -185,6 +185,7 @@ public class GUIUtils {
 		 */
 		private static boolean isEligibleForDrag(Component comp) {
 			return (comp instanceof JComponent 
+					&& !isTabHeader(comp)
 					&& !(comp instanceof AbstractButton)
 					&& !(comp instanceof JComboBox)
 					&& !(comp instanceof JScrollBar)
@@ -192,6 +193,25 @@ public class GUIUtils {
 							&& ((JTextComponent) comp).isEditable())
 					
 					);
+		}
+
+		/** Tab headers must keep their mouse events for tab selection. */
+		private static boolean isTabHeader(Component comp) {
+			if (comp instanceof JTabbedPane)
+				return true;
+			Component child = comp;
+			for (Container parent = comp.getParent(); parent != null; parent = parent.getParent()) {
+				if (parent instanceof JTabbedPane) {
+					JTabbedPane tabs = (JTabbedPane) parent;
+					for (int i = 0; i < tabs.getTabCount(); i++) {
+						if (tabs.getComponentAt(i) == child)
+							return false; // Keep dragging available in collection content.
+					}
+					return true; // Custom tab title or look-and-feel tab-strip component.
+				}
+				child = parent;
+			}
+			return false;
 		}
 	
 		private static void attachFullFrameDragAdapter(Component comp, Window window) {

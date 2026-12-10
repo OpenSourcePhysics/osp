@@ -2786,6 +2786,18 @@ public class LibraryBrowser extends JPanel {
 			this.setOpaque(false);
 			titleLabel = new JLabel();
 			iconLabel = new JLabel();
+			MouseAdapter selectTab = new MouseAdapter() {
+				@Override
+				public void mousePressed(MouseEvent e) {
+					if (!SwingUtilities.isLeftMouseButton(e))
+						return;
+					int index = tabbedPane.indexOfTabComponent(TabTitle.this);
+					if (index >= 0 && tabbedPane.isEnabled() && tabbedPane.isEnabledAt(index))
+						tabbedPane.setSelectedIndex(index);
+				}
+			};
+			addMouseListener(selectTab);
+			titleLabel.addMouseListener(selectTab);
 			iconLabel.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
 			iconLabel.addMouseListener(new MouseAdapter() {
 				@Override

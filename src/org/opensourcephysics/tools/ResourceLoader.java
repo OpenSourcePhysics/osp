@@ -2032,8 +2032,10 @@ public class ResourceLoader {
 		if (!path.equals("") //$NON-NLS-1$
 				&& XML.getExtension(path) == null && !path.endsWith("/")) //$NON-NLS-1$
 			path += "/"; //$NON-NLS-1$
-		// replace spaces with "%20, but not if file: (as for thumbnails)
-		if (isHTTP(path) && path.indexOf(" ") >= 0)
+		// replace spaces with "%20, but not if file (as for thumbnails) unless pdf
+		if ((path.toLowerCase().endsWith(".pdf") 
+				|| path.toLowerCase().endsWith(".html")
+				|| isHTTP(path)) && path.indexOf(" ") >= 0)
 			path = path.replaceAll(" ", "%20");
 		// add file protocol if path to local file
 		if (path.startsWith("/"))
