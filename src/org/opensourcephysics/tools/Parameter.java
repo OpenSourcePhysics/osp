@@ -220,15 +220,15 @@ public class Parameter implements FObject {
 		}
 		try {
 			String express = expression;
-			// Suryono parser accepts only periods as decimal separators
-			// but don't change for "if" statements and math functions that require commas
-			String[] temp = new String[] {"if", "atan2", "min", "max", "mod"};
-			boolean replace = true;
-			for (int i = 0; i < temp.length; i++)
-				replace = replace && express.indexOf(temp[i]) == -1;
-			if (replace) { //$NON-NLS-1$
-				express = express.replaceAll(",", "."); //$NON-NLS-1$ //$NON-NLS-2$
-			}
+//			// Suryono parser accepts only periods as decimal separators
+//			// but don't change for "if" statements and math functions that require commas
+//			String[] temp = new String[] {"if", "atan2", "min", "max", "mod"};
+//			boolean replace = true;
+//			for (int i = 0; i < temp.length; i++)
+//				replace = replace && express.indexOf(temp[i]) == -1;
+//			if (replace) { //$NON-NLS-1$
+//				express = express.replaceAll(",", "."); //$NON-NLS-1$ //$NON-NLS-2$
+//			}
 			MultiVarFunction f = new ParsedMultiVarFunction(express, names, false);
 			value = f.evaluate(values);
 		} catch (ParserException ex) {
