@@ -737,6 +737,11 @@ public final class SuryonoParser extends MathExpParser {
 
 	boolean appendVariables = false;
 
+	/**
+	 * 0,005 for 0.005, but not in if(t >3,4,6)
+	 */
+	private boolean allowNumericalComma = true;
+
 	public final static String NULL = "0";
 	public final static String NULL_D = "0.0";
 
@@ -1008,6 +1013,7 @@ public final class SuryonoParser extends MathExpParser {
 	 *
 	 * @return true if result was converted from NaN to zero
 	 */
+	@Override
 	public boolean evaluatedToNaN() {
 		return f.isNaN;
 	}
@@ -1240,7 +1246,7 @@ public final class SuryonoParser extends MathExpParser {
 		} else {
 			numstr += '0';
 		} // added by W. Christian
-		if (ch == ',')
+		if (ch == ',' && allowNumericalComma)
 			ch = '.';
 		if (ch == '.') {
 			do {
@@ -1326,6 +1332,7 @@ public final class SuryonoParser extends MathExpParser {
 			if (ch != '(') {
 				throw new ParserException(PAREN_EXPECTED);
 			}
+			allowNumericalComma = false;
 			scanAndParse();
 			if (ch != ',') {
 				throw new ParserException(COMMA_EXPECTED);
@@ -1341,6 +1348,7 @@ public final class SuryonoParser extends MathExpParser {
 			savecode = addCode(savecode, f.postfix_code[0] + 2);
 			savecode = addCodes(savecode, f.postfix_code);
 			f.postfix_code[0] = 0; // $NON-NLS-1$
+			allowNumericalComma = true;
 			scanAndParse();
 			if (ch != ')') {
 				throw new ParserException(PAREN_EXPECTED);
@@ -1408,10 +1416,12 @@ public final class SuryonoParser extends MathExpParser {
 		if (ch != '(') {
 			throw new ParserException(PAREN_EXPECTED);
 		}
+		allowNumericalComma = false;
 		scanAndParse();
 		if (ch != ',') {
 			throw new ParserException(COMMA_EXPECTED);
 		}
+		allowNumericalComma = true;
 
 		int[] savecode = Arrays.copyOf(f.postfix_code, f.postfix_code.length);
 		f.postfix_code[0] = 0; // $NON-NLS-1$
