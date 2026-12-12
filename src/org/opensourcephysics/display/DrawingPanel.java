@@ -733,6 +733,8 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 	 */
 	@Override
 	public void paintComponent(Graphics g) {
+		System.err.println("DP  paintComponent " + getBounds());
+
 		viewRect = findViewRect(); // find the clipping rectangle within a scroll pane viewport
 		if (OSPRuntime.disableAllDrawing) {
 			g.setColor(bgColor);
@@ -740,26 +742,35 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 			g.fillRect(0, 0, getWidth(), getHeight());
 			return;
 		}
-		if (buffered) { // paint bufferImage onto screen
-			boolean isResized = (getWidth() != offscreenImage.getWidth() || getHeight() != offscreenImage.getHeight());
-			if (validImage && !isResized) {
-				g.drawImage(offscreenImage, 0, 0, null); // copy image to the screen
-			} else {
-				if (isResized) {
-					g.setColor(Color.WHITE);
-					g.setColor(Color.CYAN);
-					g.fillRect(0, 0, getWidth(), getHeight());
-				} else {
-					g.drawImage(offscreenImage, 0, 0, null); // copy old image to the screen for now
-				}
-				refreshTimer.start(); // image is not valid so start refresh timer
-			}
+		if (buffered) {
+			paintBuffered(g);
 		} else { // paint directly onto the graphics buffer
 			validImage = true; // painting everything gives a valid onscreen image
 			paintEverything(g);
 		}
 		zoomBox.paint(g);
 		super.paintComponents(g);
+	}
+
+	/**
+	 * paint bufferImage onto screen
+	 * 
+	 * @param g
+	 */
+	private void paintBuffered(Graphics g) {
+		boolean isResized = (getWidth() != offscreenImage.getWidth() || getHeight() != offscreenImage.getHeight());
+		if (validImage && !isResized) {
+			g.drawImage(offscreenImage, 0, 0, null); // copy image to the screen
+		} else {
+			if (isResized) {
+				g.setColor(Color.WHITE);
+				g.setColor(Color.CYAN);
+				g.fillRect(0, 0, getWidth(), getHeight());
+			} else {
+				g.drawImage(offscreenImage, 0, 0, null); // copy old image to the screen for now
+			}
+			refreshTimer.start(); // image is not valid so start refresh timer
+		}
 	}
 
 	/**
@@ -1512,6 +1523,8 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 
 	/**
 	 * Sets the video tool. May be set to null.
+	 * 
+	 * not referenced in OSP or Tracker
 	 *
 	 * @param videoCap the video capture tool
 	 */
