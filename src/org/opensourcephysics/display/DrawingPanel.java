@@ -733,8 +733,6 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 	 */
 	@Override
 	public void paintComponent(Graphics g) {
-		System.err.println("DP  paintComponent " + getBounds());
-
 		viewRect = findViewRect(); // find the clipping rectangle within a scroll pane viewport
 		if (OSPRuntime.disableAllDrawing) {
 			g.setColor(bgColor);
@@ -2600,7 +2598,6 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 			return false;
 		}
 		lastMessage[location] = msg;
-//		OSPLog.debug("DrawingPanel not repainting for message " + msg + " " + location);
 		return true;
 	}
 
@@ -2684,7 +2681,6 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 		@Override
 		public void mousePressed(MouseEvent e) {
 			String s = coordinateStrBuilder.getCoordinateString(DrawingPanel.this, e);
-			//System.err.println(" pressed coortd==" + s);  // for debugging
 			invalidateImage(); // validImage = false;
 			setMessage(s, MessageDrawable.BOTTOM_LEFT);
 		}
@@ -3081,10 +3077,6 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
     @Override
 	protected void firePropertyChange(String propertyName,
             Object oldValue, Object newValue) {
-    	// TODO -- but what about all the primitives?
-    	if (isDisposed) {
-    		//System.err.println("DrawingPanel " + this + " firing after disposed : " + propertyName + " " + oldValue + " " + newValue);
-    	}
     	super.firePropertyChange(propertyName, oldValue, newValue);
     }
 
