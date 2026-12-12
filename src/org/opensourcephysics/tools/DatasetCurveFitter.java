@@ -1029,6 +1029,9 @@ public class DatasetCurveFitter extends JPanel {
 					sigmas[i] = delta * Math.sqrt(2 / twiceDeltaChiSq);
 					runUncertaintyCheck(i, val, sigmas[i], results);
 				}
+				else {
+					sigmas[i] = Double.NaN;
+				}
 			}
 			results.add(0, sigmas);
 			if (testing) {
