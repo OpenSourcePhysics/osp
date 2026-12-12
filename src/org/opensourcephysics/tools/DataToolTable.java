@@ -1319,7 +1319,7 @@ public class DataToolTable extends DataTable {
 		}
 		DataTool.copyDataset(workingData, selectedData, false);
 		selectedData.clear();
-		selectedData.setHighlights(bs);
+		selectedData.setHighlights(bs, null);
 		selectedData.append(xValues, yValues);
 		return selectedData;
 	}

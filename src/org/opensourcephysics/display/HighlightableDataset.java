@@ -346,9 +346,11 @@ public class HighlightableDataset extends Dataset implements Interactive {
 
 	}
 
-	public void setHighlights(BitSet bs) {
+	public void setHighlights(BitSet bs, BitSet bsData) {
 		highlighted.clear();
 		highlighted.or(bs);
+		if (bsData != null)
+			highlighted.and(bsData);
 	}
 
 	public BitSet getHighlightedBS() {
