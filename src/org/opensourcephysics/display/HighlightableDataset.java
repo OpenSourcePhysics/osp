@@ -346,11 +346,21 @@ public class HighlightableDataset extends Dataset implements Interactive {
 
 	}
 
-	public void setHighlights(BitSet bs, BitSet bsData) {
+	/**
+	 * Set the highlighted BitSet, optionally anding it with a bsDataFrames BitSet.
+	 * 
+	 * Return the result
+	 * 
+	 * @param bs
+	 * @param bsData
+	 * @return this.highlighted
+	 */
+	public BitSet setHighlights(BitSet bs, BitSet bsDataFrames) {
 		highlighted.clear();
 		highlighted.or(bs);
-		if (bsData != null)
-			highlighted.and(bsData);
+		if (bsDataFrames != null)
+			highlighted.and(bsDataFrames);
+		return highlighted;
 	}
 
 	public BitSet getHighlightedBS() {
