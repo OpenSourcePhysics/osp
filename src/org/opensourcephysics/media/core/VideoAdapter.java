@@ -843,7 +843,7 @@ public abstract class VideoAdapter extends OSPRuntime.Supported implements Video
 		}
 		if (bufferedImage == null || bufferedImage.getWidth() != size.width
 				|| bufferedImage.getHeight() != size.height) {
-			OSPLog.debug("Video.refreshBufferedImage " + size);
+			//OSPLog.debug("Video.refreshBufferedImage " + size);
 			bufferedImage = new BufferedImage(size.width, size.height, BufferedImage.TYPE_INT_RGB);
 			isValidImage = false;
 		}
