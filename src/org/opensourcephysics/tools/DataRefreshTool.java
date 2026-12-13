@@ -214,8 +214,8 @@ public class DataRefreshTool implements Tool {
 		// pad y-values of nextOut with NaN where needed
 		double[] newYArray = new double[len];
 		for (int k = 0; k < len; k++) {
-			double x = newXArray[k];
-			newYArray[k] = valueMap.keySet().contains(x) ? valueMap.get(x) : Double.NaN;
+			Double d = valueMap.get(Double.valueOf(newXArray[k]));
+			newYArray[k] = (d == null ? Double.NaN : d.doubleValue());
 		}
 		dataset.clear();
 		dataset.append(newXArray, newYArray, len);

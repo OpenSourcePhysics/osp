@@ -47,14 +47,13 @@ import java.awt.Stroke;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
-import org.opensourcephysics.display.OSPRuntime.TextLayout;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.GeneralPath;
 import java.awt.geom.Point2D;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
-import java.util.TreeSet;
+import java.util.BitSet;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -78,6 +77,8 @@ import org.opensourcephysics.display.DrawingPanel;
 import org.opensourcephysics.display.GUIUtils;
 import org.opensourcephysics.display.Interactive;
 import org.opensourcephysics.display.OSPRuntime;
+import org.opensourcephysics.display.OSPRuntime.TextLayout;
+import org.opensourcephysics.numerics.Util;
 
 /**
  * This is a Filter that corrects perspective in the source image.
@@ -104,8 +105,8 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	private QuadEditor inputEditor, outputEditor;
 	private Point2D.Double[][] inCornerPoints = new Point2D.Double[10][];
 	private Point2D.Double[][] outCornerPoints = new Point2D.Double[10][];
-	private TreeSet<Integer> inKeyFrames = new TreeSet<Integer>();
-	private TreeSet<Integer> outKeyFrames = new TreeSet<Integer>();
+	private BitSet inKeyFrames = new BitSet();
+	private BitSet outKeyFrames = new BitSet();
 	private boolean fixedIn = false, fixedOut = true;
 	private int fixedKey = 0;
 
@@ -240,7 +241,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 				fixedOut = fix;
 
 			if (isFixed(in)) {
-				TreeSet<Integer> keyFrames = in ? inKeyFrames : outKeyFrames;
+				BitSet keyFrames = in ? inKeyFrames : outKeyFrames;
 				keyFrames.clear();
 				saveCorners(fixedKey, in); // save input corners
 			}
@@ -318,11 +319,11 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		if (index == -1)
 			return;
 		boolean isInput = index < 4 ? true : false;
-		TreeSet<Integer> keyFrames = isInput ? inKeyFrames : outKeyFrames;
+		BitSet keyFrames = isInput ? inKeyFrames : outKeyFrames;
 		int key = getKeyFrame(frameNumber, isInput);
 		if (key == 0)
 			return; // can't delete frame 0
-		keyFrames.remove(key);
+		keyFrames.clear(key);
 		Point2D[][] cornerPoints = index < 4 ? inCornerPoints : outCornerPoints;
 		cornerPoints[key] = null;
 		refreshCorners(vidPanel.getFrameNumber());
@@ -642,10 +643,10 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		if (isFixed(in))
 			frameNumber = fixedKey;
 		ensureCornerCapacity(frameNumber);
-		TreeSet<Integer> keyFrames = in ? inKeyFrames : outKeyFrames;
+		BitSet keyFrames = in ? inKeyFrames : outKeyFrames;
 		Point2D.Double[][] cornerPoints = in ? inCornerPoints : outCornerPoints;
 		Corner[] corners = in ? quad.inCorners : quad.outCorners;
-		keyFrames.add(frameNumber);
+		keyFrames.set(frameNumber);
 		if (cornerPoints[frameNumber] == null) {
 			cornerPoints[frameNumber] = new Point2D.Double[4];
 			for (int i = 0; i < 4; i++) {
@@ -659,13 +660,13 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 
 	private void loadCornerData(double[][][] cornerData, boolean in) {
 		ensureCornerCapacity(cornerData.length);
-		TreeSet<Integer> keyFrames = in ? inKeyFrames : outKeyFrames;
+		BitSet keyFrames = in ? inKeyFrames : outKeyFrames;
 		keyFrames.clear();
 		Point2D.Double[][] cornerPoints = in ? inCornerPoints : outCornerPoints;
 		for (int j = 0; j < cornerData.length; j++) {
 			if (cornerData[j] == null)
 				continue;
-			keyFrames.add(j);
+			keyFrames.set(j);
 			if (cornerPoints[j] == null) {
 				cornerPoints[j] = new Point2D.Double[4];
 				for (int i = 0; i < 4; i++) {
@@ -717,13 +718,8 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	private int getKeyFrame(int frameNumber, boolean in) {
 		if (isFixed(in))
 			return fixedKey;
-		TreeSet<Integer> keyFrames = in ? inKeyFrames : outKeyFrames;
-		int key = 0;
-		for (int i : keyFrames) {
-			if (i <= frameNumber)
-				key = i;
-		}
-		return key;
+		BitSet keyFrames = in ? inKeyFrames : outKeyFrames;
+		return Util.getKeyFrame(keyFrames, frameNumber);
 	}
 
 	/**
@@ -1313,13 +1309,13 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 
 			filter.trimCornerPoints();
 			double[][][] data = new double[filter.inCornerPoints.length][][];
-			for (int i : filter.inKeyFrames) {
+			for (int i = filter.inKeyFrames.nextSetBit(0); i >= 0; i = filter.inKeyFrames.nextSetBit(i + 1)) {
 				filter.refreshCorners(i);
 				data[i] = filter.getCornerData(filter.inCornerPoints[i]);
 			}
 			control.setValue("in_corners", data); //$NON-NLS-1$
 			data = new double[filter.outCornerPoints.length][][];
-			for (int i : filter.outKeyFrames) {
+			for (int i = filter.outKeyFrames.nextSetBit(0); i >= 0; i = filter.outKeyFrames.nextSetBit(i + 1)) {
 				filter.refreshCorners(i);
 				data[i] = filter.getCornerData(filter.outCornerPoints[i]);
 			}
@@ -1375,10 +1371,10 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 			if (data != null) {
 				filter.loadCornerData(data, false);
 			}
-			for (int i : filter.inKeyFrames) {
+			for (int i = filter.inKeyFrames.nextSetBit(0); i >= 0; i = filter.inKeyFrames.nextSetBit(i + 1)) {
 				filter.refreshCorners(i);
 			}
-			for (int i : filter.outKeyFrames) {
+			for (int i = filter.outKeyFrames.nextSetBit(0); i >= 0; i = filter.outKeyFrames.nextSetBit(i + 1)) {
 				filter.refreshCorners(i);
 			}
 

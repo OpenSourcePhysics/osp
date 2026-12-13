@@ -2036,7 +2036,6 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 		if (componentType == Integer.TYPE) {
 			for (int pt = list.length; --pt >= 0;)
 				((int[]) array)[pt] = Integer.parseInt(list[pt]);
-			System.out.println(Arrays.toString((int[]) array));
 		} else if (componentType == Double.TYPE) {
 			for (int pt = list.length; --pt >= 0;)
 				((double[]) array)[pt] = Double.parseDouble(list[pt]);

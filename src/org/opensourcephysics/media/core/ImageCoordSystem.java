@@ -35,7 +35,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.NoninvertibleTransformException;
 import java.awt.geom.Point2D;
 import java.beans.PropertyChangeListener;
-import java.util.TreeSet;
+import java.util.BitSet;
 
 import org.opensourcephysics.controls.XML;
 import org.opensourcephysics.controls.XMLControl;
@@ -73,7 +73,7 @@ public class ImageCoordSystem extends OSPRuntime.Supported {
 	private DoubleArray scaleX, scaleY;
 	private DoubleArray originX, originY;
 	private DoubleArray cosine, sine;
-	TreeSet<Integer> keyFrames = new TreeSet<Integer>();
+	protected BitSet keyFrames = new BitSet();
 	protected boolean firePropChange = true;
 	private boolean isAdjusting = false;
 	private boolean fixedOrigin = true;
@@ -315,16 +315,8 @@ public class ImageCoordSystem extends OSPRuntime.Supported {
 			setLength(n + 1);
 		}
 		if (updateToKeyFrames) {
-			// end frame is just before first key frame following n
-			int end = length - 1;
-			for (int next : keyFrames) {
-				if (next > n) {
-					end = next - 1;
-					break;
-				}
-			}
+			int end = setKeyFrame(n);
 			setScalesX(n, end, value);
-			keyFrames.add(n);
 			return;
 		}
 		if (scaleX.set(n, value)) {
@@ -334,6 +326,21 @@ public class ImageCoordSystem extends OSPRuntime.Supported {
 				ex.printStackTrace();
 			}
 		}
+	}
+
+	/**
+	 * Set frame n as a keyFrame and return its last frame.
+	 * 
+	 * @param n the frame to set
+	 * @return either one less than the next frame or length - 1
+	 */
+	private int setKeyFrame(int n) {
+		// end frame is just before first key frame following n
+		int end = keyFrames.nextSetBit(n + 1) - 1;
+		if (end < 0)
+			end = length - 1;
+		keyFrames.set(n);
+		return end;
 	}
 
 	/**
@@ -386,16 +393,8 @@ public class ImageCoordSystem extends OSPRuntime.Supported {
 			setLength(n + 1);
 		}
 		if (updateToKeyFrames) {
-			// end frame is just before first key frame following n
-			int end = length - 1;
-			for (int next : keyFrames) {
-				if (next > n) {
-					end = next - 1;
-					break;
-				}
-			}
+			int end = setKeyFrame(n);
 			setScalesY(n, end, value);
-			keyFrames.add(n);
 			return;
 		}
 		if (scaleY.set(n, value)) {
@@ -458,16 +457,8 @@ public class ImageCoordSystem extends OSPRuntime.Supported {
 			setLength(n + 1);
 		}
 		if (updateToKeyFrames) {
-			// end frame is just before first key frame following n
-			int end = length - 1;
-			for (int next : keyFrames) {
-				if (next > n) {
-					end = next - 1;
-					break;
-				}
-			}
+			int end = setKeyFrame(n);
 			setScalesXY(n, end, valueX, valueY);
-			keyFrames.add(n);
 			return true;
 		}
 		boolean changed = scaleX.set(n, valueX);
@@ -559,17 +550,8 @@ public class ImageCoordSystem extends OSPRuntime.Supported {
 			setLength(n + 1);
 		}
 		if (updateToKeyFrames) {
-//			if (updateToKeyFrames && keyFrames.size() > 0) {
-			// end frame is just before first key frame following n
-			int end = length - 1;
-			for (int next : keyFrames) {
-				if (next > n) {
-					end = next - 1;
-					break;
-				}
-			}
+			int end = setKeyFrame(n);
 			setOriginsXY(n, end, valueX, valueY);
-			keyFrames.add(n);
 			return;
 		}
 		boolean changed = originX.set(n, valueX);
@@ -662,16 +644,8 @@ public class ImageCoordSystem extends OSPRuntime.Supported {
 			setLength(n + 1);
 		}
 		if (updateToKeyFrames) {
-			// end frame is just before first key frame following n
-			int end = length - 1;
-			for (int next : keyFrames) {
-				if (next > n) {
-					end = next - 1;
-					break;
-				}
-			}
+			int end = setKeyFrame(n);
 			setCosineSines(n, end, cos, sin);
-			keyFrames.add(n);
 			return;
 		}
 		double d = Math.sqrt(cos * cos + sin * sin);
@@ -1010,7 +984,7 @@ public class ImageCoordSystem extends OSPRuntime.Supported {
 	 *
 	 * @return the Set
 	 */
-	public TreeSet<Integer> getKeyFrames() {
+	public BitSet getKeyFrames() {
 		return keyFrames;
 	}
 
@@ -1051,7 +1025,7 @@ public class ImageCoordSystem extends OSPRuntime.Supported {
 			}
 			FrameData[] data = new FrameData[count];
 			for (int n = 0; n < count; n++) {
-				if (n == 0 || coords.keyFrames.contains(n)) {
+				if (n == 0 || coords.keyFrames.get(n)) {
 					data[n] = new FrameData(coords, n);
 				}
 			}

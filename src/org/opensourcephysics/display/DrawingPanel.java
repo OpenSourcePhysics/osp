@@ -740,26 +740,35 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 			g.fillRect(0, 0, getWidth(), getHeight());
 			return;
 		}
-		if (buffered) { // paint bufferImage onto screen
-			boolean isResized = (getWidth() != offscreenImage.getWidth() || getHeight() != offscreenImage.getHeight());
-			if (validImage && !isResized) {
-				g.drawImage(offscreenImage, 0, 0, null); // copy image to the screen
-			} else {
-				if (isResized) {
-					g.setColor(Color.WHITE);
-					g.setColor(Color.CYAN);
-					g.fillRect(0, 0, getWidth(), getHeight());
-				} else {
-					g.drawImage(offscreenImage, 0, 0, null); // copy old image to the screen for now
-				}
-				refreshTimer.start(); // image is not valid so start refresh timer
-			}
+		if (buffered) {
+			paintBuffered(g);
 		} else { // paint directly onto the graphics buffer
 			validImage = true; // painting everything gives a valid onscreen image
 			paintEverything(g);
 		}
 		zoomBox.paint(g);
 		super.paintComponents(g);
+	}
+
+	/**
+	 * paint bufferImage onto screen
+	 * 
+	 * @param g
+	 */
+	private void paintBuffered(Graphics g) {
+		boolean isResized = (getWidth() != offscreenImage.getWidth() || getHeight() != offscreenImage.getHeight());
+		if (validImage && !isResized) {
+			g.drawImage(offscreenImage, 0, 0, null); // copy image to the screen
+		} else {
+			if (isResized) {
+				g.setColor(Color.WHITE);
+				g.setColor(Color.CYAN);
+				g.fillRect(0, 0, getWidth(), getHeight());
+			} else {
+				g.drawImage(offscreenImage, 0, 0, null); // copy old image to the screen for now
+			}
+			refreshTimer.start(); // image is not valid so start refresh timer
+		}
 	}
 
 	/**
@@ -1512,6 +1521,8 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 
 	/**
 	 * Sets the video tool. May be set to null.
+	 * 
+	 * not referenced in OSP or Tracker
 	 *
 	 * @param videoCap the video capture tool
 	 */
@@ -2587,7 +2598,6 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 			return false;
 		}
 		lastMessage[location] = msg;
-//		OSPLog.debug("DrawingPanel not repainting for message " + msg + " " + location);
 		return true;
 	}
 
@@ -2671,7 +2681,6 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 		@Override
 		public void mousePressed(MouseEvent e) {
 			String s = coordinateStrBuilder.getCoordinateString(DrawingPanel.this, e);
-			//System.err.println(" pressed coortd==" + s);  // for debugging
 			invalidateImage(); // validImage = false;
 			setMessage(s, MessageDrawable.BOTTOM_LEFT);
 		}
@@ -3068,10 +3077,6 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
     @Override
 	protected void firePropertyChange(String propertyName,
             Object oldValue, Object newValue) {
-    	// TODO -- but what about all the primitives?
-    	if (isDisposed) {
-    		//System.err.println("DrawingPanel " + this + " firing after disposed : " + propertyName + " " + oldValue + " " + newValue);
-    	}
     	super.firePropertyChange(propertyName, oldValue, newValue);
     }
 
