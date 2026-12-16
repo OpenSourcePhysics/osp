@@ -1022,15 +1022,7 @@ public class ResourceLoader {
 			return null;
 		}
 		String html = res.getString();
-		// See https://html.spec.whatwg.org/multipage/syntax.html#writing
-		Pattern is_html = Pattern.compile(
-			"^\\uFEFF?(?:\\s|<!--(?:[^-]|-(?!->))*-->)*<!doctype\\s+HTML\\b",
-			Pattern.CASE_INSENSITIVE
-		);
-		if (html != null && is_html.matcher(html).find()) {
-			return html;
-		}
-		return null;
+		return isHTML(html) ? html : null;
 	}
 
 	public static void getHTMLCodeAsync(String path, Function<String, Void> whenDone) {
@@ -1042,12 +1034,26 @@ public class ResourceLoader {
 					whenDone.apply(null);
 				} else {
 					String html = res.getString();
-					whenDone.apply(html != null && html.trim().startsWith("<!DOCTYPE html") ? html : null); //$NON-NLS-1$
+					whenDone.apply(isHTML(html) ? html : null);
 				}
 				return null;
 			}
 
 		});
+	}
+	
+	/**
+	 * Guess whether a string is HTML based on whether it has a doctype declaration 
+	 * @param code The code to test
+	 * @return <code>true</code> if the string has an HTML doctype, <code>false</code> if not
+	 */
+	private static boolean isHTML(String code) {
+		// See https://html.spec.whatwg.org/multipage/syntax.html#writing
+		Pattern is_html = Pattern.compile(
+			"^\\uFEFF?(?:\\s|<!--(?:[^-]|-(?!->))*+-->)*<!DOCTYPE\\s+html\\b",
+			Pattern.CASE_INSENSITIVE
+		);
+		return code != null && is_html.matcher(code).find();
 	}
 
 	private static void getResourceZipURLsOKAsync(String path, Function<Resource, Void> whenDone) {
