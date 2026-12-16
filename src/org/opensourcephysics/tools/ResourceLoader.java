@@ -56,6 +56,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -1012,11 +1013,18 @@ public class ResourceLoader {
 	 */
 	public static String getHTMLCode(String path) {
 		Resource res = getResourceZipURLsOK(path);
-		if (res == null)
+		if (res == null) {
 			return null;
+		}
 		String html = res.getString();
-		if (html != null && html.trim().startsWith("<!DOCTYPE html")) //$NON-NLS-1$
+		// See https://html.spec.whatwg.org/multipage/syntax.html#writing
+		Pattern is_html = Pattern.compile(
+			"^\\uFEFF?(?:\\s|<!--(?:[^-]|-(?!->))*-->)*<!doctype\\s+HTML\\b",
+			Pattern.CASE_INSENSITIVE
+		);
+		if (html != null && is_html.matcher(html).find()) {
 			return html;
+		}
 		return null;
 	}
 
