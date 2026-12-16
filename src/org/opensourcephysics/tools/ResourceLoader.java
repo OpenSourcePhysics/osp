@@ -1041,6 +1041,15 @@ public class ResourceLoader {
 
 		});
 	}
+
+	/**
+	 * Regular expression matching the doctype declaration at the start of an HTML document.
+	 * See the <a href="https://html.spec.whatwg.org/multipage/syntax.html#writing">HTML standard</a>
+	 */
+	private static final Pattern IS_HTML = Pattern.compile(
+		"^\\uFEFF?(?:\\s|<!--(?:[^-]|-(?!->))*+-->)*<!DOCTYPE\\s+html\\b",
+		Pattern.CASE_INSENSITIVE
+	);
 	
 	/**
 	 * Guess whether a string is HTML based on whether it has a doctype declaration 
@@ -1048,12 +1057,7 @@ public class ResourceLoader {
 	 * @return <code>true</code> if the string has an HTML doctype, <code>false</code> if not
 	 */
 	private static boolean isHTML(String code) {
-		// See https://html.spec.whatwg.org/multipage/syntax.html#writing
-		Pattern is_html = Pattern.compile(
-			"^\\uFEFF?(?:\\s|<!--(?:[^-]|-(?!->))*+-->)*<!DOCTYPE\\s+html\\b",
-			Pattern.CASE_INSENSITIVE
-		);
-		return code != null && is_html.matcher(code).find();
+		return code != null && IS_HTML.matcher(code).find();
 	}
 
 	private static void getResourceZipURLsOKAsync(String path, Function<Resource, Void> whenDone) {

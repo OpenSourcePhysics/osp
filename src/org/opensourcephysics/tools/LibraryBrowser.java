@@ -2930,6 +2930,8 @@ public class LibraryBrowser extends JPanel {
 		return webConnected;
 	}
 
+	
+	private static final Pattern REDIR_PATTERN = Pattern.compile("redirect:\\s*+(?<url>.*)");
 	/**
 	 * Returns the redirect URL path, if any, of an HTML page.
 	 * 
@@ -2941,12 +2943,11 @@ public class LibraryBrowser extends JPanel {
 			return null;
 		}
 		StringBuilder redirect = new StringBuilder();
-		Pattern redirPattern = Pattern.compile("redirect:\s*+(?<url>.*)");
 		HTMLEditorKit.ParserCallback parser = new HTMLEditorKit.ParserCallback() {
 			@Override
 			public void handleComment(char[] data, int pos) {
 				if (redirect.isEmpty()) {
-					Matcher matcher = redirPattern.matcher(new String(data).trim());
+					Matcher matcher = REDIR_PATTERN.matcher(new String(data).trim());
 					if (matcher.matches()) {
 						redirect.append(matcher.group("url"));
 					}
