@@ -260,39 +260,38 @@ public class LibraryResource implements Comparable<LibraryResource> {
 	}
 
 	static String getTypeFromPath(String path, String htmlPath) {
-		if (path == null)
-			path = "";
-		String ext = (path.length() >= 4 ? XML.getExtension(path) : htmlPath == null ? "" : "html");		
-		ext = ext == null? "": ext.toLowerCase();
-		if (ext.contains("&trackerset"))
-			ext = "trk";
-		switch (ext) {
-		case "html":
-			return LibraryResource.HTML_TYPE;
-		case "trk":
-		case "trz":
-			return LibraryResource.TRACKER_TYPE;
-		case "zip":
-			return LibraryResource.UNKNOWN_TYPE;
-		case "pdf":
-			return LibraryResource.PDF_TYPE;
-		case "ejs":
-			return LibraryResource.EJS_TYPE;
-		default:
-			ArrayList<VideoType> types = VideoIO.getVideoTypesForPath(ext);
-			switch (types.size() == 0 ? "" : types.get(0).getTypeName()) {
-			default:
-				break;
-			case VideoType.TYPE_IMAGE:
-				return LibraryResource.IMAGE_TYPE;
-			case MovieFactory.ENGINE_XUGGLE:
-			case MovieFactory.ENGINE_JS:
-				return LibraryResource.VIDEO_TYPE;
-			}
-			//$FALL-THROUGH$
-		case "":
+		if (path == null || path.isEmpty()) {
+			boolean hasHTML = htmlPath != null && !htmlPath.isEmpty();
+			return hasHTML ? LibraryResource.HTML_TYPE : LibraryResource.UNKNOWN_TYPE;
+		}
+		String ext = XML.getExtension(path);
+		if (ext == null) {
 			return LibraryResource.UNKNOWN_TYPE;
 		}
+		String lowerExt = ext.toLowerCase();
+		if (lowerExt.contains("&trackerset")) {
+			return LibraryResource.TRACKER_TYPE;
+		}
+		return switch (lowerExt) {
+			case "html" -> LibraryResource.HTML_TYPE;
+			case "trk", "trz" -> LibraryResource.TRACKER_TYPE;
+			case "zip" -> LibraryResource.UNKNOWN_TYPE;
+			case "pdf" -> LibraryResource.PDF_TYPE;
+			case "ejs" -> LibraryResource.EJS_TYPE;
+			default -> firstVideoType(lowerExt);
+		};
+	}
+	
+	private static String firstVideoType(String extension) {
+		ArrayList<VideoType> types = VideoIO.getVideoTypesForPath(extension);
+		if (types.isEmpty()) {
+			return LibraryResource.UNKNOWN_TYPE;
+		}
+		return switch (types.getFirst().getTypeName()) {
+			case VideoType.TYPE_IMAGE -> LibraryResource.IMAGE_TYPE;
+			case MovieFactory.ENGINE_XUGGLE, MovieFactory.ENGINE_JS -> LibraryResource.VIDEO_TYPE;
+			default -> LibraryResource.UNKNOWN_TYPE;
+		};
 	}
 
 	/**
