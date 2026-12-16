@@ -15,6 +15,7 @@ import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -341,8 +342,8 @@ public class LibraryResource implements Comparable<LibraryResource> {
 	 */
 	boolean hasExternalHTML() {
 		if (getTarget() != null) {
-			String s = getTarget().toLowerCase();
-			String html = getHTMLPath();
+			String s = getTarget().toLowerCase(Locale.ENGLISH);
+			String html = getHTMLPath().toLowerCase(Locale.ENGLISH);
 			if (html.startsWith(s + "!"))
 				return false;
 		}
