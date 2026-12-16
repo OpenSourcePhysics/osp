@@ -28,6 +28,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.Reader;
+import java.io.StringReader;
 import java.io.UnsupportedEncodingException;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
@@ -70,6 +71,10 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.text.MutableAttributeSet;
+import javax.swing.text.html.HTMLEditorKit;
+import javax.swing.text.html.HTML.Tag;
+import javax.swing.text.html.parser.ParserDelegator;
 
 import org.opensourcephysics.controls.OSPLog;
 import org.opensourcephysics.controls.XML;
@@ -1057,16 +1062,40 @@ public class ResourceLoader {
 	 * @return the title, or null if none defined
 	 */
 	public static String getTitleFromHTMLCode(String code) {
-		if (code == null)
+		if (code == null) {
 			return null;
-		String[] parts = code.split("<title>"); //$NON-NLS-1$
-		if (parts.length > 1) {
-			parts = parts[1].split("</title>"); //$NON-NLS-1$
-			if (parts.length > 1) {
-				return parts[0].trim();
-			}
 		}
-		return null;
+		StringBuilder title = new StringBuilder();
+		HTMLEditorKit.ParserCallback parser = new HTMLEditorKit.ParserCallback() {
+			private int inTitle = 0;
+			
+			@Override
+			public void handleStartTag(Tag t, MutableAttributeSet a, int pos) {
+				if (t == Tag.TITLE) {
+					inTitle++;
+				}
+			}
+			
+			@Override
+			public void handleEndTag(Tag t, int pos) {
+				if (t == Tag.TITLE) {
+					inTitle--;
+				}
+			}
+			
+			@Override
+			public void handleText(char[] data, int pos) {
+				if (inTitle > 0) {
+					title.append(data);
+				}
+			}
+		};
+		try {
+			new ParserDelegator().parse(new StringReader(code), parser, true);
+		} catch (IOException e) {
+			return null;
+		}
+		return title.isEmpty() ? null : title.toString();
 	}
 
 	/**

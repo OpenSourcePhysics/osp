@@ -30,6 +30,8 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.FileFilter;
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,6 +44,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 
 import javax.swing.AbstractAction;
@@ -76,6 +80,11 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.MutableAttributeSet;
+import javax.swing.text.html.HTMLEditorKit;
+import javax.swing.text.html.HTML;
+import javax.swing.text.html.HTML.Tag;
+import javax.swing.text.html.parser.ParserDelegator;
 
 import org.opensourcephysics.controls.ListChooser;
 import org.opensourcephysics.controls.OSPLog;
@@ -2928,18 +2937,28 @@ public class LibraryBrowser extends JPanel {
 	 * @return the redirect path
 	 */
 	protected static String getRedirectFromHTMLCode(String code) {
-		if (code == null)
+		if (code == null) {
 			return null;
-		String[] parts = code.split("<!--"); //$NON-NLS-1$
-		if (parts.length > 1) {
-			for (int i = 1; i < parts.length; i++) {
-				if (parts[i].trim().startsWith("redirect:")) { //$NON-NLS-1$
-					String[] subparts = parts[i].split("-->"); //$NON-NLS-1$
-					return subparts.length > 1 ? subparts[0].substring(9).trim() : null;
+		}
+		StringBuilder redirect = new StringBuilder();
+		Pattern redirPattern = Pattern.compile("redirect:\s*+(?<url>.*)");
+		HTMLEditorKit.ParserCallback parser = new HTMLEditorKit.ParserCallback() {
+			@Override
+			public void handleComment(char[] data, int pos) {
+				if (redirect.isEmpty()) {
+					Matcher matcher = redirPattern.matcher(new String(data).trim());
+					if (matcher.matches()) {
+						redirect.append(matcher.group("url"));
+					}
 				}
 			}
+		};
+		try {
+			new ParserDelegator().parse(new StringReader(code), parser, true);
+		} catch (IOException e) {
+			return null;
 		}
-		return null;
+		return redirect.isEmpty() ? null : redirect.toString();
 	}
 
 	/**
@@ -2950,22 +2969,25 @@ public class LibraryBrowser extends JPanel {
 	 */
 	public static ArrayList<String[]> getMetadataFromHTML(String htmlCode) {
 		ArrayList<String[]> results = new ArrayList<>();
-		if (htmlCode == null)
-			return results;
-		String[] parts = htmlCode.split("<meta name=\""); //$NON-NLS-1$
-		for (int i = 1; i < parts.length; i++) { // ignore parts[0]
-			// parse metadata and add to array
-			int n = parts[i].indexOf("\">"); //$NON-NLS-1$
-			if (n > -1) {
-				parts[i] = parts[i].substring(0, n);
-				String divider = "\" content=\""; //$NON-NLS-1$
-				String[] subparts = parts[i].split(divider);
-				if (subparts.length > 1) {
-					String name = subparts[0];
-					String value = subparts[1];
-					results.add(new String[] { name, value });
+		if (htmlCode == null) {
+			return null;
+		}
+		HTMLEditorKit.ParserCallback parser = new HTMLEditorKit.ParserCallback() {
+			@Override
+			public void handleSimpleTag(Tag t, MutableAttributeSet a, int pos) {
+				if (t == Tag.META) {
+					Object name = a.getAttribute(HTML.Attribute.NAME);
+					Object content = a.getAttribute(HTML.Attribute.CONTENT);
+					if (name instanceof String && content instanceof String) {
+						results.add(new String[] { (String)name, (String)content });
+					}
 				}
 			}
+		};
+		try {
+			new ParserDelegator().parse(new StringReader(htmlCode), parser, true);
+		} catch (IOException e) {
+			return null;
 		}
 		return results;
 	}
