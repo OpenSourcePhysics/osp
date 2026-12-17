@@ -722,56 +722,12 @@ public class LibraryResource implements Comparable<LibraryResource> {
 	}
 
 	/**
-	 * Gets the html code for a resource with specified properties. Note this code
-	 * is for display in the LibraryBrowser, and has no stylesheet of its own.
-	 * 
-	 * @param title         the name of the resource
-	 * @param resourceType  one of the LibraryResource defined types
-	 * @param thumbnailPath path to the thumbnail image file
-	 * @param description   a description of the resource
-	 * @param authors       authors
-	 * @param contact       author contact information or institution
-	 * @param moreInfoURL   link to external HTML with more information about the
-	 *                      resource
-	 * @param attachment    String[] {downloadURL, filename, sizeInBytes} (used for
-	 *                      ComPADRE)
-	 * @param data          Map of metadata names to values
-	 *
-	 * @return the html code
-	 */
-	public static String getHTMLCode(String title, String resourceType, String thumbnailPath, String description,
-			String authors, String contact, String moreInfoURL, Attachment attachment, Map<String, String> data) {
-		StringBuffer buffer = new StringBuffer();
-		buffer.append("<!DOCTYPE html PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\">"); //$NON-NLS-1$
-		buffer.append("\n  <html>"); //$NON-NLS-1$
-		buffer.append("\n    <head>"); //$NON-NLS-1$
-		buffer.append("\n" + getStyleSheetCode()); //$NON-NLS-1$
-		buffer.append("\n      <meta http-equiv=\"content-type\" content=\"text/html;charset=iso-8859-1\">"); //$NON-NLS-1$
-		if (data != null) {
-			for (String name : data.keySet()) {
-				String value = data.get(name);
-				buffer.append("\n      <meta name=\"" + name + "\" content=\"" + value + "\">"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-			}
-		}
-		if (title != null && !title.equals("")) { //$NON-NLS-1$
-			buffer.append("\n      <title>" + title + "</title>"); //$NON-NLS-1$ //$NON-NLS-2$
-		}
-		buffer.append("\n    </head>\n"); //$NON-NLS-1$
-		buffer.append("\n    <body>"); //$NON-NLS-1$
-		buffer.append(getHTMLBody(title, resourceType, thumbnailPath, description, authors, contact, moreInfoURL,
-				attachment));
-		buffer.append("\n    </body>"); //$NON-NLS-1$
-		buffer.append("\n  </html>"); //$NON-NLS-1$
-		return buffer.toString();
-	}
-
-	/**
 	 * Gets html <body> code for a resource with specified properties.
 	 * 
 	 * @param title         the name of the resource
 	 * @param resourceType  one of the LibraryResource defined types
 	 * @param thumbnailPath path to the thumbnail image file
-	 * @param description   a description of the resource
+	 * @param descriptionHTML a description of the resource, in HTML form
 	 * @param authors       authors
 	 * @param contact       author contact information or institution
 	 * @param moreInfoURL   link to external HTML with more information about the
@@ -780,43 +736,51 @@ public class LibraryResource implements Comparable<LibraryResource> {
 	 *
 	 * @return the html path
 	 */
-	@SuppressWarnings("unused")
-	protected static String getHTMLBody(String title, String resourceType, String thumbnailPath, String description,
+	protected static String getHTMLBody(String title, String resourceType, String thumbnailPath, String descriptionHTML,
 			String authors, String contact, String moreInfoURL, Attachment attachment) {
 		StringBuffer buffer = new StringBuffer();
 
 		if (title != null && !title.equals("")) { //$NON-NLS-1$
-			buffer.append("\n      <h2>" + title + "</h2>"); //$NON-NLS-1$ //$NON-NLS-2$
+			buffer.append("\n      <h2>" + escapeHTML(title) + "</h2>"); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 		buffer.append("\n      <blockquote>"); //$NON-NLS-1$
 		if (resourceType != null && !resourceType.equals("")) { //$NON-NLS-1$
 			if (allResourceTypes.contains(resourceType)) {
 				resourceType = ToolsRes.getString("LibraryResource.Type." + resourceType); //$NON-NLS-1$
 			}
-			buffer.append("\n        <b>" + resourceType + "</b>"); //$NON-NLS-1$ //$NON-NLS-2$
+			buffer.append("\n        <b>" + escapeHTML(resourceType) + "</b>"); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 		if (thumbnailPath != null && !thumbnailPath.equals("")) { //$NON-NLS-1$
 
-			thumbnailPath = "<p><img src=\"" + thumbnailPath + "\""; //$NON-NLS-1$ //$NON-NLS-2$
+			String thumbnailPathHTML = "<p><img src=\"" + escapeHTML(thumbnailPath) + "\""; //$NON-NLS-1$ //$NON-NLS-2$
 			if (title != null && !title.equals("")) { //$NON-NLS-1$
-				thumbnailPath += " alt=\"" + title + "\""; //$NON-NLS-1$ //$NON-NLS-2$
+				thumbnailPathHTML += " alt=\"" + escapeHTML(title) + "\""; //$NON-NLS-1$ //$NON-NLS-2$
 			}
-			buffer.append("\n        " + thumbnailPath + "></p>"); //$NON-NLS-1$ //$NON-NLS-2$
+			buffer.append("\n        " + thumbnailPathHTML + "></p>"); //$NON-NLS-1$ //$NON-NLS-2$
 		}
 
-		if (description != null && !description.equals("")) { //$NON-NLS-1$
-			if (!description.startsWith("<p>")) { //$NON-NLS-1$
-				description = "<p>" + insertLineBreaks(description) + "</p>"; //$NON-NLS-1$ //$NON-NLS-2$
-			}
-			buffer.append("\n        " + description); //$NON-NLS-1$
+		if (descriptionHTML != null && !descriptionHTML.equals("")) { //$NON-NLS-1$
+			buffer.append("\n        " + descriptionHTML); //$NON-NLS-1$
 		}
 		if (authors != null && !authors.equals("")) { //$NON-NLS-1$
 			String authorTitle = ToolsRes.getString("LibraryTreePanel.Label.Author"); //$NON-NLS-1$
-			buffer.append("\n        <p><b>" + authorTitle + ":  </b>" + authors + "</p>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+			buffer.append(
+				"\n        <p><b>" //$NON-NLS-1
+				+ escapeHTML(authorTitle + ": ") //$NON-NLS-1
+				+ "</b>" //$NON-NLS-1
+				+ escapeHTML(authors)
+				+ "</p>" //$NON-NLS-1
+			);
 		}
 		if (contact != null && !contact.equals("")) { //$NON-NLS-1$
 			String contactTitle = ToolsRes.getString("LibraryTreePanel.Label.Contact"); //$NON-NLS-1$
-			buffer.append("\n        <p><b>" + contactTitle + ":  </b>" + contact + "</p>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+			buffer.append(
+				"\n        <p><b>" //$NON-NLS-1
+				+ escapeHTML(contactTitle + ": ") //$NON-NLS-1
+				+ "</b>" //$NON-NLS-1
+				+ escapeHTML(contact)
+				+ "</p>" //$NON-NLS-1
+			);
 		}
 		if (attachment != null && attachment.filename != null) {
 			String filename = attachment.filename;
@@ -824,15 +788,28 @@ public class LibraryResource implements Comparable<LibraryResource> {
 			int bytes = attachment.size;
 			megabyteFormat.setDecimalFormatSymbols(OSPRuntime.getDecimalFormatSymbols());
 			String size = " (" + megabyteFormat.format(bytes / 1048576.0) + "MB)"; //$NON-NLS-1$ //$NON-NLS-2$
-			buffer.append("\n        <p><b>" + resTitle + ":  </b>" + filename + size + "</p>"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+			buffer.append(
+				"\n        <p><b>" //$NON-NLS-1$
+				+ escapeHTML(resTitle + ": ") //$NON-NLS-1$
+				+ "</b>" //$NON-NLS-1$
+				+ escapeHTML(filename + size)
+				+ "</p>" //$NON-NLS-1$
+			);
 		}
 		if (moreInfoURL != null && !moreInfoURL.equals("")) { //$NON-NLS-1$
 			try {
-				new URL(moreInfoURL); // throws exception if malformed
+				String url = new java.net.URI(moreInfoURL).toURL().toExternalForm(); // throws exception if malformed
 				String infoTitle = ToolsRes.getString("LibraryComPADRE.Description.InfoField"); //$NON-NLS-1$
-				buffer.append("\n        <p><b>" + infoTitle + "  </b><a href=\"" + moreInfoURL + "\">" + moreInfoURL //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-						+ "</a></p>"); //$NON-NLS-1$
-			} catch (MalformedURLException e) {
+				buffer.append(
+					"\n        <p><b>" //$NON-NLS-1$
+					+ escapeHTML(infoTitle+ " ") 
+					+ "</b><a href=\"" //$NON-NLS-1$
+					+ escapeHTML(url)
+					+ "\">" //$NON-NLS-1$
+					+ escapeHTML(url)
+					+ "</a></p>" //$NON-NLS-1$
+				);
+			} catch (java.net.URISyntaxException | MalformedURLException e) {
 			}
 		}
 		buffer.append("\n      </blockquote>"); //$NON-NLS-1$
@@ -911,25 +888,13 @@ public class LibraryResource implements Comparable<LibraryResource> {
 	}
 
 	/**
-	 * Returns the H2 heading style for a stylesheet.
-	 * 
-	 * @return the H2 heading style
-	 */
-	protected static String getStyleSheetCode() {
-		return "<style TYPE=\"text/css\">\n" + //$NON-NLS-1$
-				"<!--\n" + //$NON-NLS-1$
-				getHTMLStyles() + "-->\n" + //$NON-NLS-1$
-				"</style>\n"; //$NON-NLS-1$
-	}
-
-	/**
 	 * Inserts HTML line breaks where new lines occur in text.
 	 * 
-	 * @param text the text
-	 * @return the text with HTML line breaks
+	 * @param html the text in HTML form
+	 * @return the HTML with line breaks
 	 */
-	protected static String insertLineBreaks(String text) {
-		String[] parts = text.split("\n"); //$NON-NLS-1$
+	protected static String insertLineBreaks(String html) {
+		String[] parts = html.split("\n"); //$NON-NLS-1$
 		StringBuffer buf = new StringBuffer();
 		int last = parts.length - 1;
 		for (int i = 0; i <= last; i++) {
@@ -1101,6 +1066,13 @@ public class LibraryResource implements Comparable<LibraryResource> {
 		return selected.contains(this);
 	}
 
+	protected static String escapeHTML(String text) {
+		return text
+			.replace("&", "&amp;")
+			.replace("\"", "&quot;")
+			.replace("'", "&apos;")
+			.replace("<", "&lt;");
+	}
 }
 
 /*

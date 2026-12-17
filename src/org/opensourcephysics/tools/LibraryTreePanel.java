@@ -2331,7 +2331,7 @@ class LibraryTreePanel extends JPanel {
 						ResourceLoader.getURLContentsAsync(url, (bytes) -> {
 							String s;
 							if (bytes == null)
-								s = ("<h2>" + node + "</h2>"); //$NON-NLS-1$ //$NON-NLS-2$
+								s = ("<h2>" + LibraryResource.escapeHTML(node.toString()) + "</h2>"); //$NON-NLS-1$ //$NON-NLS-2$
 							else
 								s = new String(bytes);
 							showHTMLDocument(pane, url, s);

@@ -344,22 +344,42 @@ public class LibraryTreeNode extends DefaultMutableTreeNode implements Comparabl
 				continue;
 			// node has children
 			String s = "LibraryResource.Type." + type + ".List"; //$NON-NLS-1$ //$NON-NLS-2$
-			buffer.append("<p>" + ToolsRes.getString(s) //$NON-NLS-1$
-					+ " " + title + collection + ":</p>\n"); //$NON-NLS-1$//$NON-NLS-2$
+			String label = ToolsRes.getString(s) + " " + title + collection + ":";
+			buffer.append("<p>" + LibraryResource.escapeHTML(label) + "</p>\n"); //$NON-NLS-1$//$NON-NLS-2$
 			buffer.append("<ol>\n"); //$NON-NLS-1$
 			for (LibraryResource next : children) {
 				String name = next.getName();
 				if (name.equals("")) //$NON-NLS-1$
 					name = ToolsRes.getString("LibraryResource.Name.Default"); //$NON-NLS-1$
-				buffer.append("<li>" + name + "</li>\n"); //$NON-NLS-1$ //$NON-NLS-2
+				buffer.append("<li>" + LibraryResource.escapeHTML(name) + "</li>\n"); //$NON-NLS-1$ //$NON-NLS-2
 			}
 			buffer.append("</ol>\n"); //$NON-NLS-1$
 		}
 
-		String description = buffer.toString();
-		String htmlCode = LibraryResource.getHTMLBody(title, record.getType(), thumb, description, null, null, null,
-				null);
+		String descriptionHTML = buffer.toString();
+		String htmlCode = LibraryResource.getHTMLBody(
+			title,
+			record.getType(),
+			thumb,
+			descriptionHTML,
+			metadataValue(record, LibraryResource.META_AUTHOR),
+			metadataValue(record, LibraryResource.META_CONTACT),
+			null,
+			null
+		);
 		return htmlCode;
+	}
+	
+	private static String metadataValue(LibraryResource record, String key) {
+		Metadata data = record.getMetadata(key);
+		if (data == null) {
+			return null;
+		}
+		try {
+			return data.getData()[1];
+		} catch (ArrayIndexOutOfBoundsException e) {
+			return null;
+		}
 	}
 
 	/**

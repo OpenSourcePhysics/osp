@@ -403,8 +403,21 @@ public class LibraryComPADRE {
 			}
 
 			// get the html code and set the description
-			String htmlCode = LibraryResource.getHTMLBody(name, type, thumbnailURL, description, authors, null, infoURL,
-					attachment);
+			String descriptionHTML = "<p>"
+				+ LibraryResource.insertLineBreaks(
+					LibraryResource.escapeHTML(description)
+				)
+				+ "</p>";
+			String htmlCode = LibraryResource.getHTMLBody(
+				name,
+				type,
+				thumbnailURL,
+				descriptionHTML,
+				authors,
+				null,
+				infoURL,
+				attachment
+			);
 			record.setDescription(htmlCode);
 
 			// convert <osp-subject> information into keywords and add metadata to the
