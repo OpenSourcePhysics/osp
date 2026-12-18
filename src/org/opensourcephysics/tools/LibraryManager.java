@@ -452,7 +452,7 @@ class LibraryManager extends JDialog {
 		String path = input;
 		path = XML.forwardSlash(path);
 		// BH 2020.11.12 presumes file not https here
-		path = ResourceLoader.getNonURIPath(path);
+		path = ResourceLoader.getNonURIPath(path, null);
 
 		if (tabbedPane.getSelectedComponent() == collectionsPanel) {
 			boolean isResource = false;

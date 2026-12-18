@@ -1303,7 +1303,6 @@ public class LibraryBrowser extends JPanel {
 		treePanelListener = new PropertyChangeListener() {
 			@Override
 			public void propertyChange(PropertyChangeEvent e) {
-				// System.err.println("LibraryBroswer.propertyChange " + e.getPropertyName());
 				switch (e.getPropertyName()) {
 				case PROPERTY_LIBRARY_EDITED:
 					// from LibraryTreePanel
@@ -1588,7 +1587,7 @@ public class LibraryBrowser extends JPanel {
 				return target;
 			name = name + ".zip";
 		}
-		return XML.getName(ResourceLoader.getNonURIPath(name));
+		return XML.getName(ResourceLoader.getNonURIPath(name, null));
 	}
 
 	/**
@@ -1669,8 +1668,6 @@ public class LibraryBrowser extends JPanel {
 		if (path == null)
 			return false;
 		File cachedFile = ResourceLoader.getSearchCacheFile(path);
-		System.err.println("LB.addTabAndExecute " + treePath + path);
-
 		boolean isCachePath = (!history.haveMetadataLoaderListener && cachedFile.exists());
 		boolean[] isDialogShown = new boolean[] { false };
 		if (!isCachePath && ResourceLoader.isHTTP(path) && !isWebConnected(isDialogShown)
@@ -1946,7 +1943,6 @@ public class LibraryBrowser extends JPanel {
 		}
 		if (!launched) {
 			String encodedUrl = OSPRuntime.encodeURIComponent(target);
-			// OSPDesktop.displayURL(TRACKER_ONLINE + "\""+encodedUrl+"\"");
 			OSPDesktop.displayURL(TRACKER_ONLINE + encodedUrl);
 		}
 	}
@@ -2094,7 +2090,7 @@ public class LibraryBrowser extends JPanel {
 		Resource res = null;
 		ResourceLoader.warningShown = false;
 		// BH 2020.11.12 presumes file not https here
-		String xmlPath = ResourceLoader.getNonURIPath(path);
+		String xmlPath = ResourceLoader.getNonURIPath(path, null);
 		if (ResourceLoader.isHTTP(path)) {
 			path = path.replace("/OSP/", "/osp/");
 			if (OSPRuntime.isJS) {
@@ -2142,7 +2138,12 @@ public class LibraryBrowser extends JPanel {
 		record.setTarget(path);
 		record.setProperty(PROPERTY_RECORD_DOWNLOAD_NAME, getDownloadName(path, null));
 		// send LibraryResource via property change event to TFrame and other listeners
-		firePropertyChange(PROPERTY_LIBRARY_TARGET, HINT_LOAD_RESOURCE, record); // $NON-NLS-1$
+		if (getPropertyChangeListeners(PROPERTY_LIBRARY_TARGET).length > 0) {
+			firePropertyChange(PROPERTY_LIBRARY_TARGET, HINT_LOAD_RESOURCE, record); // $NON-NLS-1$
+		} else {
+			// try loading it
+			processTargetSelection(record, HINT_LOAD_RESOURCE);
+		}
 	}
 
 	/**
@@ -2150,6 +2151,7 @@ public class LibraryBrowser extends JPanel {
 	 * 
 	 * @param enabled true if enabled
 	 */
+	
 	public void setComandButtonEnabled(boolean enabled) {
 		String text = commandField.getText();
 		setButtonEnabled(openButton, enabled && !"".equals(text)); //$NON-NLS-1$
@@ -2845,7 +2847,6 @@ public class LibraryBrowser extends JPanel {
 	}
 
 	public void loadMyLocalLibrary() {
-		System.err.println("LB loadMyLibrary");
 		library.load(history.libraryPath);
 		history.localLibraryLoaded = true;
 		history.setOSPFileChooserDir();
@@ -3209,7 +3210,6 @@ public class LibraryBrowser extends JPanel {
 		}
 
 		private void startTabLoading(String path, int index, List<String> treePath, PropertyChangeListener listener) {
-			System.err.println("LB start tab worker " + treePath + " " + path);
 			new LibraryTabWorker(path, index, treePath, listener).execute();
 		}
 
@@ -3434,8 +3434,6 @@ public class LibraryBrowser extends JPanel {
 				Runnable webChecker = new Runnable() {
 					@Override
 					public void run() {
-						System.err.println("LB webChecker");
-
 						boolean[] isDialogShown = new boolean[] { false };
 						if (!isWebConnected(isDialogShown)) {
 							if (!isDialogShown[0] && ResourceLoader
@@ -3820,7 +3818,6 @@ public class LibraryBrowser extends JPanel {
 						return "Search term mismatched () " + search;
 					}
 					tokens.add(new RPNToken(MODE_O, opEND, -1));
-					System.err.println("LB RPN " + tokens);
 					return null;
 				}
 
@@ -4202,7 +4199,6 @@ public class LibraryBrowser extends JPanel {
 				path = pathToAdd;
 				index = tabIndex;
 				this.treePath = treePath;
-				System.err.println("LB LibraryTabWorker for  " + treePath);
 				if (listener != null)
 					addPropertyChangeListener(listener);
 			}
@@ -4358,7 +4354,7 @@ public class LibraryBrowser extends JPanel {
 
 			// BH 2020.11.12 presumes file not https here
 			if (!isHTTP)
-				path = ResourceLoader.getNonURIPath(path);
+				path = ResourceLoader.getNonURIPath(path, null);
 			// was first:
 			File targetFile = null;
 
