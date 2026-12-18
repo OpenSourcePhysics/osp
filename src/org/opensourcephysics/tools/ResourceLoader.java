@@ -1042,7 +1042,7 @@ public class ResourceLoader {
 	 * See the <a href="https://html.spec.whatwg.org/multipage/syntax.html#writing">HTML standard</a>
 	 */
 	private static final Pattern IS_HTML = Pattern.compile(
-		"^\\uFEFF?(?:\\s|<!--(?:[^-]|-(?!->))*+-->)*<!DOCTYPE\\s+html\\b",
+		"^\\uFEFF?(?:\\s|<!--(?:[^-]|-(?!->))*-->)*<!DOCTYPE\\s+html\\b",
 		Pattern.CASE_INSENSITIVE
 	);
 	
