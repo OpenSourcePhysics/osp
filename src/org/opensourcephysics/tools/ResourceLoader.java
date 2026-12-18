@@ -1916,6 +1916,12 @@ public class ResourceLoader {
 			return webTestOK.booleanValue();
 		}
 		//OSPLog.debug("ResourceLoader checking for " + urlPath);
+		if (OSPRuntime.isJS) {
+			// BH -- maybe not optimal, but the HEAD business is taking far too 
+			// long in JavaScript and is unlikely to give a FALSE report.
+			return true;
+		}
+
 		URL url = null;
 		HttpURLConnection urlConnect = null;
 		String msg = null;
