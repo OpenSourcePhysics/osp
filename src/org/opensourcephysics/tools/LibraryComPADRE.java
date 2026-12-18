@@ -114,7 +114,7 @@ public class LibraryComPADRE {
 
 						// BH 2020.11.12 presumes file not https here
 
-						serviceParam = serviceParameter + "&" + ResourceLoader.getNonURIPath(serviceParam); //$NON-NLS-1$
+						serviceParam = serviceParameter + "&" + ResourceLoader.getNonURIPath(serviceParam, null); //$NON-NLS-1$
 						if (name.equals("Unclassified")) { // unclassified node is processed last and adds //$NON-NLS-1$
 															// its records to the parent
 							unclassifiedURL = serviceParam;

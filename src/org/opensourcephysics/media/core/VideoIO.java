@@ -972,7 +972,7 @@ public class VideoIO {
 	}
 
 private static String fixVideoPath(String path) {
-		return (path.startsWith("file:") ? ResourceLoader.getNonURIPath(path): path);
+		return (path.startsWith("file:") ? ResourceLoader.getNonURIPath(path, null): path);
 	}
 
 //	/**
@@ -1270,7 +1270,7 @@ private static String fixVideoPath(String path) {
 			}
 			if (video == null) {
 				JOptionPane.showMessageDialog(vidPanel, MediaRes.getString("VideoIO.Dialog.BadVideo.Message") + //$NON-NLS-1$
-						ResourceLoader.getNonURIPath(XML.getAbsolutePath(file)));
+						ResourceLoader.getNonURIPath(XML.getAbsolutePath(file), null));
 				return;
 			}
 			vidPanel.setVideo(video);
@@ -1285,7 +1285,7 @@ private static String fixVideoPath(String path) {
 				control.loadObject(vidPanel);
 			} else if (control.failedToRead()) {
 				JOptionPane.showMessageDialog(vidPanel, MediaRes.getString("VideoIO.Dialog.BadFile.Message") + //$NON-NLS-1$
-						ResourceLoader.getNonURIPath(XML.getAbsolutePath(file)));
+						ResourceLoader.getNonURIPath(XML.getAbsolutePath(file), null));
 			} else {
 				JOptionPane.showMessageDialog(vidPanel, "\"" + file.getName() + "\" " + //$NON-NLS-1$ //$NON-NLS-2$
 						MediaRes.getString("VideoIO.Dialog.XMLMismatch.Message"), //$NON-NLS-1$

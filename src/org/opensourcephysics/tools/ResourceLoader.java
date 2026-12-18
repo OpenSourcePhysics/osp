@@ -899,21 +899,21 @@ public class ResourceLoader {
 			basename += "_" + ext; //$NON-NLS-1$
 		// following line needed to clean up long extensions associated with ComPADRE
 		// query paths
-		filename = getNonURIPath(basename).replace('=', '_') + ".xml"; //$NON-NLS-1$
+		filename = getNonURIPath(basename, null).replace('=', '_') + ".xml"; //$NON-NLS-1$
 		return getCacheFile(getSearchCache(), urlPath, filename);
 	}
 
 	/**
 	 * Gets the cache file associated with a base cache directory and URL path.
 	 * 
-	 * @param cacheFile the base cache directory
+	 * @param cacheDir the base cache directory
 	 * @param urlPath   the URL path to the original file
 	 * @param name      name of the file (may be null)
 	 * @return the cache file
 	 */
-	private static File getCacheFile(File cacheFile, String urlPath, String name) {
+	private static File getCacheFile(File cacheDir, String urlPath, String name) {
 		// SwingJS this might be null.
-		String cachePath = (cacheFile == null ? "./" : XML.forwardSlash(cacheFile.getAbsolutePath()));
+		String cachePath = (cacheDir == null ? "./" : XML.forwardSlash(cacheDir.getAbsolutePath()));
 		urlPath = getURIPath(urlPath);
 
 		String host = ""; //$NON-NLS-1$
@@ -922,7 +922,7 @@ public class ResourceLoader {
 		try {
 			URL url = new URL(urlPath);
 			host = url.getHost().replace('.', '_');
-			path = getNonURIPath(url.getPath());
+			path = getNonURIPath(url.getPath(), url.getQuery());
 
 			int n = path.indexOf(cachePath);
 			if (n >= 0) {
@@ -942,13 +942,14 @@ public class ResourceLoader {
 				path = path.substring(1);
 			}
 			String pathname = XML.getName(path);
-			if (!"".equals(pathname)) { //$NON-NLS-1$
+			if (!"".equals(pathname) && !pathname.contains("DocID")) { //$NON-NLS-1$
 				path = XML.getDirectoryPath(path);
 			}
 			path = path.replace('.', '_').replace("!", ""); //$NON-NLS-1$ //$NON-NLS-2$
 			filename = (name == null ? pathname : name);
 		} catch (MalformedURLException e) {
 		}
+		File cacheFile = cacheDir;
 		if ("".equals(host)) //$NON-NLS-1$
 			host = "local_machine"; //$NON-NLS-1$
 		if (!path.startsWith("osp-")) //$NON-NLS-1$
@@ -957,7 +958,6 @@ public class ResourceLoader {
 			cacheFile = new File(cacheFile, path);
 		if (!"".equals(filename)) //$NON-NLS-1$
 			cacheFile = new File(cacheFile, filename);
-
 		return cacheFile;
 	}
 
@@ -972,7 +972,6 @@ public class ResourceLoader {
 		return downloadToOSPCachePvt(urlPath, fileName, alwaysOverwrite, false);
 	}
 
-	private final static File NOTFOUND = new File("NOTFOUND");
 	public static File downloadToOSPCachePvt(String urlPath, String fileName, boolean alwaysOverwrite, boolean fromZipURLsOK) {
 		if (fileName == null)
 			return null;
@@ -985,10 +984,6 @@ public class ResourceLoader {
 				if (showWebConnectionDialog() == WEB_CONNECTION_RETRY) {
 					return downloadToOSPCachePvt(urlPath, fileName, alwaysOverwrite, fromZipURLsOK);
 				}
-//				JOptionPane.showMessageDialog(null,
-//						ToolsRes.getString("LibraryBrowser.Dialog.ServerUnavailable.Message"), //$NON-NLS-1$
-//						ToolsRes.getString("LibraryBrowser.Dialog.ServerUnavailable.Title"), //$NON-NLS-1$
-//						JOptionPane.WARNING_MESSAGE);
 			} else if (!warningShown) {
 				warningShown = true;
 				String message = ToolsRes.getString("ResourceLoader.Dialog.FailedToDownload.Message1") //$NON-NLS-1$
@@ -1667,7 +1662,6 @@ public class ResourceLoader {
 //		else if (downloadURL.equals(urlPath)) {
 //			return null;
 //		}
-
 		urlPath = getURIPath(urlPath);
 		target.getParentFile().mkdirs();
 		if (alwaysOverwrite || !target.exists()) {
@@ -1681,7 +1675,7 @@ public class ResourceLoader {
 					OSPRuntime.jsutil.streamToFile(is, target);
 					if (res != null && cacheEnabled) {
 						// also save non-URI path for search
-						resources.put(getNonURIPath(target.toString()), res);
+						resources.put(getNonURIPath(target.toString(), null), res);
 					}
 
 				} else {
@@ -1984,37 +1978,32 @@ public class ResourceLoader {
 	 * Removes protocol and "%20" from URI paths.
 	 *
 	 * @param uriPath the path in URI form
+	 * @param query the query associated with this URI; may be null
 	 * @return the path
 	 */
-	public static String getNonURIPath(String uriPath) {
+	public static String getNonURIPath(String uriPath, String query) {
 		if (uriPath == null)
 			return null;
 		String path = uriPath;
-//		String path = XML.forwardSlash(uriPath.trim());
-//  	boolean isJarOrFile = false;
 		// remove jar protocol, if any
 		if (path.startsWith("jar:")) { //$NON-NLS-1$
 			path = path.substring(4);
-//      isJarOrFile = true;
 		}
 		// remove file protocol, if any
 		if (path.startsWith("file:")) { //$NON-NLS-1$
 			path = path.substring(5);
-//      isJarOrFile = true;
 		}
 		// remove all but one leading slash
 		// commented out by DB 2016-07-08 to enable opening local network files
-//    if (isJarOrFile) {
-//	    while (path.startsWith("//")) { //$NON-NLS-1$
-//	      path = path.substring(1);
-//	    }
-//    }
 		// remove last leading slash if drive is specified
 		if (path.startsWith("/") && path.indexOf(":") > -1) { //$NON-NLS-1$ //$NON-NLS-2$
 			path = path.substring(1);
 		}
-		// replace "%20" with space, & and ? with _
-		return path.replaceAll("%20", " ").replace('&','_').replace('?','_'); //$NON-NLS-1$
+		// replace "%20" & and ? and = with _
+		if (query != null)
+			path += "/" + query.replace('=','_');
+		path = path.replaceAll("%20", " ").replace('&','_').replace('?','_'); //$NON-NLS-1$
+		return path;
 	}
 
 	/**
@@ -2177,7 +2166,7 @@ public class ResourceLoader {
 //  @SuppressWarnings("resource") // Java 7
 	static private Resource createZipResource(String path, boolean fromZipURLsOK) {
 		// convert to non-URI form
-		path = getNonURIPath(path);
+		path = getNonURIPath(path, null);
 
 		// get separate zip base and relative file name
 		String base = null;
@@ -2396,7 +2385,7 @@ public class ResourceLoader {
 		}
 		// if resource is found, log and set launchJarName if not yet set
 		if (res != null) {
-			String path =  getNonURIPath(XML.forwardSlash(res.getAbsolutePath()));
+			String path =  getNonURIPath(XML.forwardSlash(res.getAbsolutePath()), null);
 			// don't return resources from Java runtime system jars
 			if ((path.indexOf("/jre") > -1) && (path.indexOf("/lib") > -1)) { //$NON-NLS-1$ //$NON-NLS-2$
 				return null;
@@ -2504,7 +2493,7 @@ public class ResourceLoader {
 			res = resources.get(path);
 			// check for non-URI path as well (search)
 			if (res == null && !isHTTP)
-				res = resources.get(getNonURIPath(path));
+				res = resources.get(getNonURIPath(path, null));
 			if ((res != null) && (searchFiles || (res.getFile() == null))) {
 				OSPLog.finest("Found in cache: " + path); //$NON-NLS-1$
 				return res;
@@ -3285,7 +3274,7 @@ public class ResourceLoader {
 			boolean isjar = isJarZipTrz(urlPath, true);
 			byte[] bytes = (isjar ? getZipEntryBytes(urlPath, null) : null);
 			is = (isjar ? new ByteArrayInputStream(bytes)
-					: isHTTP(urlPath) ? openStream(new URL(urlPath)) : newFileInputStreamStr(urlPath));
+					: isHTTP(urlPath) ? openStream(new URL(urlPath)) : new FileInputStream(urlPath));
 			FileOutputStream fos = new FileOutputStream(f);
 			OSPRuntime.jsutil.transferTo(is, fos);
 			fos.close();
@@ -3392,18 +3381,6 @@ public class ResourceLoader {
 		return (url == null ? cl.getClassLoader().getResource(path) : url);
 	}
 
-	private static InputStream newFileInputStream(File f) throws FileNotFoundException {
-		FileInputStream fis = new FileInputStream(f);
-		System.err.println("file " + f);
-		return fis;
-	}
-
-	private static InputStream newFileInputStreamStr(String path) throws FileNotFoundException {
-		FileInputStream fis = new FileInputStream(path);
-		System.err.println("string " + path);
-		return fis;
-	}
-
 	public static boolean copyFile(File inFile, File outFile) {
 		return copyFile(inFile, outFile, 16384);
 	}
@@ -3426,7 +3403,7 @@ public class ResourceLoader {
 				out.write(buffer, 0, buffer.length);
 			} else {
 				buffer = new byte[bufLen]; // 2^14
-				InputStream in = newFileInputStream(inFile);
+				InputStream in = new FileInputStream(inFile);
 				while (true) {
 					synchronized (buffer) {
 						int amountRead = in.read(buffer);
@@ -3478,7 +3455,7 @@ public class ResourceLoader {
 		 */
 		public static void loadAsync(String target, String fileName, Function<String, Void> whenDone) {
 			if (fileName == null) {
-				fileName = XML.getName(getNonURIPath(target));
+				fileName = XML.getName(getNonURIPath(target, null));
 			}
 			File localFile = getOSPCacheFile(target, fileName);
 			String localPath = localFile.getAbsolutePath();

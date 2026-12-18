@@ -34,10 +34,11 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
 import java.lang.reflect.InvocationTargetException;
 import java.net.JarURLConnection;
-import java.net.URI;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
@@ -77,8 +78,10 @@ import org.opensourcephysics.controls.OSPLog;
 import org.opensourcephysics.controls.XML;
 import org.opensourcephysics.controls.XMLControl;
 import org.opensourcephysics.controls.XMLControlElement;
+import org.opensourcephysics.desktop.OSPDesktop;
 import org.opensourcephysics.media.core.NumberField;
 import org.opensourcephysics.tools.FontSizer;
+import org.opensourcephysics.tools.JREFinder;
 import org.opensourcephysics.tools.LaunchNode;
 import org.opensourcephysics.tools.ResourceLoader;
 import org.opensourcephysics.tools.Translator;
@@ -104,6 +107,8 @@ public class OSPRuntime {
 	public static final String VERSION = "6.9.9-261218"; //$NON-NLS-1$
 	public static final String RELEASE_DATE = "18 Dec 2026"; //$NON-NLS-1$
 	public static final String OSP_PROPERTY_LOCALE = "locale";
+
+	private static final String TRACKER_ONLINE = "https://opensourcephysics.github.io/tracker-online";
 
 	public static String getSwingJSVersion() {
 		return /**@j2sNative J2S._version || */ "unknown";
@@ -1504,7 +1509,7 @@ public class OSPRuntime {
 		}
 		boolean isWebFile = ResourceLoader.isHTTP(launchJarPath);
 		if (!isWebFile) {
-			launchJarPath = ResourceLoader.getNonURIPath(launchJarPath);
+			launchJarPath = ResourceLoader.getNonURIPath(launchJarPath, null);
 		}
 		try {
 			if (!isApplet && !isWebFile) { // application mode
@@ -2641,14 +2646,12 @@ public class OSPRuntime {
 	 * @return full URL encoded as a URI
 	 */
 	public static String encodeURIComponent(String target) {
-		try {
-			URI uri = new URI("https","XX", "?" + target);
-			String s = uri.toASCIIString();
-			return s.substring(s.indexOf("?") + 1);
-		} catch (Exception e) {
-			beep("OSPRuntime URI syntax error for " + target);
-			return target;
-		}
+			try {
+				return URLEncoder.encode("https://www.compadre.org/osp/document/ServeFile.cfm?ID=11617&DocID=2517&TrackerSet=1", "UTF-8");
+			} catch (UnsupportedEncodingException e) {
+				// can't get here
+				return target;
+			}
 	}
 
 	/**
@@ -2704,6 +2707,51 @@ public class OSPRuntime {
 	public static boolean assumeConnected() {
 		return isJS || !OSPConfig.checkConnected;
 	}
+
+	/**
+	 * Ever want this false? Maybe for testing? See below launchTrackerJar()
+	 */
+	private static final boolean useOnlineOnly = true;
+
+	@SuppressWarnings("unused")
+	public static void startupTracker(String args) {
+		String trackerHome = (String) OSPRuntime.getPreference("TRACKER_HOME");
+		boolean launched = false;
+		if (trackerHome != null && !useOnlineOnly) {
+			// never implemented?
+			launched = launchTrackerJar(trackerHome, args);
+		}
+		if (!launched) {
+			String encodedUrl = OSPRuntime.encodeURIComponent(args);
+			OSPDesktop.displayURL(TRACKER_ONLINE + "/?j2sargs=" + encodedUrl);
+		}
+	}
+
+	private static boolean launchTrackerJar(String trackerHome, String target) {
+		trackerHome = XML.forwardSlash(trackerHome);
+		// launch local Tracker
+		try {
+			JREFinder jreFinder = JREFinder.getFinder();
+			File jreFile = jreFinder.getDefaultJRE(64, trackerHome, true, "OpenJDK");
+			if (jreFile == null)
+				return false;
+			ArrayList<String> cmd = new ArrayList<>();
+			cmd.add(XML.forwardSlash(jreFile.getAbsolutePath()) + "/bin/java");
+			cmd.add("-jar"); //$NON-NLS-1$
+			cmd.add(trackerHome + "/tracker_starter.jar");
+			cmd.add(target);
+			// prepare to execute the command
+			ProcessBuilder builder = new ProcessBuilder(cmd);
+			Process process = builder.start();
+			int result = process.waitFor();
+			// if process returns immediately with exit code 1, try online
+			return (result == 0);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		return false;
+	}
+
 
 }
 /*
