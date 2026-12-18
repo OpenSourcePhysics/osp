@@ -28,7 +28,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.Reader;
-import java.io.StringReader;
 import java.io.UnsupportedEncodingException;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
@@ -71,10 +70,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
-import javax.swing.text.MutableAttributeSet;
-import javax.swing.text.html.HTMLEditorKit;
-import javax.swing.text.html.HTML.Tag;
-import javax.swing.text.html.parser.ParserDelegator;
 
 import org.opensourcephysics.controls.OSPLog;
 import org.opensourcephysics.controls.XML;
@@ -1068,48 +1063,20 @@ public class ResourceLoader {
 	/**
 	 * Returns the title, if any, of an HTML page.
 	 * 
+	 * Uses a lightweight XML/HTML parser.
+	 * 
 	 * @param code the HTML code
 	 * @return the title, or null if none defined
 	 */
 	public static String getTitleFromHTMLCode(String code) {
-		if (code == null) {
-			return null;
-		}
-		StringBuilder title = new StringBuilder();
-		HTMLEditorKit.ParserCallback parser = new HTMLEditorKit.ParserCallback() {
-			private int inTitle = 0;
-			
-			@Override
-			public void handleStartTag(Tag t, MutableAttributeSet a, int pos) {
-				if (t == Tag.TITLE) {
-					inTitle++;
-				}
-			}
-			
-			@Override
-			public void handleEndTag(Tag t, int pos) {
-				if (t == Tag.TITLE) {
-					inTitle--;
-				}
-			}
-			
-			@Override
-			public void handleText(char[] data, int pos) {
-				if (inTitle > 0) {
-					title.append(data);
-				}
-			}
-		};
-		try {
-			new ParserDelegator().parse(new StringReader(code), parser, true);
-		} catch (IOException e) {
-			return null;
-		}
-		return title.isEmpty() ? null : title.toString();
+		String title = XML.getTagValue(code, "title");
+		return (title == null ? null : title.trim());
 	}
 
 	/**
 	 * Returns the first stylesheet link, if any, in an HTML page.
+	 * 
+	 * Uses a lightweight XML/HTML parser.
 	 * 
 	 * @param code the HTML code
 	 * @return the first stylesheet link found, or null if none
@@ -1119,28 +1086,8 @@ public class ResourceLoader {
 			return null;
 		// typical tag is in head: <link rel="stylesheet" type="text/css"
 		// href="myFolder/myStyleSheet.css">
-		String[] parts = code.split("<head>"); //$NON-NLS-1$
-		if (parts.length > 1) {
-			parts = parts[1].split("</head>"); //$NON-NLS-1$
-			if (parts.length > 1) {
-				parts = parts[0].split("<link"); //$NON-NLS-1$
-				if (parts.length > 1) {
-					// skip parts[0]
-					for (int i = 1; i < parts.length; i++) {
-						if (parts[i].contains("\"stylesheet\"")) { //$NON-NLS-1$
-							parts = parts[i].split("href"); //$NON-NLS-1$
-							if (parts.length > 1) {
-								parts = parts[1].split("\""); //$NON-NLS-1$
-								if (parts.length > 1)
-									return parts[1];
-							}
-						}
-					}
-				}
-
-			}
-		}
-		return null;
+		ArrayList<String[]> ret = XML.getAllTagAttributes(code, "link", 1, "stylesheet", "href");
+		return (ret.size() == 0 ? null : ret.get(0)[1]);
 	}
 
 	/**

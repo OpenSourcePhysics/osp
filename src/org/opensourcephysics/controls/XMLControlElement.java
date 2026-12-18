@@ -22,7 +22,6 @@ import java.io.Writer;
 import java.lang.reflect.Array;
 import java.net.MalformedURLException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -526,14 +525,21 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 				processReader(name, null, null, whenDone);
 			} else if (res.getFile() != null) {
 				// synchronous for file
-				processReader(name, res, XML.getXMLParser(res.openInputStream()), whenDone);
+				try (XMLParser p = XML.getXMLParser(res.openInputStream())) {
+					processReader(name, res, p, whenDone);
+				} catch (Exception e) {
+					e.printStackTrace();
+				}
 			} else {
 				ResourceLoader.getURLContentsAsync(res.getURL(), (bytes) -> {
 					if (bytes == null) {
 						processReader(name, null, null, whenDone);
 					} else {
-						processReader(name, res, XML.getXMLParser(new ByteArrayInputStream(bytes)),
-								whenDone);
+						try (XMLParser p = XML.getXMLParser(new ByteArrayInputStream(bytes))) {
+							processReader(name, res, p,	whenDone);
+						} catch (Exception e) {
+							e.printStackTrace();
+						}
 					}
 					return null;
 				});
@@ -580,10 +586,16 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	 */
 	@Override
 	public String read(String fileName) {
-		synchronized (sync) {
-			Resource res = ResourceLoader.getResource(fileName);
-			if (res != null && read(XML.getXMLParser(res.openInputStream()))) {
-				return setPath(fileName, res);
+		Resource res = ResourceLoader.getResource(fileName);
+		if (res != null) {
+			synchronized (sync) {
+				try (XMLParser p = XML.getXMLParser(res.openInputStream())) {
+					if (read(p)) {
+						return setPath(fileName, res);
+					}
+				} catch (IOException e) {
+					e.printStackTrace();
+				}
 			}
 		}
 		OSPLog.warning("Could not open " + fileName);
@@ -602,21 +614,34 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	}
 	
 	private boolean readXML(String xml, String requiredType) {
-		if (readInput(xml == null ? null : XML.getXMLParser(new StringReader(xml)), requiredType)) {
-			canWrite = false;
+		try (XMLParser p = XML.getXMLParser(new StringReader(xml))) {
+			if (readInput(xml == null ? null : p, requiredType)) {
+				canWrite = false;
+			}
+		} catch (Exception e) {
+			setFailed();
 		}
 		return !readFailed;
 	}
 
 	/**
-	 * Reads the control from a Reader, setting readFailed if there are any problems.
+	 * Reads the control from a Reader, setting readFailed if there are any
+	 * problems.
 	 *
 	 * @param r the Reader
 	 * @return true if no failure
 	 */
 	@Override
 	public boolean read(Reader r) {
-		return readInput(r == null ? null : XML.getXMLParser(r), null);
+		if (r != null) {
+			try (XMLParser p = XML.getXMLParser(r)) {
+				return readInput(p, null);
+			} catch (IOException e) {
+				e.printStackTrace();
+			}
+		}
+		return false;
+
 	}
 
 //	/**
@@ -1571,6 +1596,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	 * 
 	 * @param parser may be null in order to signal failure using readFailed instead of NullPointerException
 	 * @param className
+	 * @return true if successful or false if failed
 	 */
 	private boolean readInput(XMLParser parser, String className) {
 		if (parser == null) {

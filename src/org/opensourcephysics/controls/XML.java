@@ -4,7 +4,7 @@
  * For additional information and documentation on Open Source Physics please see:
  * <http://www.opensourcephysics.org/>
  */
-
+ 
 package org.opensourcephysics.controls;
 
 import java.awt.Color;
@@ -17,12 +17,14 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PushbackReader;
 import java.io.Reader;
-import java.io.UnsupportedEncodingException;
+import java.io.StringReader;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -688,11 +690,107 @@ public class XML {
 	}
 
 	public static XMLParser getXMLParser(InputStream stream) {
-		try {
-			return (stream == null ? null : getXMLParser(new InputStreamReader(stream, "UTF-8")));
-		} catch (UnsupportedEncodingException e) {
+		try (XMLParser p = getXMLParser(new InputStreamReader(stream, "UTF-8"))) {
+			return (stream == null ? null : p);
+		} catch (Exception e) {
 			return null;
 		}
+	}
+
+	/**
+	 * Return all comments as an array
+	 * @param xml
+	 * @return
+	 */
+	public static String[] getComments(String xml) {
+		if (xml == null)
+			return null;
+		List<String> list = new ArrayList<>();
+		try (XMLParser p = new XMLParser(xml)) {
+			String c;
+			while ((c = p.readNextComment()) != null) {
+				list.add(c);
+			}
+			return list.toArray(new String[list.size()]);
+		} catch (IOException e) {
+		}
+		
+		return null;
+	}
+
+	/**
+	 * Return a comment that starts with a given prefix after the tag.
+	 * 
+	 * @param xml
+	 * @param prefix
+	 * @return null if not found, or the trimmed information after the prefix.
+	 */
+	public static String getComment(String xml, String prefix) {
+		try (XMLParser p = new XMLParser(xml)) {
+			String c;
+			while ((c = p.readNextComment()) != null) {
+				if (c.trim().startsWith(prefix))
+					return c.trim().substring(prefix.length()).trim();
+			}
+		} catch (IOException e) {
+		}
+		return null;
+	}
+
+	/**
+	 * searches HTML code for tags. Only returns those with all specified attributes. 
+	 * @param htmlCode
+	 * @param tagName
+	 * @param attrs one or more attributes to extract
+	 * @return
+	 */
+	public static ArrayList<String[]> getAllTagAttributes(String htmlCode, String tagName, int maxCount, String... attrs) {
+		ArrayList<String[]> results = new ArrayList<>();
+		if (htmlCode == null || htmlCode.indexOf("<" + tagName) < 0)
+			return results;
+		if (maxCount <= 0)
+			maxCount = Integer.MAX_VALUE;
+		try (XMLParser p = new XMLParser(htmlCode)) {
+			String c;
+			out: while ((c = p.readNextTag(tagName, Integer.MAX_VALUE)) != null) {
+				String[] values = new String[attrs.length];
+				for (int i = attrs.length; --i >= 0;) {
+					values[i] = getAttr(c, attrs[i], null);
+					if (values[i] == null)
+						continue out;
+				}
+				if (--maxCount < 0)
+					break;
+				results.add(values);
+					
+			}
+		} catch (Exception e) {
+		}
+		return results;
+	}
+
+	/**
+	 * This is a crude generator of tag information. It assumes a straightforward standard
+	 * HTML layout. It does properly ignore HTML comments and CDATA.
+	 * 
+	 * @param htmlCode
+	 * @param tagName
+	 * @return
+	 */
+	public static String getTagValue(String htmlCode, String tagName) {
+		if (htmlCode == null || htmlCode.indexOf("<" + tagName) < 0)
+			return null;
+		try (XMLParser p = new XMLParser(htmlCode)) {
+			String c = p.readNextTag(tagName, Integer.MAX_VALUE);
+			if (c== null)
+				return null;
+			if (c.endsWith("/"))
+				return "";
+			return p.readObjectValue(tagName);
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+		return null;
 	}
 
 	/**
@@ -706,32 +804,24 @@ public class XML {
 		private final static char TAG_START = '<';
 		private final static char TAG_END = '>';
 		private static final String CDATA_TAG = "![CDATA[";
+		private static final String TAG_COMMENT = "!--";
+		private static final String COMMENT_OPEN = "<!--";
+		private static final String CDATA_OPEN = "<![CDATA[";
+		
+
+		public XMLParser(String xml) {
+			this(new StringReader(xml), xml.length());
+		}
 
 		/**
-		 * 
+		 * Parses the XML; does not close the reader. 
 		 * @param r
 		 * @param maxChar the maximnum numbers that can be pushed back. Something small,
 		 *                like 20; just for checking tags such as <object...> and
 		 *                <property...> and for processing "<![CDATA["
 		 */
-		public XMLParser(Reader r, int maxChar) {
+		private XMLParser(Reader r, int maxChar) {
 			super(r, maxChar);
-		}
-
-		/**
-		 * Determines whether the specified string requires CDATA tags.
-		 * 
-		 * Adding \n here because it is just a lot easier to read in the XML that way
-		 *
-		 * @param text the string
-		 * @return <code>true</code> if CDATA tags are required
-		 */
-		private static boolean requiresCDATA(String text) {
-			return (text.indexOf("\"") > 0 //$NON-NLS-1$
-					|| text.indexOf("<") > 0 //$NON-NLS-1$
-					|| text.indexOf(">") > 0 //$NON-NLS-1$
-					|| text.indexOf("&") > 0 //$NON-NLS-1$
-					|| text.indexOf("'") > 0);
 		}
 
 		/**
@@ -780,6 +870,8 @@ public class XML {
 		 * 
 		 * This may end in "/".
 		 * 
+		 * The tag must not include "<--", even if it is part of a quoted attribute.
+		 * 
 		 * The stream advances to just AFTER the closeing '>'.
 		 * 
 		 * Quotes are not tested here because "<" is not allowed in XML attributes.
@@ -792,7 +884,7 @@ public class XML {
 		public String readNextTag(String tagName, int maxChar) throws IOException {
 			int i = 0;
 			out: while (true) {
-				if ((i = readToTargetChar(TAG_START, maxChar - i, null)) == -1)
+				if ((i = readToTargetChar(TAG_START, maxChar - i, null, tagName == TAG_COMMENT, false)) == -1)
 					return null;
 				if (tagName == null)
 					break;
@@ -807,6 +899,9 @@ public class XML {
 					}
 					if (j == n)
 						break;
+				}
+				if (tagName == TAG_COMMENT) {
+					return readToEndOfComment();
 				}
 				int c = peek();
 				switch (c) {
@@ -825,7 +920,7 @@ public class XML {
 				break;
 			}
 			StringBuffer sb = new StringBuffer();
-			if (readToTargetChar(TAG_END, 1000, sb) < 0)
+			if (readToTargetChar(TAG_END, 1000, sb, false, false) < 0)
 				return null;
 			// discard ">"
 			return sb.toString();
@@ -838,7 +933,7 @@ public class XML {
 		 * @return next tag or null if there is no next tag
 		 */
 		public String peekNextTag() throws IOException {
-			if (readToTargetChar(TAG_START, 1000, null) < 0)
+			if (readToTargetChar(TAG_START, 1000, null, false, false) < 0)
 				return null;
 			String tag = peekTag(20);
 			unread('<');
@@ -846,56 +941,16 @@ public class XML {
 			return tag;
 		}
 
-		private String peekTag(int maxChar) throws IOException {
-			StringBuffer sb = new StringBuffer();
-			while (--maxChar >= 0) {
-				int c = read();
-				switch (c) {
-				case ' ':
-				case '\t':
-				case '\n':
-				case '\r':
-				case '>':
-					unread(c);
-					break;
-				default:
-					sb.append((char) c);
-					continue;
-				}
-			}
-			for (int j = sb.length(); --j >= 0;)
-				unread(sb.charAt(j));
-			return sb.toString();
-		}
-
 		/**
-		 * Read to the specified character, leaving the position AFTER it, but if there
-		 * is a string buffer not adding the character to that.
+		 * Assume the value is something that cannot contain CDATA -- a digit or a simple name. 
+		 * DO handle XML comments.
 		 * 
-		 * @param input
-		 * @param target
-		 * @param maxChar
-		 * @param sb
-		 * @return number of characters added to sb
+		 * @return simple alphanumerics
 		 * @throws IOException
 		 */
-		private int readToTargetChar(int target, int maxChar, StringBuffer sb)
-				throws IOException {
-			for (int i = 0; i < maxChar; i++) {
-				int c = read();
-				if (c == target)
-					return i;
-				if (c == -1)
-					break;
-				if (sb != null)
-					sb.appendCodePoint(c);
-			}
-			return -1;
-		}
-
 		public String readNonStringValue() throws IOException {
 			StringBuffer sb = new StringBuffer();
-			if (readToTargetChar(TAG_START, Integer.MAX_VALUE, sb) < 0)
+			if (readToTargetChar(TAG_START, Integer.MAX_VALUE, sb, false, false) < 0)
 				return null;
 			unread(TAG_START);
 			return sb.toString();
@@ -933,41 +988,259 @@ public class XML {
 		 * The algorithm is UTF-8 safe provided the underlying stream has been opened as
 		 * UTF-8.
 		 * 
-		 * @param input the PushbackReader positioned at the start of the value
+		 * @param tagName for termination
 		 * @return the cleaned string, or null if the CDATA block is not terminated
 		 * @throws IOException
 		 * @author Bob Hanson
 		 */
 		public String readStringValue() throws IOException {
+			return readObjectValue(null);
+		}
+
+		
+		
+		
+		/**
+		 * Peek at the next tag terminating with whitespace or '>'. 
+		 * May return a termination tag '/xxxx'.
+		 * @param maxChar
+		 * @return
+		 * @throws IOException
+		 */
+		private String peekTag(int maxChar) throws IOException {
+			StringBuffer sb = new StringBuffer();
+			while (--maxChar >= 0) {
+				int c = read();
+				switch (c) {
+				case ' ':
+				case '\t':
+				case '\n':
+				case '\r':
+				case '>':
+					unread(c);
+					break;
+				default:
+					sb.append((char) c);
+					continue;
+				}
+				break;
+			}
+			for (int j = sb.length(); --j >= 0;)
+				unread(sb.charAt(j));
+			return sb.toString();
+		}
+
+		/**
+		 * Read to the specified character, leaving the position AFTER it, but if there
+		 * is a string buffer not adding the character to that.
+		 * @param target
+		 * @param maxChar
+		 * @param sb
+		 * @param readComments TODO
+		 * @param isCDATA TODO
+		 * @param input
+		 * @return number of characters added to sb
+		 * @throws IOException
+		 */
+		private int readToTargetChar(int target, int maxChar, StringBuffer sb, boolean readComments, boolean isCDATA)
+				throws IOException {
+			int n0 = (sb == null ? 0 : sb.length());
+			for (int i = 0; i < maxChar; i++) {
+				int c = read();
+				if (c == target) {
+					switch (target) {
+					case TAG_END:
+					if (!isCDATA && sb != null)
+						checkTag(sb, n0);
+					break;
+					case TAG_START:
+						if (!readComments)
+							i = skipComment(sb, i);
+						break;
+					}
+					return i;
+				}
+				if (c == -1)
+					break;
+				if (sb != null)
+					sb.appendCodePoint(c);
+			}
+			return -1;
+		}
+
+		/**
+		 * Check opening tag contents for CDATA and comments, 
+		 * as they are not allowed anywhere within a tag. 
+		 * 
+		 * @param sb
+		 * @param n0
+		 * @throws IOException
+		 */
+		private void checkTag(StringBuffer sb, int n0) throws IOException {
+			if (sb.indexOf(CDATA_OPEN, n0) >= 0)
+				throw new IOException("XML invalid CDATA - found in tag");				
+			if (sb.indexOf(COMMENT_OPEN, n0) >= 0)
+				throw new IOException("XML invalid comment - found in tag");				
+		}
+
+		/**
+		 * Read the contents of <tag>....</tag>. If a tagName is given, then read through
+		 * elements to that tag. Otherwise, just read to the next tag start, which should be 
+		 * the closing tag. 
+		 * @param tagName
+		 * @return
+		 * @throws IOException
+		 */
+		private String readObjectValue(String tagName) throws IOException {
+			String endTag = (tagName == null ? null : "/" + tagName);
+			// adding one to clear termination character
+			int endTagLen = (endTag == null ? 0 : endTag.length() + 1);
 			StringBuffer sb = new StringBuffer();
 			boolean eof = false;
 			// 1,2,3
-			while (!(eof = (readToTargetChar(TAG_START, Integer.MAX_VALUE, sb) < 0)) && peek() == '!'
-					&& peekTag(8).equals(CDATA_TAG)) {
-				skip(8);
-				// 4, 5, 6
-				int nCharsAdded = 0;
-				while (!(eof = ((nCharsAdded = readToTargetChar(TAG_END, Integer.MAX_VALUE, sb)) < 0))
-						&& (nCharsAdded < 2 || !endsCDATA(sb))) {
-					sb.append(TAG_END);
+			while (true) {
+				while (!(eof = (readToTargetChar(TAG_START, Integer.MAX_VALUE, sb, false, false) < 0)) && peek() == '!'
+						&& peekTag(8).equals(CDATA_TAG)) {
+					skip(8);
+					// 4, 5, 6
+					int nCharsAdded = 0;
+					while (!(eof = ((nCharsAdded = readToTargetChar(TAG_END, Integer.MAX_VALUE, sb, false, true)) < 0))
+							&& (nCharsAdded < 2 || !endsCDATA(sb))) {
+						sb.append((char) TAG_END);
+					}
+					if (eof)
+						break;
+					sb.setLength(sb.length() - 2);
+					// 7
 				}
 				if (eof)
-					break;
-				sb.setLength(sb.length() - 2);
-				// 7
+					return null;
+				if (endTag == null || peekTag(endTagLen).equals(endTag)) 
+					break;				
+				sb.append((char) TAG_START);
+				readToTargetChar(TAG_END, Integer.MAX_VALUE, sb, false, false);
+				sb.append((char) TAG_END);
 			}
-			if (eof)
-				return null;
 			// 8
 			unread(TAG_START);
 			return sb.toString();
 		}
 
+		/**
+		 * 
+		 * @param sb
+		 * @return true if ]] just before the just-read '>'
+		 */
 		private static boolean endsCDATA(StringBuffer sb) {
 			int n = sb.length();
 			return n >= 2 && sb.charAt(--n) == ']' && sb.charAt(--n) == ']';
 		}
+
+		/**
+		 * Skip <-- -->, throwing an exception if it is improperly placed or terminated
+		 * or contains "--" or CDATA.
+		 * 
+		 * @param sb
+		 * @param i
+		 * @return updated number of characters added to the StringBuffer
+		 * @throws IOException
+		 */
+		private int skipComment(StringBuffer sb, int i) throws IOException {
+			// we are just after the start. Check for "<--" and then skip to the next
+			// element after -->.
+			String tag = peekTag(3);
+			if (!TAG_COMMENT.equals(tag))
+				return i;
+			read(); //!
+			read(); //-
+			read(); //-
+			readToEndOfComment();
+			// add whatever is after the comment up to the next tag start,
+			// possibly skipping more comments along the way.
+			return i + readToTargetChar(TAG_START, Integer.MAX_VALUE, sb, false, false);
+		}
+
+		private String readToEndOfComment() throws IOException {
+			int c1, c2 = -1;
+			StringBuffer sb = new StringBuffer();
+			while ((c1 = read()) >= 0 && c1 != '-' || (c2 = read()) >= 0 && c2 != '-') {
+				// continue scanning for -->
+				sb.append((char) c1);
+				if (c2 >= 0)
+					sb.append((char) c2);
+				c2 = -1;
+			}
+			if (c2 < 0 || (c2 = read()) != '>') {
+				throw new IOException("Invalid XML comment");
+			}
+			checkTag(sb, 0);
+			return sb.toString();
+		}
+
+		private String readNextComment() throws IOException {
+			return readNextTag(TAG_COMMENT, Integer.MAX_VALUE);
+		}
+
+		/**
+		 * Determines whether the specified string requires CDATA tags.
+		 * 
+		 * Adding \n here because it is just a lot easier to read in the XML that way
+		 *
+		 * @param text the string
+		 * @return <code>true</code> if CDATA tags are required
+		 */
+		private static boolean requiresCDATA(String text) {
+			return (text.indexOf("\"") > 0 //$NON-NLS-1$
+					|| text.indexOf("<") > 0 //$NON-NLS-1$
+					|| text.indexOf(">") > 0 //$NON-NLS-1$
+					|| text.indexOf("&") > 0 //$NON-NLS-1$
+					|| text.indexOf("'") > 0);
+		}
+
 	}
+
+//	static {
+//		String test = "<head><title>testing</title>"
+//				+ "<meta name=\"og-profile-acct\" content=\"hansonr@stolaf.edu\"><meta charset=\"UTF-8\">\r\n" + 
+//				"<meta content=\"origin\" name=\"referrer\"><link href=\"//www.gstatic.com/images/branding/searchlogo/ico/favicon.ico\" rel=\"icon\">\r\n" + 
+//				"<meta content=\"/images/branding/googleg/1x/googleg_standard_color_128dp.png\" itemprop=\"image\">\r\n" + 
+//				"\r\n</head>";
+//
+//		System.out.println(getTagValue(test, "head"));
+//		System.out.println(getTagValue(test, "title"));
+//		
+//		List<String[]> results = getAllTagAttributes(test, "meta", 0, new String[] { "name", "content"});
+//		System.out.println(results);
+//		
+//	}
+//	
+//	public static void main(String[] args) {
+//		// see also test/ai/Cdata.java
+//		try {
+//			String test = "<test><!-- comment -->here</test>" //
+//					+ "<more><!-- c2 --><!-- c2 --></more>" //
+//					+ "<!-- </test><test>5</test>10 --><test>0</test>" //
+//					+ "<test>three<!-- -->+four</test>" //
+//					+ "<test><!--</test>here-->ok</test>"; //
+//			
+//			String[] comments = getComments(test);
+//			
+//			XMLParser p = new XMLParser(test);
+//			
+//			System.out.println(p.readNextTag().equals("test"));
+//			System.out.println(p.readStringValue().equals("here"));
+//			System.out.println(p.readNextTag("test", 100).equals(""));
+//			System.out.println(p.readNonStringValue().equals("0"));
+//			System.out.println(p.readNextTag("test", 100).equals(""));
+//			System.out.println(p.readNonStringValue().equals("three+four"));
+//			System.out.println(p.readNextTag("test", 100).equals(""));
+//			System.out.println(p.readNonStringValue().equals("ok"));
+//			
+//		} catch (Exception e) {
+//			e.printStackTrace();
+//		}
+//	}
+	
 
 	
 }

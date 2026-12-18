@@ -30,8 +30,6 @@ import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.FileFilter;
-import java.io.IOException;
-import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,8 +42,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 
 import javax.swing.AbstractAction;
@@ -80,11 +76,6 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.text.MutableAttributeSet;
-import javax.swing.text.html.HTMLEditorKit;
-import javax.swing.text.html.HTML;
-import javax.swing.text.html.HTML.Tag;
-import javax.swing.text.html.parser.ParserDelegator;
 
 import org.opensourcephysics.controls.ListChooser;
 import org.opensourcephysics.controls.OSPLog;
@@ -2930,8 +2921,6 @@ public class LibraryBrowser extends JPanel {
 		return webConnected;
 	}
 
-	
-	private static final Pattern REDIR_PATTERN = Pattern.compile("redirect:\\s*+(?<url>.*)");
 	/**
 	 * Returns the redirect URL path, if any, of an HTML page.
 	 * 
@@ -2939,58 +2928,18 @@ public class LibraryBrowser extends JPanel {
 	 * @return the redirect path
 	 */
 	protected static String getRedirectFromHTMLCode(String code) {
-		if (code == null) {
-			return null;
-		}
-		StringBuilder redirect = new StringBuilder();
-		HTMLEditorKit.ParserCallback parser = new HTMLEditorKit.ParserCallback() {
-			@Override
-			public void handleComment(char[] data, int pos) {
-				if (redirect.isEmpty()) {
-					Matcher matcher = REDIR_PATTERN.matcher(new String(data).trim());
-					if (matcher.matches()) {
-						redirect.append(matcher.group("url"));
-					}
-				}
-			}
-		};
-		try {
-			new ParserDelegator().parse(new StringReader(code), parser, true);
-		} catch (IOException e) {
-			return null;
-		}
-		return redirect.isEmpty() ? null : redirect.toString();
+		return (code == null ? null : XML.getComment(code, "redirect:")); //$NON-NLS-1$
 	}
 
 	/**
 	 * Returns the metadata, if any, defined in HTML code
 	 * 
 	 * @param htmlCode the HTML code
-	 * @return a list of String[] {name, value}
+	 * @return a list of String[] {name, contents}
 	 */
 	public static ArrayList<String[]> getMetadataFromHTML(String htmlCode) {
-		ArrayList<String[]> results = new ArrayList<>();
-		if (htmlCode == null) {
-			return null;
-		}
-		HTMLEditorKit.ParserCallback parser = new HTMLEditorKit.ParserCallback() {
-			@Override
-			public void handleSimpleTag(Tag t, MutableAttributeSet a, int pos) {
-				if (t == Tag.META) {
-					Object name = a.getAttribute(HTML.Attribute.NAME);
-					Object content = a.getAttribute(HTML.Attribute.CONTENT);
-					if (name instanceof String && content instanceof String) {
-						results.add(new String[] { (String)name, (String)content });
-					}
-				}
-			}
-		};
-		try {
-			new ParserDelegator().parse(new StringReader(htmlCode), parser, true);
-		} catch (IOException e) {
-			return null;
-		}
-		return results;
+		String head = XML.getTagValue(htmlCode, "head");
+		return XML.getAllTagAttributes(head, "meta", 0, "name", "content");
 	}
 
 	/**
