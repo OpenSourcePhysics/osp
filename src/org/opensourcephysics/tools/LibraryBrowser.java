@@ -105,11 +105,6 @@ public class LibraryBrowser extends JPanel {
 
 	// static constants
 
-	/**
-	 * Ever want this false? Maybe for testing? See below launchTrackerJar()
-	 */
-	private static final boolean useOnlineOnly = true;
-
 	public static final String TRACKER_LIBRARY = "https://opensourcephysics.github.io/resources/CAB/tracker_library.xml"; //$NON-NLS-1$
 	public static final String SHARED_LIBRARY = "https://opensourcephysics.github.io/resources/CAB/shared_library.xml"; //$NON-NLS-1$
 	public static final String HINT_LOAD_RESOURCE = "LOAD";
@@ -130,7 +125,6 @@ public class LibraryBrowser extends JPanel {
 //	private static final String WEB_SEARCH_BASE_PATH = "https://physlets.org/tracker/library/Search/";
 	private static final String WEB_SEARCH_BASE_PATH = "https://opensourcephysics.github.io/resources/Search/";
 	private static final String WEB_EJS = "https://www.um.es/fem/wikis/runwebejs/?url=";
-	private static final String TRACKER_ONLINE = "https://opensourcephysics.github.io/tracker-online/?j2sargs=";
 	private static final String DATATOOL_ONLINE = "https://opensourcephysics.github.io/tracker-online/DataTool.html?j2sargs=";
 
 	private static final int maxRecentCollectionSize = 18;
@@ -1934,19 +1928,6 @@ public class LibraryBrowser extends JPanel {
 		workerManager.processTargetSelectionAsyc(record, hint);
 	}
 
-	private void startupTracker(String target) {
-		String trackerHome = (String) OSPRuntime.getPreference("TRACKER_HOME");
-		boolean launched = false;
-		if (trackerHome != null && !useOnlineOnly) {
-			// never implemented?
-			launched = launchTrackerJar(trackerHome, target);
-		}
-		if (!launched) {
-			String encodedUrl = OSPRuntime.encodeURIComponent(target);
-			OSPDesktop.displayURL(TRACKER_ONLINE + encodedUrl);
-		}
-	}
-
 	protected String getChooserDir() {
 		return history.getChooserDir();
 	}
@@ -3350,7 +3331,7 @@ public class LibraryBrowser extends JPanel {
 					case LibraryResource.TRACKER_TYPE:
 					case LibraryResource.VIDEO_TYPE:
 					case LibraryResource.IMAGE_TYPE:
-						startupTracker(target);
+						OSPRuntime.startupTracker(target);
 						break;
 					case LibraryResource.EJS_TYPE:
 						if (target == null)
@@ -4415,30 +4396,5 @@ public class LibraryBrowser extends JPanel {
 //	}
 //
 	//////////// Unimplemented code ///////////
-
-	private boolean launchTrackerJar(String trackerHome, String target) {
-		trackerHome = XML.forwardSlash(trackerHome);
-		// launch local Tracker
-		try {
-			JREFinder jreFinder = JREFinder.getFinder();
-			File jreFile = jreFinder.getDefaultJRE(64, trackerHome, true, "OpenJDK");
-			if (jreFile == null)
-				return false;
-			ArrayList<String> cmd = new ArrayList<>();
-			cmd.add(XML.forwardSlash(jreFile.getAbsolutePath()) + "/bin/java");
-			cmd.add("-jar"); //$NON-NLS-1$
-			cmd.add(trackerHome + "/tracker_starter.jar");
-			cmd.add(target);
-			// prepare to execute the command
-			ProcessBuilder builder = new ProcessBuilder(cmd);
-			Process process = builder.start();
-			int result = process.waitFor();
-			// if process returns immediately with exit code 1, try online
-			return (result == 0);
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-		return false;
-	}
 
 }
