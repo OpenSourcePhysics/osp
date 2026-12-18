@@ -274,14 +274,14 @@ public class LibraryResource implements Comparable<LibraryResource> {
 		if (lowerExt.contains("&trackerset")) {
 			return LibraryResource.TRACKER_TYPE;
 		}
-		return switch (lowerExt) {
-			case "html" -> LibraryResource.HTML_TYPE;
-			case "trk", "trz" -> LibraryResource.TRACKER_TYPE;
-			case "zip" -> LibraryResource.UNKNOWN_TYPE;
-			case "pdf" -> LibraryResource.PDF_TYPE;
-			case "ejs" -> LibraryResource.EJS_TYPE;
-			default -> firstVideoType(lowerExt);
-		};
+		switch (lowerExt) {
+			case "html" : return LibraryResource.HTML_TYPE;
+			case "trk": case "trz" : return LibraryResource.TRACKER_TYPE;
+			case "zip" : return LibraryResource.UNKNOWN_TYPE;
+			case "pdf" : return LibraryResource.PDF_TYPE;
+			case "ejs" : return LibraryResource.EJS_TYPE;
+			default : return firstVideoType(lowerExt);
+		}
 	}
 	
 	private static String firstVideoType(String extension) {
@@ -289,11 +289,11 @@ public class LibraryResource implements Comparable<LibraryResource> {
 		if (types.isEmpty()) {
 			return LibraryResource.UNKNOWN_TYPE;
 		}
-		return switch (types.getFirst().getTypeName()) {
-			case VideoType.TYPE_IMAGE -> LibraryResource.IMAGE_TYPE;
-			case MovieFactory.ENGINE_XUGGLE, MovieFactory.ENGINE_JS -> LibraryResource.VIDEO_TYPE;
-			default -> LibraryResource.UNKNOWN_TYPE;
-		};
+		switch (types.get(0).getTypeName()) {
+			case VideoType.TYPE_IMAGE : return LibraryResource.IMAGE_TYPE;
+			case MovieFactory.ENGINE_XUGGLE: case MovieFactory.ENGINE_JS : return LibraryResource.VIDEO_TYPE;
+			default : return LibraryResource.UNKNOWN_TYPE;
+		}
 	}
 
 	/**
