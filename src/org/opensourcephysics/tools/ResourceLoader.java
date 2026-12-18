@@ -833,8 +833,6 @@ public class ResourceLoader {
 	 * @return true if path is in the OSP cache
 	 */
 	private static boolean isOSPCachePath(String path) {
-		if (ospCache == null)
-			System.err.println("RL ????");
 		File dir = (ospCache == null ? tempDirFile : ospCache);
 		String cachePath = XML.forwardSlash(dir.getAbsolutePath()) + "/osp-"; //$NON-NLS-1$
 		return (XML.forwardSlash(path).contains(cachePath));
@@ -860,8 +858,6 @@ public class ResourceLoader {
 	 */
 	public static File getOSPCacheFile(String urlPath, String name) {
 		File cacheDir = getOSPCache();
-		if (cacheDir == null)
-			System.err.println("RL????");
 		return getCacheFile(cacheDir == null ? tempDirFile : cacheDir, urlPath, name);
 	}
 
@@ -962,7 +958,6 @@ public class ResourceLoader {
 			cacheFile = new File(cacheFile, path);
 		if (!"".equals(filename)) //$NON-NLS-1$
 			cacheFile = new File(cacheFile, filename);
-		System.err.println("RL f=" + cacheFile + "\nu=" + urlPath + " " + name);
 		return cacheFile;
 	}
 
@@ -1667,7 +1662,6 @@ public class ResourceLoader {
 //		else if (downloadURL.equals(urlPath)) {
 //			return null;
 //		}
-		System.err.println(getURIPath(urlPath));
 		urlPath = getURIPath(urlPath);
 		target.getParentFile().mkdirs();
 		if (alwaysOverwrite || !target.exists()) {
@@ -3280,7 +3274,7 @@ public class ResourceLoader {
 			boolean isjar = isJarZipTrz(urlPath, true);
 			byte[] bytes = (isjar ? getZipEntryBytes(urlPath, null) : null);
 			is = (isjar ? new ByteArrayInputStream(bytes)
-					: isHTTP(urlPath) ? openStream(new URL(urlPath)) : newFileInputStreamStr(urlPath));
+					: isHTTP(urlPath) ? openStream(new URL(urlPath)) : new FileInputStream(urlPath));
 			FileOutputStream fos = new FileOutputStream(f);
 			OSPRuntime.jsutil.transferTo(is, fos);
 			fos.close();
@@ -3387,18 +3381,6 @@ public class ResourceLoader {
 		return (url == null ? cl.getClassLoader().getResource(path) : url);
 	}
 
-	private static InputStream newFileInputStream(File f) throws FileNotFoundException {
-		FileInputStream fis = new FileInputStream(f);
-		System.err.println("file " + f);
-		return fis;
-	}
-
-	private static InputStream newFileInputStreamStr(String path) throws FileNotFoundException {
-		FileInputStream fis = new FileInputStream(path);
-		System.err.println("string " + path);
-		return fis;
-	}
-
 	public static boolean copyFile(File inFile, File outFile) {
 		return copyFile(inFile, outFile, 16384);
 	}
@@ -3421,7 +3403,7 @@ public class ResourceLoader {
 				out.write(buffer, 0, buffer.length);
 			} else {
 				buffer = new byte[bufLen]; // 2^14
-				InputStream in = newFileInputStream(inFile);
+				InputStream in = new FileInputStream(inFile);
 				while (true) {
 					synchronized (buffer) {
 						int amountRead = in.read(buffer);
