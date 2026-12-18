@@ -18,6 +18,7 @@ import java.io.InputStreamReader;
 import java.io.PushbackReader;
 import java.io.Reader;
 import java.io.StringReader;
+import java.io.UnsupportedEncodingException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -690,11 +691,11 @@ public class XML {
 	}
 
 	public static XMLParser getXMLParser(InputStream stream) {
-		try (XMLParser p = getXMLParser(new InputStreamReader(stream, "UTF-8"))) {
-			return (stream == null ? null : p);
-		} catch (Exception e) {
-			return null;
+		try {
+			return (stream == null ? null : getXMLParser(new InputStreamReader(stream, "UTF-8")));
+		} catch (UnsupportedEncodingException e) {
 		}
+		return null;
 	}
 
 	/**
