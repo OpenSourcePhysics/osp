@@ -101,8 +101,8 @@ import javajs.async.SwingJSUtils.Timeout;
  */
 public class OSPRuntime {
 
-	public static final String VERSION = "6.3.5-261211"; //$NON-NLS-1$
-	public static final String RELEASE_DATE = "11 Dec 2026"; //$NON-NLS-1$
+	public static final String VERSION = "6.9.9-261218"; //$NON-NLS-1$
+	public static final String RELEASE_DATE = "18 Dec 2026"; //$NON-NLS-1$
 	public static final String OSP_PROPERTY_LOCALE = "locale";
 
 	public static String getSwingJSVersion() {
