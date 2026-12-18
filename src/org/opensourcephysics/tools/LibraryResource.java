@@ -10,6 +10,7 @@ package org.opensourcephysics.tools;
 import java.awt.Font;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.nio.charset.Charset;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -722,6 +723,58 @@ public class LibraryResource implements Comparable<LibraryResource> {
 	}
 
 	/**
+	 * Gets the html code for a resource with specified properties. Note this code
+	 * is for display in the LibraryBrowser, and has no stylesheet of its own.
+	 * 
+	 * @param title         the name of the resource
+	 * @param resourceType  one of the LibraryResource defined types
+	 * @param thumbnailPath path to the thumbnail image file
+	 * @param description   a description of the resource
+	 * @param authors       authors
+	 * @param contact       author contact information or institution
+	 * @param moreInfoURL   link to external HTML with more information about the
+	 *                      resource
+	 * @param attachment    String[] {downloadURL, filename, sizeInBytes} (used for
+	 *                      ComPADRE)
+	 * @param data          Map of metadata names to values
+	 *
+	 * @return the html code
+	 */
+	public static String getHTMLCode(String title, String resourceType, String thumbnailPath, String description,
+			String authors, String contact, String moreInfoURL, Attachment attachment, Map<String, String> data) {
+		StringBuffer buffer = new StringBuffer();
+		buffer.append("<!doctype html>"); //$NON-NLS-1$
+		buffer.append("\n  <html>"); //$NON-NLS-1$
+		buffer.append("\n    <head>"); //$NON-NLS-1$
+		buffer.append("\n      <meta charset=\"" + escapeHTML(Charset.defaultCharset().name()) + "\">"); //$NON-NLS-1$
+		buffer.append("\n" + getStyleSheetCode()); //$NON-NLS-1$
+		if (data != null) {
+			for (String name : data.keySet()) {
+				String value = data.get(name);
+				buffer.append("\n      <meta name=\"" + escapeHTML(name) + "\" content=\"" + escapeHTML(value) + "\">"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+			}
+		}
+		if (title != null && !title.equals("")) { //$NON-NLS-1$
+			buffer.append("\n      <title>" + escapeHTML(title) + "</title>"); //$NON-NLS-1$ //$NON-NLS-2$
+		}
+		buffer.append("\n    </head>\n"); //$NON-NLS-1$
+		buffer.append("\n    <body>"); //$NON-NLS-1$
+		buffer.append(getHTMLBody(
+			title,
+			resourceType,
+			thumbnailPath,
+			"<p>" + insertLineBreaks(escapeHTML(description)) + "</p>",
+			authors,
+			contact,
+			moreInfoURL,
+			attachment
+		));
+		buffer.append("\n    </body>"); //$NON-NLS-1$
+		buffer.append("\n  </html>"); //$NON-NLS-1$
+		return buffer.toString();
+	}
+
+	/**
 	 * Gets html <body> code for a resource with specified properties.
 	 * 
 	 * @param title         the name of the resource
@@ -885,6 +938,17 @@ public class LibraryResource implements Comparable<LibraryResource> {
 	 */
 	protected static String getHTMLStyles() {
 		return getBodyStyle() + getH1Style() + getH2Style() + getH3Style() + getPStyle();
+	}
+
+	/**
+	 * Returns the H2 heading style for a stylesheet.
+	 * 
+	 * @return the H2 heading style
+	 */
+	protected static String getStyleSheetCode() {
+		return "<style TYPE=\"text/css\">\n" + //$NON-NLS-1$
+				getHTMLStyles() +
+				"</style>\n"; //$NON-NLS-1$
 	}
 
 	/**
