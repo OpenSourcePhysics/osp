@@ -47,10 +47,6 @@ import org.opensourcephysics.tools.ResourceLoader;
 public final class XMLControlElement extends XMLNode implements XMLControl {
 	// static constants
 
-	public interface FrameDataAdjusterI {
-		Object[] adjustFrameData(Object[] data);
-	}
-
 	public static final int ALWAYS_DECRYPT = 0;
 
 	public static final int PASSWORD_DECRYPT = 3;
@@ -441,8 +437,10 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 		XMLProperty prop = getXMLProperty(name);
 		if (prop == null)
 			return null;
+//		return getPropValue(prop, data);
 		Object o = getPropValue(prop, data);
-		return (data != null && name.equals("framedata") ? getAdjustedFrameData(o, data) : o);
+		return o;
+//		return (data != null && name.equals("framedata") ? getAdjustedFrameData(o, data) : o);
 	}
 	
 	/**
@@ -1811,22 +1809,22 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 		return space;
 	}
 
-	/**
-	 * For Tracker, tap into TrackerIO.asyncLoader to check to see if 
-	 * this FrameData needs so be adjusted based on the 
-	 * VideoControl property "frameshift". 
-	 * 
-	 * @param o
-	 * @param data
-	 * @return
-	 */
-    public static Object getAdjustedFrameData(Object o, Object data) {
-		if (!(o instanceof Object[]))
-			return o;
-		Object[] a = (Object[]) o;
-		return (a.length <= 1 || !(data instanceof FrameDataAdjusterI)
-				 ? a : ((FrameDataAdjusterI) data).adjustFrameData(a));
-	}
+//	/**
+//	 * For Tracker, tap into TrackerIO.asyncLoader to check to see if 
+//	 * this FrameData needs so be adjusted based on the 
+//	 * VideoControl property "frameshift". 
+//	 * 
+//	 * @param o
+//	 * @param data
+//	 * @return
+//	 */
+//    public static Object getAdjustedFrameData(Object o, Object data) {
+//		if (!(o instanceof Object[]))
+//			return o;
+//		Object[] a = (Object[]) o;
+//		return (a.length <= 1 || !(data instanceof FrameDataAdjusterI)
+//				 ? a : ((FrameDataAdjusterI) data).adjustFrameData(a));
+//	}
 
     private static Object getPropValue(XMLProperty prop, Object data) {
 		switch (prop.getPropertyType()) {
