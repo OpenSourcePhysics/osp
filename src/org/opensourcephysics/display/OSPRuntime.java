@@ -34,10 +34,12 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
 import java.lang.reflect.InvocationTargetException;
 import java.net.JarURLConnection;
 import java.net.URI;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
@@ -1504,7 +1506,7 @@ public class OSPRuntime {
 		}
 		boolean isWebFile = ResourceLoader.isHTTP(launchJarPath);
 		if (!isWebFile) {
-			launchJarPath = ResourceLoader.getNonURIPath(launchJarPath);
+			launchJarPath = ResourceLoader.getNonURIPath(launchJarPath, null);
 		}
 		try {
 			if (!isApplet && !isWebFile) { // application mode
@@ -2641,14 +2643,12 @@ public class OSPRuntime {
 	 * @return full URL encoded as a URI
 	 */
 	public static String encodeURIComponent(String target) {
-		try {
-			URI uri = new URI("https","XX", "?" + target);
-			String s = uri.toASCIIString();
-			return s.substring(s.indexOf("?") + 1);
-		} catch (Exception e) {
-			beep("OSPRuntime URI syntax error for " + target);
-			return target;
-		}
+			try {
+				return URLEncoder.encode("https://www.compadre.org/osp/document/ServeFile.cfm?ID=11617&DocID=2517&TrackerSet=1", "UTF-8");
+			} catch (UnsupportedEncodingException e) {
+				// can't get here
+				return target;
+			}
 	}
 
 	/**
