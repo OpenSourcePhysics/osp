@@ -335,8 +335,7 @@ public class LoaderTest {
 			return false;
 
 		// compress the list of files with JarTool
-		File target = new File(zipFilePath);
-		boolean success = JarTool.compress(toBeZipped, target, null);
+		boolean success = JarTool.compress(toBeZipped, zipFilePath);
 
 		// delete temp directory after short delay
 		OSPRuntime.trigger(1000, (e) -> {
