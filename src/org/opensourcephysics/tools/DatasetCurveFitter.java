@@ -690,38 +690,42 @@ public class DatasetCurveFitter extends JPanel {
 		 * 
 		 * @param x
 		 * @param y
-		 * @param prevDevSq initial square of the deviation, calculated after setting a
+		 * @param devSq0 initial square of the deviation, calculated after setting a
 		 *                  fixed test parameter
 		 * @param minFunc
-		 * @param prevDevSq
+		 * @param devSq0
 		 * @return square of deviation
 		 */
-		private double hessianMinimize(double[] x, double[] y, MultiVarFunction minFunc, double prevDevSq) {
+		private double hessianMinimize(double[] x, double[] y, MultiVarFunction minFunc, double devSq0) {
 			double devSq = -1;
-			if (prevDevSq == -1)
-				prevDevSq = getDevSquared(false);
-			double[] unfixedParams = state.getUnfixedParameters();
+			if (devSq0 == -1)
+				devSq0 = getDevSquared(false);
+			double[] params0 = state.getUnfixedParameters();
 			// can't autofit if no parameters or data length < parameter count
-			if (unfixedParams.length == 0 || unfixedParams.length > x.length || unfixedParams.length > y.length) {
-				return prevDevSq;
+			if (params0.length == 0 || params0.length > x.length || params0.length > y.length) {
+				return devSq0;
 			}
-			double[] inputParams = new double[unfixedParams.length];
-			System.arraycopy(unfixedParams, 0, inputParams, 0, unfixedParams.length);
+			double[] testParams = new double[params0.length];
+			System.arraycopy(params0, 0, testParams, 0, params0.length);
 			double tol = 1.0E-6;
 			int iterations = 20;
-			// note: these functions may change inputParams
-			hessian.minimize(minFunc, unfixedParams, iterations, tol);
+			hessian.minimize(minFunc, testParams, iterations, tol);
+			// testParams will be better or unchanged
 			// get deviation after minimizing
+			state.setUnfixedParameterValues(testParams);
 			devSq = getDevSquared(false);
-			// restore parameters and try Levenberg-Marquardt if Hessian fit is worse
-			if (devSq > prevDevSq) {
-				devSq = prevDevSq;
-				state.setUnfixedParameterValues(unfixedParams);
-				System.arraycopy(unfixedParams, 0, inputParams, 0, unfixedParams.length);
-				if (!levmar.minimize(minFunc, inputParams, iterations, tol)
-						|| (devSq = getDevSquared(false)) > prevDevSq) {
-					devSq = prevDevSq;
-					state.setUnfixedParameterValues(unfixedParams);
+			if (devSq > devSq0) {
+				// restore parameters and try Levenberg-Marquardt
+				System.arraycopy(params0, 0, testParams, 0, params0.length);
+				devSq = devSq0;
+				boolean better = levmar.minimize(minFunc, testParams, iterations, tol);
+				if (better) {
+					state.setUnfixedParameterValues(testParams);
+					devSq = getDevSquared(false);
+				}
+				if (!better || devSq > devSq0) {
+					devSq = devSq0;
+					state.setUnfixedParameterValues(params0);
 				}
 			}
 			return devSq;
