@@ -63,7 +63,8 @@ public class HessianMinimize {
 		rmsd0 = Veq.evaluate(x0);
 		crudeGuess(Veq, xTest); // obtain a crude guess
 		// if xTest is better, it will be copied to x0, and rmsd0 will be updated
-		check_rmsd(Veq, x0, xTest, m);
+		if (!check_rmsd(Veq, x0, xTest, m))
+			System.arraycopy(x0, 0, xTest, 0, m);			
 		for (int i = 0; i < m; i++) {
 			dx[i] = (Math.abs(xTest[i]) + 1.0) / 1e5; // step sizes for the finite differences
 		}
