@@ -9,11 +9,15 @@ package org.opensourcephysics.tools;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FilterInputStream;
+import java.io.InputStream;
 import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.Result;
@@ -58,6 +62,87 @@ public class LibraryComPADRE {
 	public static final String COMPADRE_QUERY = "https://www.compadre.org/osp/services/REST/osp"; //$NON-NLS-1$
 	public static String desiredOSPType; // if non-null, <osp-type> must contain this string
 
+
+	/**
+	 * Parses untrusted ComPADRE XML without allowing DTDs or external resources.
+	 * Owns and closes the input stream, including on configuration/parse failure.
+	 */
+	private static Document parseLibraryXML(InputStream stream)
+			throws ParserConfigurationException, SAXException, IOException {
+		try (InputStream xml = new NoDTDInputStream(stream)) {
+			DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+			try {
+				factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+				factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); //$NON-NLS-1$
+				factory.setFeature("http://xml.org/sax/features/external-general-entities", false); //$NON-NLS-1$
+				factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false); //$NON-NLS-1$
+				factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false); //$NON-NLS-1$
+				factory.setXIncludeAware(false);
+				factory.setExpandEntityReferences(false);
+				factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, ""); //$NON-NLS-1$
+				factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, ""); //$NON-NLS-1$
+			} catch (RuntimeException e) {
+				// Never silently fall back to an insecure parser implementation.
+				ParserConfigurationException failure = new ParserConfigurationException(
+						"Cannot configure secure ComPADRE XML parser"); //$NON-NLS-1$
+				failure.initCause(e);
+				throw failure;
+			}
+			DocumentBuilder builder = factory.newDocumentBuilder();
+			builder.setEntityResolver((publicId, systemId) -> {
+				throw new SAXException("External XML resources are not allowed"); //$NON-NLS-1$
+			});
+			return builder.parse(xml);
+		}
+	}
+
+	/**
+	 * SwingJS's browser parser stores JAXP security features without enforcing them.
+	 * Reject the DOCTYPE token before any parser receives it. Ignoring zero bytes
+	 * also recognizes the token in UTF-16/UTF-32, including across read boundaries.
+	 * This deliberately also rejects a literal DOCTYPE token inside comments/CDATA.
+	 * Desktop JAXP restrictions remain necessary for other supported XML encodings.
+	 */
+	private static class NoDTDInputStream extends FilterInputStream {
+		private static final String DOCTYPE = "<!DOCTYPE"; //$NON-NLS-1$
+		private int matched;
+
+		NoDTDInputStream(InputStream stream) {
+			super(stream);
+		}
+
+		private void check(int value) throws IOException {
+			if (value <= 0)
+				return;
+			matched = value == DOCTYPE.charAt(matched) ? matched + 1 : value == '<' ? 1 : 0;
+			if (matched == DOCTYPE.length())
+				throw new IOException("DOCTYPE declarations are not allowed in ComPADRE XML"); //$NON-NLS-1$
+		}
+
+		@Override
+		public int read() throws IOException {
+			int value = in.read();
+			check(value);
+			return value;
+		}
+
+		@Override
+		public int read(byte[] bytes, int offset, int length) throws IOException {
+			int count = in.read(bytes, offset, length);
+			for (int i = 0; i < count; i++)
+				check(bytes[offset + i] & 0xff);
+			return count;
+		}
+
+		@Override
+		public long skip(long count) throws IOException {
+			long skipped = 0;
+			while (skipped < count && read() != -1)
+				skipped++;
+			return skipped;
+		}
+	}
+
 	/**
 	 * Loads a collection using a specified comPADRE search query.
 	 * 
@@ -68,8 +153,7 @@ public class LibraryComPADRE {
 	protected static boolean load(LibraryCollection collection, String query) {
 		try {
 			URL url = new URL(query);
-			DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-			Document doc = factory.newDocumentBuilder().parse(url.openStream());
+			Document doc = parseLibraryXML(url.openStream());
 //      writeXmlFile(doc, "compadre_catalog.txt"); // for testing
 			NodeList nodeList = doc.getElementsByTagName("Identify"); //$NON-NLS-1$
 			boolean success = false;
@@ -176,12 +260,11 @@ public class LibraryComPADRE {
 
 			ResourceLoader.getURLContentsAsync(url, (bytes) -> {
 				
-				DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
 					int n = 0;
 					Document doc;
 					NodeList list = null;
 					try {
-						doc = factory.newDocumentBuilder().parse(new ByteArrayInputStream(bytes));
+						doc = parseLibraryXML(new ByteArrayInputStream(bytes));
 						list = doc.getElementsByTagName("record"); //$NON-NLS-1$
 						n = list.getLength();
 					} catch (SAXException | IOException | ParserConfigurationException e) {
@@ -305,8 +388,7 @@ public class LibraryComPADRE {
 		try {
 			LibraryResource record = treeNode.record;
 			URL url = new URL(urlPath);
-			DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-			Document doc = factory.newDocumentBuilder().parse(url.openStream());
+			Document doc = parseLibraryXML(url.openStream());
 
 			// look through all ComPADRE records for a match
 			NodeList list = doc.getElementsByTagName("record"); //$NON-NLS-1$
