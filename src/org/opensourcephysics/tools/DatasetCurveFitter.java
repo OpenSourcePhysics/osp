@@ -312,6 +312,11 @@ public class DatasetCurveFitter extends JPanel {
 		final private static HessianMinimize hessian = new HessianMinimize();
 
 		/**
+		 * The expansion/contraction factor for the Levenberg-Marquardt variation
+		 */
+		private static final double LM_FACTOR = 10;
+
+		/**
 		 * only used within Hessianminimize
 		 */
 		final private MinimizeUserFunction minFunc = new MinimizeUserFunction();
@@ -713,7 +718,7 @@ public class DatasetCurveFitter extends JPanel {
 			double tol = 1.0E-6;
 			int iterations = 20;
 			double lambda = 0.001;
-			hessian.minimize(minFunc, testParams, iterations, tol, 0, true);
+			hessian.minimize(minFunc, testParams, iterations, tol, 0, 0, true);
 			// testParams will be better or unchanged
 			state.setUnfixedParameterValues(testParams);
 			// get deviation after minimizing
@@ -721,7 +726,7 @@ public class DatasetCurveFitter extends JPanel {
 			if (devSq > devSq0) {
 				// restore parameters and try Levenberg-Marquardt
 				System.arraycopy(params0, 0, testParams, 0, m);
-				boolean better = hessian.minimize(minFunc, testParams, iterations, tol, lambda, false);
+				boolean better = hessian.minimize(minFunc, testParams, iterations, tol, lambda, LM_FACTOR, false);
 				if (better) {
 					state.setUnfixedParameterValues(testParams);
 					devSq = getDevSquared(false);

@@ -68,39 +68,72 @@ package org.opensourcephysics.numerics;
  * 
  * License (GPL) as published by the Free Software Foundation.
  * 
+ * Refactored extensively by Bob Hanson 12/2026.
+ * 
  * @author J E Hasbun 2007.
  */
 public class HessianMinimize {
-	int iterations;
-	double[][] aH;
-	double[] xp;
-	double[] xm;
-	double[] xpp;
-	double[] xpm;
-	double[] xmp;
-	double[] xmm;
+
+	private final static int CRUDE_GUESS_MAX = 5;
+	private final static double CRUDE_GUESS_STEP = 0.35;
+
+	/**
+	 * the dimension
+	 */
+	private int m;
 
 	/**
 	 * the working set
 	 */
+	private double[] xTest;
 
-	double[] xTest;
 	/**
-	 * remembers current better guess, not necessarily x0
+	 * the best values, past from the client as "x0" and updated here
 	 */
-	double[] xPrev;
+	private double[] xBest;
+
+	/**
+	 * the previous best guess for LevenbergMarquardt variation
+	 */
+	private double[] xPrev;
+
+	/**
+	 * temporary array and return from LUP Decomposition
+	 */
+	private double[] dx;
+
+	/**
+	 * the Hessian matrix
+	 */
+	private double[][] aH;
+
+	/**
+	 * the diagonal matrix of the Hessian in array form
+	 */
+	private double[] aD;
 
 	// more temporary arrays
-	double[] ret, xNew, aX, dx, aD;
+	private double[] xp, xm, xpp, xpm, xmp, xmm;
 
-	protected double rmsd0;
-	protected double err, relerr;
-	protected int m;
+	/**
+	 * the best rmsd found so far
+	 */
+	private double rmsdBest;
 
-	protected void initialize(MultiVarFunction f, double[] x0, boolean doGuess) {
-		m = x0.length;
-		if ((xp == null) || (xp.length != m)) {
+	private double err, relerr;
+
+	private MultiVarFunction f;
+
+	/**
+	 * Initialize temporary arrays, xTest, rmsdBest, dx, err, and relerr. Make a
+	 * crude guess if desired.
+	 * 
+	 * @param doGuess
+	 */
+	private void initialize(boolean doGuess) {
+		if (xp == null || xp.length != m) {
 			aH = new double[m][m];
+			aD = new double[m];
 			xp = new double[m];
 			xm = new double[m];
 			xpp = new double[m];
@@ -111,166 +144,179 @@ public class HessianMinimize {
 			xTest = new double[m];
 			xPrev = new double[m];
 			// temporary arrays
-			ret = new double[m];
-			xNew = new double[m];
-			aD = new double[m];
 			dx = new double[m];
 		}
-		System.arraycopy(x0, 0, xTest, 0, m);
-		rmsd0 = f.evaluate(x0);
+		System.arraycopy(xBest, 0, xTest, 0, m);
+		rmsdBest = f.evaluate(xBest);
 		if (doGuess) {
-			crudeGuess(f, xTest); // obtain a crude guess
+			crudeGuess(); // obtain a crude guess
 			// if xTest is better, it will be copied to x0, and rmsd0 will be updated
-			if (!check_rmsd(f, x0)) {
+			if (!check_rmsd()) {
 				// We must reset xTest to the original values
-				System.arraycopy(x0, 0, xTest, 0, m);
+				System.arraycopy(xBest, 0, xTest, 0, m);
 			}
 		}
-		for (int i = 0; i < m; i++) {
-			// step sizes for the finite differences
-			dx[i] = (Math.abs(xTest[i]) + 1.0) / 1e5;
-		}
-		err = 9999.;
-		relerr = 9999.;
-		iterations = 0;
+		setDX(1e5);
+		err = relerr = 9999;
 	}
 
 	/**
-	 * A crude method to obtain better starting guesses for the
-	 * 
-	 * multiple funtion variable minimization problem. It uses a Naive
-	 * 
-	 * Newton Raphson step for each of the variables.
-	 * 
-	 * Ref: Computational Physics by P. L. Devries (J. Wiley, 1993)
+	 * A crude method to obtain better starting guesses for the multiple funtion
+	 * variable minimization problem. It uses a Naive Newton Raphson step for each
+	 * of the variables. Ref: Computational Physics by P. L. Devries (J. Wiley,
+	 * 1993)
 	 * 
 	 */
-	private void crudeGuess(MultiVarFunction f, double[] x) {
-		double sp, s0, sm;
-		int m = x.length; // array size
-		int nc = 5; // cycles to make
-		double d = 0.35; // moderates the step size to next crude guess
+	private void crudeGuess() {
 		int n = 0; // cycle counter
-		double[] xp = new double[m];
-		double[] xm = new double[m];
-		double[] dx = new double[m];
-		for (int i = 0; i < m; i++) {
-			dx[i] = (Math.abs(x[i]) + 1.0) / 1.e3; // step sizes for the finite derivatives
-		}
-		// Cycle through each parameter Nc times
-		while (n < nc) {
+		// set relatively large step sizes for the finite derivatives
+		setDX(1e3);
+		// Cycle through each parameter
+		while (n < CRUDE_GUESS_MAX) {
 			n++;
 			for (int i = 0; i < m; i++) {
-				// The SUM will be evaluated with the parameters
-				// xp, a, and xm:
+				// The function will be evaluated with the parameters xTest, xp, and xm
+				double dxi = dx[i];
 				for (int k = 0; k < m; k++) {
 					if (k == i) {
-						xp[i] = x[i] + dx[i];
-						xm[i] = x[i] - dx[i];
+						xp[i] = xTest[i] + dxi;
+						xm[i] = xTest[i] - dxi;
 					} else {
-						xp[k] = x[k];
-						xm[k] = x[k];
+						xp[k] = xm[k] = xTest[k];
 					}
 				}
-				sp = f.evaluate(xp); // Evaluate the sum.
-				s0 = f.evaluate(x);
-				sm = f.evaluate(xm);
+				double s0 = f.evaluate(xTest);
+				double sp = f.evaluate(xp);
+				double sm = f.evaluate(xm);
 				// make the crude Newton-Raphson step next
-				x[i] = x[i] - d * 0.5 * dx[i] * (sp - sm) / (sp - 2.0 * s0 + sm);
+				xTest[i] -= (CRUDE_GUESS_STEP / 2) * dxi * (sp - sm) / (sp + sm - s0 - s0);
 				// As we move towards a minimum, we should decrease
 				// step size used in calculating the derivative.
-				dx[i] = 0.5 * dx[i];
+				dx[i] /= 2;
 			}
+		}
+	}
+
+	/**
+	 * Set delta_X[i] to be some fraction of xTest[i]. Use 1/d when xTest[i] is 0.
+	 * 
+	 * @param d
+	 */
+	private void setDX(double d) {
+		for (int i = 0; i < m; i++) {
+			double x = xTest[i];
+			dx[i] = (x == 0 ? 1 : Math.abs(x)) / d; 
+			// BH correcting (Math.abs(x) + 1) / d, which was causing very slow
+			// minimization for damped sine in Badminton.trz, because for small x,
+			// some of these values were over 1000 times x/d.
 		}
 	}
 
 	/**
 	 *
-	 * @param f       - the function of m parameters whose minimum is sought
-	 * @param x       - the array containing the guess to the solutions
-	 * @param max     - the maximum iteration number
-	 * @param tol     - the tolerance level
-	 * @param lambda  - LevenbergMarquardt parameter; 0 for straight Hessian minimization
-	 * @param doGuess - carry out an inital crude guess
+	 * @param f        - the function of m parameters whose minimum is sought
+	 * @param x0       - the array containing the guess to the solutions; revised if
+	 *                 possible to be better
+	 * @param maxIter  - the maximum iteration number
+	 * @param tol      - the tolerance level
+	 * @param lmLambda - LevenbergMarquardt parameter; 0 for straight Hessian
+	 *                 minimization
+	 * @param lmFactor - LevenbergMarquardt expansion/contraction factor; e.g., 10;
+	 *                 ignored if lmLambda == 0
+	 * @param doGuess  - carry out an inital crude guess; generally only for
+	 *                 lmLambda == 0
 	 *
 	 * @return true if successful
 	 */
-	public boolean minimize(MultiVarFunction f, double[] x0, int max, double tol, double lambda, boolean doGuess) {
-		initialize(f, x0, doGuess);
-		double rmsd = rmsd0; // remembers current deviation
-		if (lambda > 0) {
+	public boolean minimize(MultiVarFunction f, double[] x0, int maxIter, double tol, double lmLambda, double lmFactor,
+			boolean doGuess) {
+		this.f = f;
+		xBest = x0;
+		m = xBest.length;
+		// set up arrays and make a crude guess if desired
+		initialize(doGuess);
+		double rmsd = rmsdBest;
+		if (lmLambda > 0) {
 			System.arraycopy(x0, 0, xPrev, 0, m);
 		}
-		// Use the Hessian method for an equation of several variables
-		// start with a good guess.
-		while (err > tol * 1.e-6 && relerr > tol * 1.e-6 && iterations < max) {
-			// use the LUPDecomposition's solve method
-			updateValues(f, lambda, tol);
-			if (lambda > 0) {
+		double threshold = tol * 1e6;
+		int i = 0;
+		for (; i < maxIter && err > threshold && relerr > threshold; i++) {
+			// use the LUPDecomposition's solve method, generating xTest
+			// return assignment is just for clarity
+			xTest = updateTestValues(lmLambda, tol);
+			if (lmLambda > 0) {
+				// LevenbergMarquardt variation
 				double rmsdTest = f.evaluate(xTest);
 				if (rmsdTest < rmsd) {
 					// remember better guess and decrease Lambda
-					lambda /= 10;
+					lmLambda /= lmFactor;
 					rmsd = rmsdTest;
 					System.arraycopy(xTest, 0, xPrev, 0, m);
 				} else {
 					// keep previous guess and increase Lambda
 					System.arraycopy(xPrev, 0, xTest, 0, m);
-					lambda *= 10;
+					lmLambda *= lmFactor;
 				}
 			}
 		}
-		if (lambda > 0 && err > tol * 1.e-6 && relerr > tol * 1.e-6)
-			return false;
-		return check_rmsd(f, x0);
+		return (lmLambda > 0 && i == maxIter ? false : check_rmsd());
 	}
 
-	protected void updateValues(MultiVarFunction f, double lambda, double tol) {
-		iterations++;
-		aH = getHessian(f, aD);
-		if (lambda != 0)
+	/**
+	 * Iteration update of aH, aD, and xTest as well as err and relerr
+	 * 
+	 * @param lmLambda
+	 * @param tol
+	 * @return revised xTest
+	 */
+	private double[] updateTestValues(double lmLambda, double tol) {
+		// generate aH and aD
+		getHessian();
+		// apply lambda if LevenbergMarquardt
+		if (lmLambda != 0)
 			for (int i = 0; i < m; i++) {
-				aH[i][i] = aH[i][i] + lambda;
+				aH[i][i] = aH[i][i] + lmLambda;
 			}
-		LUPDecomposition.solveHessian(aH, aD, ret);
+		// solve for dx
+		LUPDecomposition.solveHessian(aH, aD, dx);
+		// generate new values to test
 		for (int i = 0; i < m; i++) {
-			xNew[i] = ret[i] + xTest[i]; // new guesses
+			xm[i] = dx[i] + xTest[i];
 		}
-		err = (xTest[0] - xNew[0]) * (xTest[0] - xNew[0]);
-		relerr = xTest[0] * xTest[0];
-		xTest[0] = xNew[0];
-		for (int i = 1; i < m; i++) {
-			err = err + (xTest[i] - xNew[i]) * (xTest[i] - xNew[i]);
-			relerr = relerr + xTest[i] * xTest[i];
-			xTest[i] = xNew[i]; // copy to go back
+		// calculate the errors and set new test values
+		err = relerr = 0;
+		for (int i = 0; i < m; i++) {
+			err += (xTest[i] - xm[i]) * (xTest[i] - xm[i]);
+			relerr += xTest[i] * xTest[i];
+			xTest[i] = xm[i]; // copy to go back
 			// dx[i]=0.5*dx[i]; //could decrease the variation at each iteration
 		}
 		err = Math.sqrt(err); // the error
 		relerr = err / (relerr + tol);
+		return xTest;
 	}
 
 	/**
 	 * 
-	 * Finds the Hessian of a function of several variables
+	 * Finds the Hessian of a function of several variables, generating the hessian
+	 * and diagonal matricies aH and aD
 	 * 
-	 * 
-	 * @param f
-	 * @param retD
-	 * @return
 	 */
-	protected double[][] getHessian(MultiVarFunction f, double[] retD) {
+	private void getHessian() {
 		// The Hessian H is calculated by the finite difference method
 		// Compute the Hessian:
 		for (int i = 0; i < m; i++) {
+			double dxi = dx[i];
 			for (int j = i; j < m; j++) {
 				if (i == j) {
 					for (int k = 0; k < m; k++) { // reset the x's
 						xp[k] = xTest[k];
 						xm[k] = xTest[k];
 					}
-					xp[i] = xTest[i] + dx[i]; // change the ith one
-					xm[i] = xTest[i] - dx[i];
-					aH[i][i] = (f.evaluate(xp) - 2.0 * f.evaluate(xTest) + f.evaluate(xm)) / (dx[i] * dx[i]);
+					xp[i] = xTest[i] + dxi; // change the ith one
+					xm[i] = xTest[i] - dxi;
+					aH[i][i] = (f.evaluate(xp) + f.evaluate(xm) - 2 * f.evaluate(xTest)) / (dxi * dxi);
 				} else {
 					for (int k = 0; k < m; k++) { // reset the x's
 						xpp[k] = xTest[k];
@@ -278,17 +324,16 @@ public class HessianMinimize {
 						xmp[k] = xTest[k];
 						xmm[k] = xTest[k];
 					}
-					xpp[i] = xTest[i] + dx[i]; // change the ith, jth ones
+					xpp[i] = xTest[i] + dxi; // change the ith, jth ones
 					xpp[j] = xTest[j] + dx[j];
-					xpm[i] = xTest[i] + dx[i];
+					xpm[i] = xTest[i] + dxi;
 					xpm[j] = xTest[j] - dx[j];
-					xmp[i] = xTest[i] - dx[i];
+					xmp[i] = xTest[i] - dxi;
 					xmp[j] = xTest[j] + dx[j];
-					xmm[i] = xTest[i] - dx[i];
+					xmm[i] = xTest[i] - dxi;
 					xmm[j] = xTest[j] - dx[j];
-					aH[i][j] = ((f.evaluate(xpp) - f.evaluate(xpm)) / (2.0 * dx[j])
-							- (f.evaluate(xmp) - f.evaluate(xmm)) / (2.0 * dx[j])) / (2.0 * dx[i]);
-					aH[j][i] = aH[i][j];
+					aH[j][i] = aH[i][j] = ((f.evaluate(xpp) - f.evaluate(xpm)) / (2 * dx[j])
+							- (f.evaluate(xmp) - f.evaluate(xmm)) / (2 * dx[j])) / (2 * dxi);
 				}
 			}
 		}
@@ -300,26 +345,23 @@ public class HessianMinimize {
 			}
 			xp[i] = xTest[i] + dx[i]; // change the ith one
 			xm[i] = xTest[i] - dx[i];
-			retD[i] = -(f.evaluate(xp) - f.evaluate(xm)) / (2.0 * dx[i]);
+			aD[i] = -(f.evaluate(xp) - f.evaluate(xm)) / (2 * dx[i]);
 		}
-		return aH;
 	}
 
 	/**
 	 * Check for a better rmsd and if so, copy the better values to the starting
 	 * values.
 	 * 
-	 * @param f
-	 * @param x0
 	 * @return true if better
 	 */
-	boolean check_rmsd(MultiVarFunction f, double[] x0) {
+	boolean check_rmsd() {
 		// checks whether xtmp or xx is better, and keep the better one
 		double rmsd;
-		if (Double.isNaN(ArrayLib.sum(xTest)) || (rmsd = f.evaluate(xTest)) > rmsd0)
+		if (Double.isNaN(ArrayLib.sum(xTest)) || (rmsd = f.evaluate(xTest)) > rmsdBest)
 			return false;
-		System.arraycopy(xTest, 0, x0, 0, m);
-		rmsd0 = rmsd;
+		System.arraycopy(xTest, 0, xBest, 0, m);
+		rmsdBest = rmsd;
 		return true;
 	}
 

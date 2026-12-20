@@ -174,7 +174,7 @@ public class StepperClipControl extends ClipControl {
 	/**
 	 * Sets the step number.
 	 *
-	 * @param n the desired step number
+	 * @param n0 the desired step number
 	 */
 	@Override
 	public void setStepNumber(int n0) {
