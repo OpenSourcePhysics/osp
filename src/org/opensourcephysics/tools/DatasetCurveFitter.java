@@ -724,17 +724,27 @@ public class DatasetCurveFitter extends JPanel {
 			// get deviation after minimizing
 			devSq = getDevSquared(false);
 			if (devSq > devSq0) {
-				// restore parameters and try Levenberg-Marquardt
+				// restore parameters
 				System.arraycopy(params0, 0, testParams, 0, m);
-				boolean better = hessian.minimize(minFunc, testParams, iterations, tol, lambda, LM_FACTOR, false);
+			} else {
+				devSq0 = devSq;
+			}
+			boolean better = true;
+			// BH modified to always at least try Levenberg-Marquardt
+			while (better) {
+				better = hessian.minimize(minFunc, testParams, iterations, tol, lambda, LM_FACTOR, false);
 				if (better) {
 					state.setUnfixedParameterValues(testParams);
 					devSq = getDevSquared(false);
 				}
-				if (!better || devSq > devSq0) {
+				if (!better || devSq/devSq0 > 0.99) {
+					// don't let this go on forever 1% is close enough
 					state.setUnfixedParameterValues(params0);
 					devSq = devSq0;
+					break;
 				}
+				System.arraycopy(testParams, 0, params0, 0, m);
+				devSq0 = devSq;
 			}
 			return devSq;
 		}
@@ -787,11 +797,10 @@ public class DatasetCurveFitter extends JPanel {
 			case FIT_SIN:
 				// A * sin(B*x + C) + D
 			case FIT_DAMPED:
-				// A * exp(E*x) * sin(B*x + C) + D
+				// A * exp(E*x) * sin(B*x + C) + D (without spaces)
 				// set vertical offset D and amplitude A from data range
-				if (exp.contains("+D")) // distinguish from damped sine
-					params[3] = (ymin + ymax) / 2; // offset D midway between max and min
 				params[0] = (ymax - ymin) / 2; // amplitude A half of range
+				params[3] = (ymin + ymax) / 2; // offset D midway between max and min
 				int crossings = 0;
 				double firstCrossing = Double.MAX_VALUE, lastCrossing = Double.MAX_VALUE;
 				double prevX = Double.MAX_VALUE, prevY = Double.MAX_VALUE;
