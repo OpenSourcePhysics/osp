@@ -93,7 +93,6 @@ import org.opensourcephysics.media.core.NumberField;
 import org.opensourcephysics.numerics.Function.DVal;
 import org.opensourcephysics.numerics.HessianMinimize;
 import org.opensourcephysics.numerics.LUPDecomposition;
-import org.opensourcephysics.numerics.LevenbergMarquardt;
 import org.opensourcephysics.numerics.MultiVarFunction;
 
 /**
@@ -311,7 +310,6 @@ public class DatasetCurveFitter extends JPanel {
 	private static class Fitter {
 
 		final private static HessianMinimize hessian = new HessianMinimize();
-		final private static LevenbergMarquardt levmar = new LevenbergMarquardt();
 
 		/**
 		 * only used within Hessianminimize
@@ -343,9 +341,10 @@ public class DatasetCurveFitter extends JPanel {
 		 * passed from the GUI
 		 */
 		final private boolean guiAutoFit;
-		
+
 		/**
-		 * starting t-value for rmsd calc; usually 0, but 1 if log function and first point is t=0
+		 * starting t-value for rmsd calc; usually 0, but 1 if log function and first
+		 * point is t=0
 		 */
 		private int i0;
 
@@ -617,8 +616,7 @@ public class DatasetCurveFitter extends JPanel {
 			if (devSq < 0)
 				devSq = getDevSquared(true);
 			setLinearCorrelation(null);
-			double rmsDev = (state.paramCount > x.length && guiAutoFit ? Double.NaN 
-					: Math.sqrt(devSq / x.length));
+			double rmsDev = (state.paramCount > x.length && guiAutoFit ? Double.NaN : Math.sqrt(devSq / x.length));
 			if (Double.isNaN(rmsDev))
 				setUncertainties(null);
 			return rmsDev;
@@ -666,7 +664,6 @@ public class DatasetCurveFitter extends JPanel {
 			}
 		}
 
-
 		/**
 		 * The core GUI-free fitting method. Called by doTheFit() and
 		 * getUncertainties().
@@ -695,8 +692,8 @@ public class DatasetCurveFitter extends JPanel {
 		 * 
 		 * @param x
 		 * @param y
-		 * @param devSq0 initial square of the deviation, calculated after setting a
-		 *                  fixed test parameter
+		 * @param devSq0  initial square of the deviation, calculated after setting a
+		 *                fixed test parameter
 		 * @param minFunc
 		 * @param devSq0
 		 * @return square of deviation
@@ -706,23 +703,25 @@ public class DatasetCurveFitter extends JPanel {
 			if (devSq0 == -1)
 				devSq0 = getDevSquared(false);
 			double[] params0 = state.getUnfixedParameters();
+			int m = params0.length;
 			// can't autofit if no parameters or data length < parameter count
-			if (params0.length == 0 || params0.length > x.length || params0.length > y.length) {
+			if (m == 0 || m > x.length || m > y.length) {
 				return devSq0;
 			}
-			double[] testParams = new double[params0.length];
-			System.arraycopy(params0, 0, testParams, 0, params0.length);
+			double[] testParams = new double[m];
+			System.arraycopy(params0, 0, testParams, 0, m);
 			double tol = 1.0E-6;
 			int iterations = 20;
-			hessian.minimize(minFunc, testParams, iterations, tol);
+			double lambda = 0.001;
+			hessian.minimize(minFunc, testParams, iterations, tol, 0, true);
 			// testParams will be better or unchanged
 			state.setUnfixedParameterValues(testParams);
 			// get deviation after minimizing
 			devSq = getDevSquared(false);
 			if (devSq > devSq0) {
 				// restore parameters and try Levenberg-Marquardt
-				System.arraycopy(params0, 0, testParams, 0, params0.length);
-				boolean better = levmar.minimize(minFunc, testParams, iterations, tol);
+				System.arraycopy(params0, 0, testParams, 0, m);
+				boolean better = hessian.minimize(minFunc, testParams, iterations, tol, lambda, false);
 				if (better) {
 					state.setUnfixedParameterValues(testParams);
 					devSq = getDevSquared(false);
@@ -1040,8 +1039,7 @@ public class DatasetCurveFitter extends JPanel {
 					// use eqn 8.13 in Data Reduction and Error Analysis For the Physical Sciences
 					sigmas[i] = delta * Math.sqrt(2 / twiceDeltaChiSq);
 					runUncertaintyCheck(i, val, sigmas[i], results);
-				}
-				else {
+				} else {
 					sigmas[i] = Double.NaN;
 				}
 			}

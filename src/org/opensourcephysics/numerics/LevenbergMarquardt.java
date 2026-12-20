@@ -15,101 +15,122 @@ package org.opensourcephysics.numerics;
  * @author J E Hasbun
  * @version 1.0
  */
-public class LevenbergMarquardt extends HessianMinimize {
+public class LevenbergMarquardt {
 
-	/**
-	 *
-	 * @param f - the function of m parameters whose minimum is sought
-	 * @param x0   - the array containing the guess to the solutions and the result from minimization, if successful
-	 * @param max - the maximum iteration number
-	 * @param tol - the tolerance level
-	 *
-	 * @return true if successful
-	 */
-	@Override
-	public boolean minimize(MultiVarFunction f, double[] x0, int max, double tol) {
-		int m = x0.length;
-		aH = new double[m][m];
-		/**
-		 *  x is the working set
-		 */
-		double[] x = new double[m];
-		/**
-		 *  xPrev remembers current better guess, not necessarily x0
-		 */
-		double[] xPrev = new double[m];
-		/**
-		 * iterative guesses
-		 */
-		double[] xxn = new double[m];
-		/**
-		 * guessed values
-		 */
-		double[] aD = new double[m];
-		/**
-		 * offset steps
-		 */
-		double[] dx = new double[m];
-		rmsd0 = f.evaluate(x0); // remember initial deviation
-		double rmsd = rmsd0; // remembers current deviation
-		System.arraycopy(x0, 0, x, 0, m); 
-		System.arraycopy(x0, 0, xPrev, 0, m); 
-		for (int i = 0; i < m; i++) {
-			// step sizes for the finite differences
-			dx[i] = (Math.abs(x[i]) + 1.0) / 1e5; 
-		}
-		double Lambda = 0.001;
-		double err = 9999.;
-		double relerr = 9999.;
-		// Use the Levenberg-Marquardt alogorithm along with the modified Hessian
-		// for an equation of several variables start with a reasonable guess.
-		iterations = 0;
-		while ((err > tol * 1.e-6) && (relerr > tol * 1.e-6) && (iterations < max) && (Lambda > 1e-6)) {
-			iterations++;
-			// The Levenberg-Marquardt trick, adds Lambda to the Hessian diagonals
-			// We find the modified H and D for f. Here Lambda is a parameter to be
-			// changed.
-			// Ref: K. Madsen, H. B. Nielsen, O. Tngleff, Methods for Non-Linear
-			aH = getHessian(f, x, aD, dx);
-			for (int i = 0; i < m; i++) {
-				aH[i][i] = aH[i][i] + Lambda;
-			}
-			LUPDecomposition.solveHessian(aH, aD, xxn);
-			for (int i = 0; i < m; i++) {
-				xxn[i] = xxn[i] + x[i]; // new guesses
-			}
-			err = (x[0] - xxn[0]) * (x[0] - xxn[0]);
-			relerr = x[0] * x[0];
-			x[0] = xxn[0];
-			for (int i = 1; i < m; i++) {
-				err = err + (x[i] - xxn[i]) * (x[i] - xxn[i]);
-				relerr = relerr + x[i] * x[i];
-				x[i] = xxn[i]; // copy to go back
-				// dx[i]=0.5*dx[i]; //could decrease the variation at each iteration
-			}
-			// The Levenberg-Marquardt change of Lambda process
-			double rmsdTest = f.evaluate(x);
-			if (rmsdTest < rmsd) {
-				// remember better guess and decrease Lambda
-				Lambda = Lambda / 10.;
-				rmsd = rmsdTest;
-				System.arraycopy(x, 0, xPrev, 0, m);
-			} else {
-				// keep previous guess and increase Lambda
-				System.arraycopy(xPrev, 0, x, 0, m);
-				Lambda = 10. * Lambda;
-			}
-			err = Math.sqrt(err); // the error
-			relerr = err / (relerr + tol);
-		}
-		if (err > tol * 1.e-6 && relerr > tol * 1.e-6) {
-			// failed to find fit after max iterations
-			return false;
-		}
-		// check if x is better and update x0 if so
-		return check_rmsd(f, x0, x, m); 
-	}
-
+// BH Virtually all of the code that was in this class was a duplicate of
+// HessianMinimize.
+// The only addition is a small section of minimize() that involves lambda.
+// I have just merged it into HessianMinimize.
+//
+//  int Iterations;
+//  double[][] H;
+//  private double rmsd_tmp, rmsd_tmp1, rmsd;
+//  private double[] xtmp, xtmp1;
+//  HessianMinimize hessianMinimize = new HessianMinimize();
+//
+//  /*
+//   *  Inputs
+//   *
+//   *   Veq  - the function of m parameters whose minimum is sought
+//   *
+//   *   x   - the array containing the guess to the solutions
+//   *
+//   *   max - the maximum iteration number
+//   *
+//   *   tol - the tolerance level
+//   *
+//   */
+//  public boolean minimize(MultiVarFunction Veq, double[] x, int max, double tol) {
+//    int m = x.length;
+//    H = new double[m][m];
+//    double[] xxn = new double[m];
+//    double[] D = new double[m];
+//    double[] dx = new double[m];
+//    xtmp = new double[m];
+//    xtmp1 = new double[m];
+//    rmsd_tmp = Veq.evaluate(x); //remember initial deviation
+//    rmsd_tmp1 = rmsd_tmp;       //remembers current deviation
+//    System.arraycopy(x, 0, xtmp, 0, m);  //xtmp remembers incoming guess
+//    System.arraycopy(x, 0, xtmp1, 0, m); //xtmp1 remembers current better guess
+//    for(int i = 0; i<m; i++) {
+//      dx[i] = (Math.abs(x[i])+1.0)/1e5; //step sizes for the finite differences
+//    }
+//    double err, relerr, Lambda;
+//    Lambda = 0.001;
+//    err = 9999.;
+//    relerr = 9999.;
+//    //Use the Levenberg-Marquardt alogorithm along with the modified Hessian
+//    //for an equation of several variables start with a reasonable guess.
+//    Iterations = 0;
+//    while((err>tol*1.e-6)&&(relerr>tol*1.e-6)&&(Iterations<max)&&(Lambda>1e-6)) {
+//      Iterations++;
+//      //The Levenberg-Marquardt trick, adds Lambda to the Hessian diagonals
+//      //We find the modified H and D for Veq. Here Lambda is a parameter to be changed.
+//      //Ref: K. Madsen, H. B. Nielsen, O. Tngleff, Methods for Non-Linear
+//      H = hessianMinimize.getHessian(Veq, x, D, dx);
+//      for(int i = 0; i<m; i++) {
+//        H[i][i] = H[i][i]+Lambda;
+//      }
+//      LUPDecomposition lu = new LUPDecomposition(H);
+//      // use the LUPDecomposition's solve method
+//      xxn = lu.solve(D);      //the corrections
+//      for(int i = 0; i<m; i++) {
+//        xxn[i] = xxn[i]+x[i]; //new guesses
+//      }
+//      err = (x[0]-xxn[0])*(x[0]-xxn[0]);
+//      relerr = x[0]*x[0];
+//      x[0] = xxn[0];
+//      for(int i = 1; i<m; i++) {
+//        err = err+(x[i]-xxn[i])*(x[i]-xxn[i]);
+//        relerr = relerr+x[i]*x[i];
+//        x[i] = xxn[i];        //copy to go back
+//        //dx[i]=0.5*dx[i];         //could decrease the variation at each iteration
+//      }
+//      //The Levenberg-Marquardt change of Lambda process
+//      rmsd = Veq.evaluate(x);
+//      if(rmsd<rmsd_tmp1) {
+//        //remember better guess and decrease Lambda
+//        Lambda = Lambda/10.;
+//        rmsd_tmp1 = rmsd;
+//        System.arraycopy(x, 0, xtmp1, 0, m);
+//      } else {
+//        //keep previous guess and increase Lambda
+//        System.arraycopy(xtmp1, 0, x, 0, m);
+//        Lambda = 10.*Lambda;
+//      }
+//
+//      err = Math.sqrt(err);   //the error
+//      relerr = err/(relerr+tol);
+//    }
+//    if (err > tol*1.e-6 && relerr > tol*1.e-6) {
+//    	// failed to find fit after max iterations
+//    	return false;
+//    }
+//    check_rmsd(Veq, xtmp, x, m); //check if x is better, else keep old one
+//    return true;
+//  }
+//
+//  void check_rmsd(MultiVarFunction Veq, double[] xtmp, double[] xx, int mx) {
+//    //checks whether xtmp or xx is better, and keep the better one
+//    if(java.lang.Double.isNaN(ArrayLib.sum(xx))) {
+//      rmsd = rmsd_tmp;
+//      System.arraycopy(xtmp, 0, xx, 0, mx);
+//    } else {
+//      rmsd = Veq.evaluate(xx);
+//      if(rmsd<=rmsd_tmp) {
+//        rmsd_tmp = rmsd;
+//        System.arraycopy(xx, 0, xtmp, 0, mx);
+//      } else {
+//        rmsd = rmsd_tmp;
+//        System.arraycopy(xtmp, 0, xx, 0, mx);
+//      }
+//    }
+//  }
+//
+//  public int getIterations() {
+//    return Iterations;
+//  }
+//
 }
 
 /*
