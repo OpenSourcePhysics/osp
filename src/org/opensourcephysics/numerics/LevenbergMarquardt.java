@@ -15,55 +15,66 @@ package org.opensourcephysics.numerics;
  * @author J E Hasbun
  * @version 1.0
  */
-public class LevenbergMarquardt {
-	int Iterations;
-	double[][] H;
-	private double rmsd0;
-	HessianMinimize hessianMinimize = new HessianMinimize();
+public class LevenbergMarquardt extends HessianMinimize {
 
 	/**
 	 *
-	 * @param Veq - the function of m parameters whose minimum is sought
-	 * @param x   - the array containing the guess to the solutions
+	 * @param f - the function of m parameters whose minimum is sought
+	 * @param x0   - the array containing the guess to the solutions and the result from minimization, if successful
 	 * @param max - the maximum iteration number
 	 * @param tol - the tolerance level
 	 *
 	 * @return true if successful
 	 */
-	public boolean minimize(MultiVarFunction Veq, double[] x0, int max, double tol) {
+	@Override
+	public boolean minimize(MultiVarFunction f, double[] x0, int max, double tol) {
 		int m = x0.length;
-		H = new double[m][m];
+		aH = new double[m][m];
+		/**
+		 *  x is the working set
+		 */
 		double[] x = new double[m];
+		/**
+		 *  xPrev remembers current better guess, not necessarily x0
+		 */
 		double[] xPrev = new double[m];
+		/**
+		 * iterative guesses
+		 */
 		double[] xxn = new double[m];
-		double[] d = new double[m];
+		/**
+		 * guessed values
+		 */
+		double[] aD = new double[m];
+		/**
+		 * offset steps
+		 */
 		double[] dx = new double[m];
-		rmsd0 = Veq.evaluate(x0); // remember initial deviation
+		rmsd0 = f.evaluate(x0); // remember initial deviation
 		double rmsd = rmsd0; // remembers current deviation
-		System.arraycopy(x0, 0, x, 0, m); // x is the working set
-		System.arraycopy(x0, 0, xPrev, 0, m); // xPrev remembers current better guess, not necessarily x0
+		System.arraycopy(x0, 0, x, 0, m); 
+		System.arraycopy(x0, 0, xPrev, 0, m); 
 		for (int i = 0; i < m; i++) {
-			dx[i] = (Math.abs(x[i]) + 1.0) / 1e5; // step sizes for the finite differences
+			// step sizes for the finite differences
+			dx[i] = (Math.abs(x[i]) + 1.0) / 1e5; 
 		}
 		double Lambda = 0.001;
 		double err = 9999.;
 		double relerr = 9999.;
 		// Use the Levenberg-Marquardt alogorithm along with the modified Hessian
 		// for an equation of several variables start with a reasonable guess.
-		Iterations = 0;
-		while ((err > tol * 1.e-6) && (relerr > tol * 1.e-6) && (Iterations < max) && (Lambda > 1e-6)) {
-			Iterations++;
+		iterations = 0;
+		while ((err > tol * 1.e-6) && (relerr > tol * 1.e-6) && (iterations < max) && (Lambda > 1e-6)) {
+			iterations++;
 			// The Levenberg-Marquardt trick, adds Lambda to the Hessian diagonals
-			// We find the modified H and D for Veq. Here Lambda is a parameter to be
+			// We find the modified H and D for f. Here Lambda is a parameter to be
 			// changed.
 			// Ref: K. Madsen, H. B. Nielsen, O. Tngleff, Methods for Non-Linear
-			H = hessianMinimize.getHessian(Veq, x, d, dx);
+			aH = getHessian(f, x, aD, dx);
 			for (int i = 0; i < m; i++) {
-				H[i][i] = H[i][i] + Lambda;
+				aH[i][i] = aH[i][i] + Lambda;
 			}
-			LUPDecomposition lu = new LUPDecomposition(H);
-			// use the LUPDecomposition's solve method
-			xxn = lu.solve(d); // the corrections
+			LUPDecomposition.solveHessian(aH, aD, xxn);
 			for (int i = 0; i < m; i++) {
 				xxn[i] = xxn[i] + x[i]; // new guesses
 			}
@@ -77,7 +88,7 @@ public class LevenbergMarquardt {
 				// dx[i]=0.5*dx[i]; //could decrease the variation at each iteration
 			}
 			// The Levenberg-Marquardt change of Lambda process
-			double rmsdTest = Veq.evaluate(x);
+			double rmsdTest = f.evaluate(x);
 			if (rmsdTest < rmsd) {
 				// remember better guess and decrease Lambda
 				Lambda = Lambda / 10.;
@@ -88,7 +99,6 @@ public class LevenbergMarquardt {
 				System.arraycopy(xPrev, 0, x, 0, m);
 				Lambda = 10. * Lambda;
 			}
-
 			err = Math.sqrt(err); // the error
 			relerr = err / (relerr + tol);
 		}
@@ -96,31 +106,8 @@ public class LevenbergMarquardt {
 			// failed to find fit after max iterations
 			return false;
 		}
-		return check_rmsd(Veq, x0, x, m); // check if x is better and update x0 if so
-	}
-
-	/**
-	 * Check for a better rmsd and if so, copy the better values to the starting
-	 * values.
-	 * 
-	 * @param Veq
-	 * @param x0
-	 * @param xTest
-	 * @param mx
-	 * @return true if better
-	 */
-	boolean check_rmsd(MultiVarFunction Veq, double[] x0, double[] xTest, int mx) {
-		// checks whether xtmp or xx is better, and keep the better one
-		double rmsd;
-		if (Double.isNaN(ArrayLib.sum(xTest)) || (rmsd = Veq.evaluate(xTest)) > rmsd0)
-			return false;
-		System.arraycopy(xTest, 0, x0, 0, mx);
-		rmsd0 = rmsd;
-		return true;
-	}
-
-	public int getIterations() {
-		return Iterations;
+		// check if x is better and update x0 if so
+		return check_rmsd(f, x0, x, m); 
 	}
 
 }

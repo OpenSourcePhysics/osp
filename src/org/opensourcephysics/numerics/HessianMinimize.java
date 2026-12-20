@@ -27,44 +27,98 @@
 package org.opensourcephysics.numerics;
 
 /**
- * Class description
- *
+ * The method is similar to the Newton method but for the derivative of a
+ * 
+ * general function. The idea is that to "minimize" a multivariable function
+ * 
+ * f({X}), we need the guess {Xnew}={Xold}+inverse{H}*{D}, so here we find
+ * 
+ * H and D for f. Ref: Computational Physics by P. L. Devries (J. Wiley, 1993)
+ * 
+ * Input:
+ * 
+ * f - the function of m parameters whose minimum is sought
+ * 
+ * x - the parameters
+ * 
+ * dx - the size of the variations used in the derivatives
+ * 
+ * 
+ * 
+ * Uses:
+ * 
+ * H - the square matrix containing the calculated Hessian as a return
+ * 
+ * the Hessian is a square matrix of 2nd order partial derivatives of
+ * 
+ * of Veq with respect to the variables
+ * 
+ * D - the 1st order negative partial derivative of Veq
+ * 
+ * builds the Hessian H - used in a multidimensional newton method
+ * 
+ * the arrays contain:
+ * 
+ * x - the variable parameters of function Veq
+ * 
+ * x - x[1], ..., x[i],..., x[m]
+ * 
+ * xp - x[1], ..., x[i]+dx[i],..., x[m]
+ * 
+ * xm - x[1], ..., x[i]-dx[i],..., x[m]
+ * 
+ * xpp - x[1],..,x[i]+dx[i],..., x[j]+dx[j],..., x[m]
+ * 
+ * xpm - x[1],..,x[i]+dx[i],..., x[j]-dx[j],..., x[m]
+ * 
+ * xmp - x[1],..,x[i]-dx[i],..., x[j]+dx[j],..., x[m]
+ * 
+ * xmm - x[1],..,x[i]-dx[i],..., x[j]-dx[j],..., x[m]
+ * 
+ * Copyright (c) 2026
+ * 
+ * This software is to support the Open Source Physics library
+ * 
+ * http://www.opensourcephysics.org under the terms of the GNU General Public
+ * 
+ * License (GPL) as published by the Free Software Foundation.
+ * 
+ * @author J E Hasbun 2007.
  */
 public class HessianMinimize {
-	int Iterations;
-	double[][] H;
+	int iterations;
+	double[][] aH;
 	double[] xp;
 	double[] xm;
 	double[] xpp;
 	double[] xpm;
 	double[] xmp;
 	double[] xmm;
-	private double rmsd0;
+	protected double rmsd0;
 
-	/*
-	 * Inputs
-	 * 
-	 * Veq - the function of m parameters whose minimum is sought
-	 * 
-	 * x - the array containing the guess to the solutions
-	 * 
-	 * max - the maximum iteration number
-	 * 
-	 * tol - the tolerance level
-	 * 
+	/**
+	 *
+	 * @param f - the function of m parameters whose minimum is sought
+	 * @param x   - the array containing the guess to the solutions
+	 * @param max - the maximum iteration number
+	 * @param tol - the tolerance level
+	 *
+	 * @return true if successful
 	 */
-	public boolean minimize(MultiVarFunction Veq, double[] x0, int max, double tol) {
+	public boolean minimize(MultiVarFunction f, double[] x0, int max, double tol) {
 		int m = x0.length;
 		double[] xxn = new double[m];
-		double[] D = new double[m];
+		double[] aD = new double[m];
 		double[] dx = new double[m];
 		double[] xTest = new double[m];
 		System.arraycopy(x0, 0, xTest, 0, m);
-		rmsd0 = Veq.evaluate(x0);
-		crudeGuess(Veq, xTest); // obtain a crude guess
+		rmsd0 = f.evaluate(x0);
+		crudeGuess(f, xTest); // obtain a crude guess
 		// if xTest is better, it will be copied to x0, and rmsd0 will be updated
-		if (!check_rmsd(Veq, x0, xTest, m))
+		if (!check_rmsd(f, x0, xTest, m)) {
+			//We must reset xTest to the original values 
 			System.arraycopy(x0, 0, xTest, 0, m);			
+		}
 		for (int i = 0; i < m; i++) {
 			dx[i] = (Math.abs(xTest[i]) + 1.0) / 1e5; // step sizes for the finite differences
 		}
@@ -73,12 +127,11 @@ public class HessianMinimize {
 		relerr = 9999.;
 		// Use the Hessian method for an equation of several variables
 		// start with a good guess.
-		Iterations = 0;
-		while ((err > tol * 1.e-6) && (relerr > tol * 1.e-6) && (Iterations < max)) {
-			Iterations++;
-			LUPDecomposition lu = new LUPDecomposition(getHessian(Veq, xTest, D, dx));
+		iterations = 0;
+		while ((err > tol * 1.e-6) && (relerr > tol * 1.e-6) && (iterations < max)) {
+			iterations++;
 			// use the LUPDecomposition's solve method
-			xxn = lu.solve(D); // the corrections
+			LUPDecomposition.solveHessian(getHessian(f, xTest, aD, dx), aD, xxn);
 			for (int i = 0; i < m; i++) {
 				xxn[i] = xxn[i] + xTest[i]; // new guesses
 			}
@@ -94,65 +147,46 @@ public class HessianMinimize {
 			err = Math.sqrt(err); // the error
 			relerr = err / (relerr + tol);
 		}
-		return check_rmsd(Veq, x0, xTest, m);
+		return check_rmsd(f, x0, xTest, m);
 	}
 	
 	/**
 	 * Check for a better rmsd and if so, copy the better values to the starting
 	 * values.
 	 * 
-	 * @param Veq
+	 * @param f
 	 * @param x0
 	 * @param xTest
 	 * @param mx
 	 * @return true if better
 	 */
-	boolean check_rmsd(MultiVarFunction Veq, double[] x0, double[] xTest, int mx) {
+	boolean check_rmsd(MultiVarFunction f, double[] x0, double[] xTest, int mx) {
 		// checks whether xtmp or xx is better, and keep the better one
 		double rmsd;
-		if (Double.isNaN(ArrayLib.sum(xTest)) || (rmsd = Veq.evaluate(xTest)) > rmsd0)
+		if (Double.isNaN(ArrayLib.sum(xTest)) || (rmsd = f.evaluate(xTest)) > rmsd0)
 			return false;
 		System.arraycopy(xTest, 0, x0, 0, mx);
 		rmsd0 = rmsd;
 		return true;
 	}
 
-	private void allocateArrays(int m) {
-		H = new double[m][m];
-		xp = new double[m];
-		xm = new double[m];
-		xpp = new double[m];
-		xpm = new double[m];
-		xmp = new double[m];
-		xmm = new double[m];
-	}
-
-	void crudeGuess(MultiVarFunction Veq, double[] x) {
-		/*
-		 * 
-		 * @Author J E Hasbun 2007.
-		 * 
-		 * This is a crude method to obtain better starting guesses for the
-		 * 
-		 * multiple funtion variable minimization problem. It uses a Naive
-		 * 
-		 * Newton Raphson step for each of the variables.
-		 * 
-		 * Ref: Computational Physics by P. L. Devries (J. Wiley, 1993)
-		 * 
-		 * @Copyright (c) 2026
-		 * 
-		 * This software is to support the Open Source Physics library
-		 * 
-		 * http://www.opensourcephysics.org under the terms of the GNU General Public
-		 * 
-		 * License (GPL) as published by the Free Software Foundation.
-		 * 
-		 */
+	/**
+	 * 
+	 * 
+	 * This is a crude method to obtain better starting guesses for the
+	 * 
+	 * multiple funtion variable minimization problem. It uses a Naive
+	 * 
+	 * Newton Raphson step for each of the variables.
+	 * 
+	 * Ref: Computational Physics by P. L. Devries (J. Wiley, 1993)
+	 * 
+	 */
+	private void crudeGuess(MultiVarFunction f, double[] x) {
 		double sp, s0, sm;
 		int m = x.length; // array size
-		int Nc = 5; // cycles to make
-		double f = 0.35; // moderates the step size to next crude guess
+		int nc = 5; // cycles to make
+		double d = 0.35; // moderates the step size to next crude guess
 		int n = 0; // cycle counter
 		double[] xp = new double[m];
 		double[] xm = new double[m];
@@ -161,7 +195,7 @@ public class HessianMinimize {
 			dx[i] = (Math.abs(x[i]) + 1.0) / 1.e3; // step sizes for the finite derivatives
 		}
 		// Cycle through each parameter Nc times
-		while (n < Nc) {
+		while (n < nc) {
 			n++;
 			for (int i = 0; i < m; i++) {
 				// The SUM will be evaluated with the parameters
@@ -175,11 +209,11 @@ public class HessianMinimize {
 						xm[k] = x[k];
 					}
 				}
-				sp = Veq.evaluate(xp); // Evaluate the sum.
-				s0 = Veq.evaluate(x);
-				sm = Veq.evaluate(xm);
+				sp = f.evaluate(xp); // Evaluate the sum.
+				s0 = f.evaluate(x);
+				sm = f.evaluate(xm);
 				// make the crude Newton-Raphson step next
-				x[i] = x[i] - f * 0.5 * dx[i] * (sp - sm) / (sp - 2.0 * s0 + sm);
+				x[i] = x[i] - d * 0.5 * dx[i] * (sp - sm) / (sp - 2.0 * s0 + sm);
 				// As we move towards a minimum, we should decrease
 				// step size used in calculating the derivative.
 				dx[i] = 0.5 * dx[i];
@@ -187,70 +221,28 @@ public class HessianMinimize {
 		}
 	}
 
-	public int getIterations() {
-		return Iterations;
-	}
-
-	public double[][] getHessian(MultiVarFunction Veq, double[] x, double[] D, double[] dx) {
-		/*
-		 * 
-		 * @Author J E Hasbun 2007.
-		 * 
-		 * Finds the Hessian of a function of several variables
-		 * 
-		 * The method is similar to the Newton method but for the derivative of a
-		 * 
-		 * general function. The idea is that to "minimize" a multivariable function
-		 * 
-		 * Veq({X}), we need the guess {Xnew}={Xold}+inverse{H}*{D}, so here we find
-		 * 
-		 * H and D for Veq. Ref: Computational Physics by P. L. Devries (J. Wiley, 1993)
-		 * 
-		 * Input:
-		 * 
-		 * Veq - the function of m parameters whose minimum is sought
-		 * 
-		 * x - the parameters
-		 * 
-		 * dx - the size of the variations used in the derivatives
-		 * 
-		 * 
-		 * 
-		 * Uses:
-		 * 
-		 * H - the square matrix containing the calculated Hessian as a return
-		 * 
-		 * the Hessian is a square matrix of 2nd order partial derivatives of
-		 * 
-		 * of Veq with respect to the variables
-		 * 
-		 * D - the 1st order negative partial derivative of Veq
-		 * 
-		 * builds the Hessian H - used in a multidimensional newton method
-		 * 
-		 * the arrays contain:
-		 * 
-		 * x - the variable parameters of function Veq
-		 * 
-		 * x - x[1], ..., x[i],..., x[m]
-		 * 
-		 * xp - x[1], ..., x[i]+dx[i],..., x[m]
-		 * 
-		 * xm - x[1], ..., x[i]-dx[i],..., x[m]
-		 * 
-		 * xpp - x[1],..,x[i]+dx[i],..., x[j]+dx[j],..., x[m]
-		 * 
-		 * xpm - x[1],..,x[i]+dx[i],..., x[j]-dx[j],..., x[m]
-		 * 
-		 * xmp - x[1],..,x[i]-dx[i],..., x[j]+dx[j],..., x[m]
-		 * 
-		 * xmm - x[1],..,x[i]-dx[i],..., x[j]-dx[j],..., x[m]
-		 * 
-		 */
+	/**
+	 * 
+	 * Finds the Hessian of a function of several variables
+	 * 
+	 * 
+	 * @param f
+	 * @param x
+	 * @param retD
+	 * @param dx
+	 * @return
+	 */
+	protected double[][] getHessian(MultiVarFunction f, double[] x, double[] retD, double[] dx) {
 		// The Hessian H is calculated by the finite difference method
 		int m = x.length;
 		if ((xp == null) || (xp.length != m)) {
-			allocateArrays(m);
+			aH = new double[m][m];
+			xp = new double[m];
+			xm = new double[m];
+			xpp = new double[m];
+			xpm = new double[m];
+			xmp = new double[m];
+			xmm = new double[m];
 		}
 		// Compute the Hessian:
 		for (int i = 0; i < m; i++) {
@@ -262,7 +254,7 @@ public class HessianMinimize {
 					}
 					xp[i] = x[i] + dx[i]; // change the ith one
 					xm[i] = x[i] - dx[i];
-					H[i][i] = (Veq.evaluate(xp) - 2.0 * Veq.evaluate(x) + Veq.evaluate(xm)) / (dx[i] * dx[i]);
+					aH[i][i] = (f.evaluate(xp) - 2.0 * f.evaluate(x) + f.evaluate(xm)) / (dx[i] * dx[i]);
 				} else {
 					for (int k = 0; k < m; k++) { // reset the x's
 						xpp[k] = x[k];
@@ -278,9 +270,9 @@ public class HessianMinimize {
 					xmp[j] = x[j] + dx[j];
 					xmm[i] = x[i] - dx[i];
 					xmm[j] = x[j] - dx[j];
-					H[i][j] = ((Veq.evaluate(xpp) - Veq.evaluate(xpm)) / (2.0 * dx[j])
-							- (Veq.evaluate(xmp) - Veq.evaluate(xmm)) / (2.0 * dx[j])) / (2.0 * dx[i]);
-					H[j][i] = H[i][j];
+					aH[i][j] = ((f.evaluate(xpp) - f.evaluate(xpm)) / (2.0 * dx[j])
+							- (f.evaluate(xmp) - f.evaluate(xmm)) / (2.0 * dx[j])) / (2.0 * dx[i]);
+					aH[j][i] = aH[i][j];
 				}
 			}
 		}
@@ -292,9 +284,9 @@ public class HessianMinimize {
 			}
 			xp[i] = x[i] + dx[i]; // change the ith one
 			xm[i] = x[i] - dx[i];
-			D[i] = -(Veq.evaluate(xp) - Veq.evaluate(xm)) / (2.0 * dx[i]);
+			retD[i] = -(f.evaluate(xp) - f.evaluate(xm)) / (2.0 * dx[i]);
 		}
-		return H;
+		return aH;
 	}
 
 }

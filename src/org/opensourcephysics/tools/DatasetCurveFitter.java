@@ -343,6 +343,11 @@ public class DatasetCurveFitter extends JPanel {
 		 * passed from the GUI
 		 */
 		final private boolean guiAutoFit;
+		
+		/**
+		 * starting t-value for rmsd calc; usually 0, but 1 if log function and first point is t=0
+		 */
+		private int i0;
 
 		/**
 		 * The only constructor, private to DatasetCurveFitter.java
@@ -711,21 +716,20 @@ public class DatasetCurveFitter extends JPanel {
 			int iterations = 20;
 			hessian.minimize(minFunc, testParams, iterations, tol);
 			// testParams will be better or unchanged
-			// get deviation after minimizing
 			state.setUnfixedParameterValues(testParams);
+			// get deviation after minimizing
 			devSq = getDevSquared(false);
 			if (devSq > devSq0) {
 				// restore parameters and try Levenberg-Marquardt
 				System.arraycopy(params0, 0, testParams, 0, params0.length);
-				devSq = devSq0;
 				boolean better = levmar.minimize(minFunc, testParams, iterations, tol);
 				if (better) {
 					state.setUnfixedParameterValues(testParams);
 					devSq = getDevSquared(false);
 				}
 				if (!better || devSq > devSq0) {
-					devSq = devSq0;
 					state.setUnfixedParameterValues(params0);
+					devSq = devSq0;
 				}
 			}
 			return devSq;
@@ -741,6 +745,7 @@ public class DatasetCurveFitter extends JPanel {
 		 * @return array of parameter values, or null if unable to estimate
 		 */
 		private double[] getScratchParams() {
+			i0 = 0;
 			if (state.getPolynomial() != null)
 				return null;
 			double[] params = state.values;
@@ -867,12 +872,10 @@ public class DatasetCurveFitter extends JPanel {
 					sumy += sortedY[i];
 				}
 				double[][] matrix = new double[][] { { sumSSq, sumST }, { sumST, sumTSq } };
-				LUPDecomposition lupSystem = new LUPDecomposition(matrix);
-				double[][] inverse = lupSystem.inverseMatrixComponents();
-				if (inverse == null)
-					return null;
 				double[] constants = new double[] { sumSy, sumTy };
-				double[] results = lupSystem.solve(constants);
+				double[] results = LUPDecomposition.invertAndSolve(matrix, constants);
+				if (results == null)
+					return null;
 				double a = -results[0] / results[1];
 				double b = -2 / results[1];
 				double sumExp = 0;
@@ -885,12 +888,17 @@ public class DatasetCurveFitter extends JPanel {
 				return params;
 			case FIT_LOG:
 				// A * ln(x) + B
-				if (xmin <= 0)
+				if (xmin < 0)
+					return null;
+				if (sortedX[0] == 0)
+					i0 = 1;
+				else if (xmin == 0)
 					return null;
 				// make array of ln(x), fit linear fit to ln(x) & y data, use fit A and B
 				double[] ln = new double[dataLen];
-				for (int i = 0; i < dataLen; i++) {
-					ln[i] = Math.log(sortedX[i]);
+				for (int i = i0; i < dataLen; i++) {
+					double x = sortedX[i];
+					ln[i] = Math.log(x);
 				}
 				line.fitData(ln, sortedY);
 				params[0] = line.getParameterValue(0);
@@ -1104,7 +1112,7 @@ public class DatasetCurveFitter extends JPanel {
 		private double getDevSquared(boolean doNotify) {
 			fitEvaluatedToNaN = false;
 			double total = 0;
-			for (int i = 0; i < x.length; i++) {
+			for (int i = i0; i < x.length; i++) {
 				double next = state.evaluate(x[i]);
 				if (fit.evaluatedToNaN()) {
 					fitEvaluatedToNaN = true;
@@ -1145,7 +1153,7 @@ public class DatasetCurveFitter extends JPanel {
 				// set the unfixed parameter values of the user function
 				state.setUnfixedParameterValues(params);
 				double sum = 0.0;
-				for (int i = 0; i < x.length; i++) {
+				for (int i = i0; i < x.length; i++) {
 					// evaluate the user function and find deviation
 					double dev = y[i] - state.uf.evaluate(x[i]);
 					// sum the squares of the deviations

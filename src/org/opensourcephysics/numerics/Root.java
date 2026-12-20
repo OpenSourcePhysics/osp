@@ -311,63 +311,65 @@ public class Root {
     return xbest;
   }
 
-  /*
-   *  Inputs
-   *   feqs - the function containing n equations with n unknowns and whose zeros we seek
-   *   xx - the array containing the guess to the solutions
-   *   max - the maximum iteration number
-   *   tol - the tolerance level
-   *   @return double the error
-   */
-  public static double newtonMultivar(VectorFunction feqs, double xx[], int max, double tol) {
-    int Ndim = xx.length;
-    double[] xxn = new double[Ndim];
-    double[] F = new double[Ndim];
-    int Iterations = 0;
-    double err, relerr;
-    err = 9999.;
-    relerr = 9999.;
-    //Use the Newton-Raphson method for systems of equations - employs the Jacobian
-    //Needs a good guess - use one found by a grid method if one is not available
-    while((err>tol*1.e-6)&&(relerr>tol*1.e-6)&&(Iterations<max)) {
-      Iterations++;
-      LUPDecomposition lu = new LUPDecomposition(getJacobian(feqs, Ndim, xx, tol/100.));
-      //use the LUPDecomposition's solve method
-      F = feqs.evaluate(xx, F); //the functions
-      xxn = lu.solve(F);        //the corrections
-      for(int i = 0; i<Ndim; i++) {
-        xxn[i] = xx[i]-xxn[i];  //new guesses
-      }
-      err = (xx[0]-xxn[0])*(xx[0]-xxn[0]);
-      relerr = xx[0]*xx[0];
-      xx[0] = xxn[0];
-      for(int i = 1; i<Ndim; i++) {
-        err = err+(xx[i]-xxn[i])*(xx[i]-xxn[i]);
-        relerr = relerr+xx[i]*xx[i];
-        xx[i] = xxn[i];
-      }
-      err = Math.sqrt(err);
-      relerr = err/(relerr+tol);
-    }
-    return err;
-  }
+	/**
+	 * Inputs
+	 * 
+	 * @param f   - the function containing n equations with n unknowns and whose
+	 *            zeros we seek
+	 * @param x  - the array containing the guess to the solutions, returned adjusted
+	 * @param max - the maximum iteration number
+	 * @param tol - the tolerance level
+	 * @return double the error
+	 */
+	public static double newtonMultivar(VectorFunction f, double x[], int max, double tol) {
+		int ndim = x.length;
+		double[] xxn = new double[ndim];
+		double[] xTest = new double[ndim];
+		int iterations = 0;
+		double err, relerr;
+		err = 9999.;
+		relerr = 9999.;
+		// Use the Newton-Raphson method for systems of equations - employs the Jacobian
+		// Needs a good guess - use one found by a grid method if one is not available
+		while ((err > tol * 1.e-6) && (relerr > tol * 1.e-6) && (iterations < max)) {
+			iterations++;
+			double[][] aH = getJacobian(f, ndim, x, tol / 100.);
+			xTest = f.evaluate(x, xTest); // the functions
+			// use the LUPDecomposition's solve method
+			LUPDecomposition.solveHessian(aH, xTest, xxn);
+			for (int i = 0; i < ndim; i++) {
+				xxn[i] = x[i] - xxn[i]; // new guesses
+			}
+			err = (x[0] - xxn[0]) * (x[0] - xxn[0]);
+			relerr = x[0] * x[0];
+			x[0] = xxn[0];
+			for (int i = 1; i < ndim; i++) {
+				err = err + (x[i] - xxn[i]) * (x[i] - xxn[i]);
+				relerr = relerr + x[i] * x[i];
+				x[i] = xxn[i];
+			}
+			err = Math.sqrt(err);
+			relerr = err / (relerr + tol);
+		}
+		return err;
+	}
 
   /**
  * Computes the Jacobian using a finite difference approximation.
  * Contributed to OSP by J E Hasbun 2007.
  *
- * @param feqs VectorFunction - the function containing n equations
+ * @param f VectorFunction - the function containing n equations
  * @param n int - number of equations
  * @param xx double[] - the variable array at which the Jacobian is calculated
  * @param tol double - the small change to find the derivatives
  * @return double[][]  J - the square matrix containing the Jacobian
  */
-  public static double[][] getJacobian(VectorFunction feqs, int n, double xx[], double tol) {
+  public static double[][] getJacobian(VectorFunction f, int n, double xx[], double tol) {
     //builds the Jacobian
     //xxp, xxm contain the varied parameter values to evaluate the equations on
     //fp, fm comtain the transpose of the function evaluations needed in the Jacobian
     //The Jacobian is calculated by the finite difference method
-    double[][] J = new double[n][n];
+    double[][] aJ = new double[n][n];
     double[][] xxp = new double[n][n];
     double[][] xxm = new double[n][n];
     double[][] fp = new double[n][n];
@@ -382,17 +384,17 @@ public class Root {
       xxm[i][i] = xxm[i][i]-tol;
     }
     for(int i = 0; i<n; i++) {              //f's here are built in transpose form
-      fp[i] = feqs.evaluate(xxp[i], fp[i]); //i=1: f's at x+tol; i=2 f's at y+tol, etc
-      fm[i] = feqs.evaluate(xxm[i], fm[i]); //i=1: f's at x-tol; i=2 f's at y-tol, etc
+      fp[i] = f.evaluate(xxp[i], fp[i]); //i=1: f's at x+tol; i=2 f's at y+tol, etc
+      fm[i] = f.evaluate(xxm[i], fm[i]); //i=1: f's at x-tol; i=2 f's at y-tol, etc
     }
     //Builds the Jacobian by the differences methods
     //becasue the f's above are in transpose form, we swap i, j in the derivative
     for(int i = 0; i<n; i++) {
       for(int j = 0; j<n; j++) {
-        J[i][j] = (fp[j][i]-fm[j][i])/tol/2.; //the derivatives df_i/dx_j
+        aJ[i][j] = (fp[j][i]-fm[j][i])/tol/2.; //the derivatives df_i/dx_j
       }
     }
-    return J;
+    return aJ;
   }
 
   /**

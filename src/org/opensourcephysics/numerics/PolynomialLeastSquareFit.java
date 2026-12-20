@@ -130,21 +130,18 @@ public class PolynomialLeastSquareFit extends Polynomial {
 
   /**
    * Computes the polynomial coefficients.
+   * 
+   * Will set coeficients to null if the matrix cannot be inverted.
+   * 
+   * @return true if successful
    */
   protected boolean computeCoefficients() {
     for (int i = 0; i < systemConstants.length; i++) {
       for (int j = i + 1; j < systemConstants.length; j++) {
         systemMatrix[i][j] = systemMatrix[j][i];
       }
-    }
-    LUPDecomposition lupSystem = new LUPDecomposition(systemMatrix);
-    double[][] components = lupSystem.inverseMatrixComponents();
-    if (components == null) {
-      return false;
-    }
-    LUPDecomposition.symmetrizeComponents(components);
-    coefficients = lupSystem.solve(systemConstants);
-    return true;
+    }    
+    return ((coefficients = LUPDecomposition.invertAndSolve(systemMatrix, systemConstants)) != null);
   }
 
   /**

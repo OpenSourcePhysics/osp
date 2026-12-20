@@ -305,7 +305,6 @@ public class KnownPolynomial extends PolynomialLeastSquareFit implements KnownFu
 		for (int i = 0; i < nParams; i++) {
 			dvals[i].value = coefficients[nParams - 1 - i];
 		}
-//		System.err.println("KP " + Arrays.toString(dvals));
 	}
 
 	@Override
