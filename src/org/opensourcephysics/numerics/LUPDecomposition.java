@@ -87,7 +87,7 @@ public class LUPDecomposition {
 	private double[] forwardSubstitution(double[] c) {
 		for (int i = 0; i < n; i++) {
 			answerForward[i] = c[permutation[i]];
-			for (int j = 0; j <= i - 1; j++) {
+			for (int j = 0; j < i; j++) {
 				answerForward[i] -= rows[i][j] * answerForward[j];
 			}
 		}
