@@ -348,12 +348,6 @@ public class DatasetCurveFitter extends JPanel {
 		final private boolean guiAutoFit;
 
 		/**
-		 * starting t-value for rmsd calc; usually 0, but 1 if log function and first
-		 * point is t=0
-		 */
-		private int i0;
-
-		/**
 		 * The only constructor, private to DatasetCurveFitter.java
 		 * 
 		 * 
@@ -759,7 +753,6 @@ public class DatasetCurveFitter extends JPanel {
 		 * @return array of parameter values, or null if unable to estimate
 		 */
 		private double[] getScratchParams() {
-			i0 = 0;
 			if (state.getPolynomial() != null)
 				return null;
 			double[] params = state.values;
@@ -901,15 +894,11 @@ public class DatasetCurveFitter extends JPanel {
 				return params;
 			case FIT_LOG:
 				// A * ln(x) + B
-				if (xmin < 0)
-					return null;
-				if (sortedX[0] == 0)
-					i0 = 1;
-				else if (xmin == 0)
+				if (xmin <= 0)
 					return null;
 				// make array of ln(x), fit linear fit to ln(x) & y data, use fit A and B
 				double[] ln = new double[dataLen];
-				for (int i = i0; i < dataLen; i++) {
+				for (int i = 0; i < dataLen; i++) {
 					double x = sortedX[i];
 					ln[i] = Math.log(x);
 				}
@@ -1124,7 +1113,7 @@ public class DatasetCurveFitter extends JPanel {
 		private double getDevSquared(boolean doNotify) {
 			fitEvaluatedToNaN = false;
 			double total = 0;
-			for (int i = i0; i < x.length; i++) {
+			for (int i = 0; i < x.length; i++) {
 				double next = state.evaluate(x[i]);
 				if (fit.evaluatedToNaN()) {
 					fitEvaluatedToNaN = true;
@@ -1164,8 +1153,8 @@ public class DatasetCurveFitter extends JPanel {
 			public double evaluate(double[] params) {
 				// set the unfixed parameter values of the user function
 				state.setUnfixedParameterValues(params);
-				double sum = 0.0;
-				for (int i = i0; i < x.length; i++) {
+				double sum = 0;
+				for (int i = 0; i < x.length; i++) {
 					// evaluate the user function and find deviation
 					double dev = y[i] - state.uf.evaluate(x[i]);
 					// sum the squares of the deviations
