@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import javax.swing.AbstractCellEditor;
 import javax.swing.AbstractSpinnerModel;
@@ -238,6 +239,10 @@ public class DatasetCurveFitter extends JPanel {
 
 	}
 
+	private static KnownPolynomial logLine;
+	private static KnownPolynomial powLine;
+	private static KnownPolynomial sinLine;
+
 	/** localFits contains local copies of all fits */
 	private final static ArrayList<KnownFunction> localFits = new ArrayList<KnownFunction>();
 
@@ -308,6 +313,33 @@ public class DatasetCurveFitter extends JPanel {
 	 *
 	 */
 	private static class Fitter {
+
+		private static class FitPoint implements Comparable<FitPoint> {
+
+			public int index;
+			public final double x, y;
+
+			public FitPoint(double x, double y) {
+				this.x = x;
+				this.y = y;
+			}
+
+			@Override
+			public int hashCode() {
+				long bits = java.lang.Double.doubleToLongBits(x);
+				return (((int) bits) ^ ((int) (bits >> 32)));
+			}
+
+			@Override
+			public boolean equals(Object o) {
+				return ((o instanceof FitPoint) && ((FitPoint) o).x == x);
+			}
+
+			@Override
+			public int compareTo(FitPoint o) {
+				return (x < o.x ? -1 : x > o.x ? 1 : 0);
+			}
+		}
 
 		final private static HessianMinimize hessian = new HessianMinimize();
 
@@ -731,7 +763,7 @@ public class DatasetCurveFitter extends JPanel {
 					state.setUnfixedParameterValues(testParams);
 					devSq = getDevSquared(false);
 				}
-				if (!better || devSq/devSq0 > 0.99) {
+				if (!better || devSq / devSq0 > 0.99) {
 					// don't let this go on forever 1% is close enough
 					state.setUnfixedParameterValues(params0);
 					devSq = devSq0;
@@ -752,6 +784,7 @@ public class DatasetCurveFitter extends JPanel {
 		 * @param y
 		 * @return array of parameter values, or null if unable to estimate
 		 */
+		@SuppressWarnings("null")
 		private double[] getScratchParams() {
 			if (state.getPolynomial() != null)
 				return null;
@@ -761,99 +794,139 @@ public class DatasetCurveFitter extends JPanel {
 			// make arrays of sorted data and find min/max
 			double ymax = -Double.MAX_VALUE;
 			double ymin = Double.MAX_VALUE;
-			double[] sortedX = new double[dataLen];
-			double[] sortedY = new double[dataLen];
-			TreeMap<Double, Double> sorted = new TreeMap<Double, Double>();
+			double xmax = -Double.MAX_VALUE;
+			double xmin = Double.MAX_VALUE;
+			Set<FitPoint> set = new TreeSet<FitPoint>();
 			for (int i = 0; i < dataLen; i++) {
-				sorted.put(x[i], y[i]);
+				set.add(new FitPoint(x[i], y[i]));
 			}
-			int index = 0;
-			for (double d : sorted.keySet()) {
-				sortedX[index] = d;
-				index++;
+			int nSorted = set.size();
+			FitPoint[] points = set.toArray(new FitPoint[nSorted]);
+			for (int i = 0; i < nSorted; i++)
+				points[i].index = i;
+			// now sorted size is <= dataLen
+			FitPoint pt0 = points[0];
+			FitPoint pt1 = points[nSorted - 1];
+			xmin = pt0.x;
+			xmax = pt1.x;
+			for (FitPoint pt : points) {
+				double y = pt.y;
+				if (y > ymax)
+					ymax = y;
+				if (y < ymin)
+					ymin = y;
 			}
-			index = 0;
-			for (double d : sorted.values()) {
-				sortedY[index] = d;
-				ymax = Math.max(d, ymax);
-				ymin = Math.min(d, ymin);
-				index++;
-			}
-			double xmax = sortedX[dataLen - 1], xmin = sortedX[0];
-
+			double a, b, c, d, e;
+			FitPoint ptPrev;
 			UserFunction f = state.uf;
-			// line for making linear fits
-			KnownPolynomial line = (KnownPolynomial) gui.getFitFunction(gui.getPolyFitNameOfDegree(1));
-			String exp = f.getExpression("x");
 			String name = f.getName();
+			double[] lnx, lny;
 			switch (name) {
 			case FIT_SIN:
 				// A * sin(B*x + C) + D
 			case FIT_DAMPED:
 				// A * exp(E*x) * sin(B*x + C) + D (without spaces)
 				// set vertical offset D and amplitude A from data range
-				params[0] = (ymax - ymin) / 2; // amplitude A half of range
-				params[3] = (ymin + ymax) / 2; // offset D midway between max and min
-				int crossings = 0;
-				double firstCrossing = Double.MAX_VALUE, lastCrossing = Double.MAX_VALUE;
-				double prevX = Double.MAX_VALUE, prevY = Double.MAX_VALUE;
+				// assuming we have several cycles...
+				a = (ymax - ymin) / 2; // amplitude A half of range
+				d = (ymin + ymax) / 2; // offset D midway between max and min
+
+				int crossingCount = 0;
+				double firstCrossingX = Double.MAX_VALUE, lastCrossingX = Double.MAX_VALUE;
 				// count zero crossings and measure first crossing
 				boolean posSlope = true;
-				for (int i = 0; i < sortedX.length; i++) {
-					double yshifted = sortedY[i] - (params.length > 3 ? params[3] : 0);
-					if (i == 0) {
-						prevX = sortedX[i];
-						prevY = yshifted;
-					}
-					boolean crossed = prevY > 0 ? yshifted <= 0 : yshifted > 0;
-					if (crossed) {
-						crossings++;
-						// save crossing position
-						lastCrossing = sortedX[i] - (yshifted / (yshifted - prevY)) * (sortedX[i] - prevX);
-						if (crossings == 1) {
-							firstCrossing = lastCrossing;
-							posSlope = yshifted > 0;
+				FitPoint ptFirstX = null, ptLastX = null;
+				ptPrev = null;
+				for (int i = 0; i < nSorted; i++) {
+					FitPoint pt = points[i];
+					double y = pt.y;
+					if (i > 0) {
+						boolean crossedZero = (ptPrev.y > d ? (y <= d) : (y > d));
+						if (crossedZero) {
+							crossingCount++;
+							if (ptFirstX == null)
+								ptFirstX = ptPrev;
+							ptLastX = ptPrev;
+							// save crossing position
+							double slope = (y - ptPrev.y) / (pt.x - ptPrev.x);
+							if (slope == 0) {
+								lastCrossingX = (pt.x + ptPrev.x) / 2;
+							} else {
+								lastCrossingX = pt.x - (y - d) / slope;
+							}
+							if (crossingCount == 1) {
+								firstCrossingX = lastCrossingX;
+								posSlope = (y > d);
+							}
 						}
 					}
-					prevX = sortedX[i];
-					prevY = yshifted;
+					ptPrev = pt;
 				}
-				boolean success = firstCrossing != Double.MAX_VALUE;
-
-				if (crossings > 1)
-					params[1] = Math.PI * (crossings - 1) / (lastCrossing - firstCrossing);
-				else {
-					params[1] = Math.PI * Math.max(1, crossings) / (xmax - xmin);
+				boolean success = (firstCrossingX != Double.MAX_VALUE);
+				switch (crossingCount) {
+				case 0:
+				case 1:
+					b = Math.PI * Math.max(1, crossingCount) / (xmax - xmin);
+					break;
+				case 2:
+					// check for half-wave initial slope > 1
+					// 1) get the point between the two zero-points
+					FitPoint ptMax = points[(ptLastX.index + ptFirstX.index) / 2];
+					boolean isMax = (ptMax.y > d);
+					int dIndex = Math.min(ptMax.index - ptFirstX.index, ptFirstX.index);
+					double[] sx = new double[dIndex * 2];
+					double[] sy = new double[dIndex * 2];
+					
+					for (int j = dIndex * 2; --j >= 0; ) {
+						FitPoint p = points[ptFirstX.index - dIndex + j];
+						sx[j] = p.x;
+						sy[j] = p.y;						
+					}
+					if (sinLine == null)
+						sinLine = new KnownPolynomial(new double[2]);
+					sinLine.fitData(sx, sy);
+					double slope = sinLine.getParameterValue(0);
+					slope = Math.abs(slope / a * (xmax - xmin) / Math.PI);
+					if (slope > 2) {
+						a *= 2;
+						b = Math.PI / (xmax - xmin);
+						d = 0;
+						break;
+					}
+					//$FALL-THROUGH$
+				default:
+					b = Math.PI * (crossingCount - 1) / (lastCrossingX - firstCrossingX);
+					break;
 				}
-
-				double phaseToFirstCrossing = success ? params[1] * firstCrossing : 0;
-				params[2] = posSlope ? -phaseToFirstCrossing : Math.PI - phaseToFirstCrossing;
+				double phaseToFirstCrossing = (success ? b * firstCrossingX : 0);
+				c = (posSlope ? 0 : Math.PI) - phaseToFirstCrossing;
+				e = 0;
+				// A * exp(E*x) * sin(B*x + C) + D (without spaces)
+				params[0] = a;
+				params[1] = b;
+				params[2] = c;
+				params[3] = d;
+				if (params.length > 4)
+					params[4] = e;
 				return params;
 			case FIT_EXP:
 				// y = A * exp(B*x) + C
 				// find three x-points equally spaced across range to find vertical offset C
-				double range = (sortedX[dataLen - 1] - sortedX[0]);
-				int mid = (dataLen - 1) / 2;
-				while (sortedX[mid] - sortedX[0] < range / 2 && mid < dataLen - 1)
-					mid++;
-				while (sortedX[mid] - sortedX[0] > range / 2 && mid > 0)
-					mid--;
-				int tail = Math.min(dataLen - 1, 2 * mid);
-				while (sortedX[tail] - sortedX[0] < 2 * (sortedX[mid] - sortedX[0]) && tail < dataLen - 1)
-					tail++;
-				while (sortedX[tail] - sortedX[0] > 2 * (sortedX[mid] - sortedX[0]) && tail > 0)
-					tail--;
-
-				if (exp.contains("+C")) {
-					// set offset
-					params[2] = (sortedY[mid] * sortedY[mid] - sortedY[0] * sortedY[tail])
-							/ (2 * sortedY[mid] - sortedY[0] - sortedY[tail]);
-					// be sure offset doesn't exceed ymin so y - offset > 0 for logs
-					params[2] = Math.min(ymin - (0.001 * range), params[2]);
+				double range = xmax - xmin;
+				double midX = xmin + range / 2;
+				FitPoint ptMid = null;
+				for (FitPoint pt : points) {
+					if (ptMid == null && pt.x >= midX)
+						ptMid = pt;
 				}
-				double offset = params.length > 2 ? params[2] : 0;
-				params[1] = Math.log((sortedY[tail] - offset) / (sortedY[0] - offset)) / (sortedX[tail] - sortedX[0]);
-				params[0] = (sortedY[mid] - offset) / Math.exp(params[1] * sortedX[mid]);
+				// set offset
+				c = (ptMid.y * ptMid.y - pt0.y * pt1.y) / (2 * ptMid.y - pt0.y - pt1.y);
+				// be sure offset doesn't exceed ymin so y - offset > 0 for logs
+				c = Math.min(ymin - (0.001 * range), c);
+				b = Math.log((pt1.y - c) / (pt0.y - c)) / (pt1.x - pt0.x);
+				params[0] = (ptMid.y - c) / Math.exp(b * ptMid.x);
+				params[1] = b;
+				params[2] = c;
 				return params;
 			case FIT_GAUSS:
 				// A * exp(-(x-B)^2 / (2*C^2))
@@ -861,66 +934,70 @@ public class DatasetCurveFitter extends JPanel {
 				// this method described on page 7 in Régressions Et Équations Intégrales
 				// posted online by Jean Jacquelin
 				// https://www.scribd.com/doc/14674814/Regressions-et-equations-integrales
-				double[] S = new double[dataLen];
-				double[] T = new double[dataLen];
+				double[] S = new double[nSorted];
+				double[] T = new double[nSorted];
 				double sumSSq = 0, sumTSq = 0, sumST = 0, sumSy = 0, sumTy = 0;
-				double sumy = sortedY[0];
+				double sumy = points[0].y;
 				S[0] = T[0] = 0;
-				for (int i = 1; i < dataLen; i++) {
-					S[i] = S[i - 1] + 0.5 * (sortedY[i] + sortedY[i - 1]) * (sortedX[i] - sortedX[i - 1]);
-					T[i] = T[i - 1] + 0.5 * (sortedX[i] * sortedY[i] + sortedX[i - 1] * sortedY[i - 1])
-							* (sortedX[i] - sortedX[i - 1]);
-					sumSSq += S[i] * S[i];
-					sumST += S[i] * T[i];
-					sumTSq += T[i] * T[i];
-					sumSy += S[i] * (sortedY[i] - sortedY[0]);
-					sumTy += T[i] * (sortedY[i] - sortedY[0]);
-					sumy += sortedY[i];
+				for (int i = 1; i < nSorted; i++) {
+					S[i] = S[i - 1] + 0.5 * (points[i].y + points[i - 1].y) * (points[i].x - points[i - 1].x);
+					T[i] = T[i - 1] + 0.5 * (points[i].x * points[i].y + points[i - 1].x * points[i - 1].y)
+							* (points[i].x - points[i - 1].x);
+						sumSSq += S[i] * S[i];
+						sumST += S[i] * T[i];
+						sumTSq += T[i] * T[i];
+					sumSy += S[i] * (points[i].y - points[0].y);
+					sumTy += T[i] * (points[i].y - points[0].y);
+					sumy += points[i].y;
 				}
 				double[][] matrix = new double[][] { { sumSSq, sumST }, { sumST, sumTSq } };
 				double[] constants = new double[] { sumSy, sumTy };
 				double[] results = LUPDecomposition.invertAndSolve(matrix, constants);
 				if (results == null)
 					return null;
-				double a = -results[0] / results[1];
-				double b = -2 / results[1];
+				b = -results[0] / results[1];
+				c = -2 / results[1];
 				double sumExp = 0;
-				for (int i = 1; i < dataLen; i++) {
-					sumExp += Math.exp(-((sortedX[i] - a) * (sortedX[i] - a)) / b);
+				for (int i = 1; i < nSorted; i++) {
+					sumExp += Math.exp(-((points[i].x - b) * (points[i].x - b)) / c);
 				}
-				params[0] = sumy / sumExp; // A
-				params[1] = a;
-				params[2] = Math.sqrt(b / 2);
+				a = sumy / sumExp;
+				params[0] = a;
+				params[1] = b;
+				params[2] = Math.sqrt(c / 2);
 				return params;
 			case FIT_LOG:
 				// A * ln(x) + B
 				if (xmin <= 0)
 					return null;
 				// make array of ln(x), fit linear fit to ln(x) & y data, use fit A and B
-				double[] ln = new double[dataLen];
-				for (int i = 0; i < dataLen; i++) {
-					double x = sortedX[i];
-					ln[i] = Math.log(x);
+				lnx = new double[nSorted];
+				lny = new double[nSorted];
+				for (int i = 0; i < nSorted; i++) {
+					lnx[i] = Math.log(points[i].x);
+					lny[i] = points[i].y;
 				}
-				line.fitData(ln, sortedY);
-				params[0] = line.getParameterValue(0);
-				params[1] = line.getParameterValue(1);
+				if (logLine == null)
+					logLine = new KnownPolynomial(new double[2]);
+				logLine.fitData(lnx, lny);
+				params[0] = logLine.getParameterValue(0);
+				params[1] = logLine.getParameterValue(1);
 				return params;
 			case FIT_POWER:
 				// A * x ^ B
 				if (xmin <= 0 || ymin <= 0)
 					return null;
-
-				// make arrays of ln x and ln y, fit line, use fit A and B
-				double[] lnx = new double[dataLen];
-				double[] lny = new double[dataLen];
-				for (int i = 0; i < dataLen; i++) {
-					lnx[i] = Math.log(sortedX[i]);
-					lny[i] = Math.log(sortedY[i]);
+				lnx = new double[nSorted];
+				lny = new double[nSorted];
+				for (int i = 0; i < nSorted; i++) {
+					lnx[i] = Math.log(points[i].x);
+					lny[i] = Math.log(points[i].y);
 				}
-				line.fitData(lnx, lny);
-				params[0] = Math.exp(line.getParameterValue(1));
-				params[1] = line.getParameterValue(0);
+				if (powLine == null)
+					powLine = new KnownPolynomial(new double[2]);
+				powLine.fitData(lnx, lny);
+				params[0] = Math.exp(powLine.getParameterValue(1));
+				params[1] = powLine.getParameterValue(0);
 				return params;
 			}
 			return null;
