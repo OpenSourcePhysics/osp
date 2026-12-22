@@ -308,7 +308,7 @@ public final class Util {
 	 * @return 0 or key frame
 	 */
 	public static int getKeyFrame(BitSet keyFrames, int n) {
-		return Math.max(0, keyFrames.previousSetBit(n + 1));
+		return Math.max(0, keyFrames.previousSetBit(n));
 	}
 
 
