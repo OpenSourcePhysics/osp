@@ -2166,7 +2166,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus,
 				int row, int col) {
 			String val = value.toString();
-			if (col == 0 && (FunctionEditor.this instanceof UserFunctionEditor)) {
+			if (col == 0 && (FunctionEditor.this.functionPanel instanceof FitFunctionPanel)) {
 				val = FitBuilder.localize(val);
 			}
 			setText(val);
