@@ -25,9 +25,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
@@ -50,6 +50,7 @@ import javax.swing.JProgressBar;
 import javax.swing.SwingConstants;
 import javax.swing.filechooser.FileSystemView;
 
+import org.opensourcephysics.controls.XML;
 import org.opensourcephysics.display.DisplayRes;
 import org.opensourcephysics.display.OSPRuntime;
 import org.opensourcephysics.tools.ResourceLoader.Bundle;
@@ -92,11 +93,179 @@ public class JarTool implements Tool, Runnable {
 	private static JFileChooser chooser;
 	private static int overwritePolicy = NO;
 	private static JFrame ownerFrame = null;
-	private static Map<String, Map<String, ZipEntry>> jarContents = new HashMap<String, Map<String, ZipEntry>>(); // added
-																													// by
-																													// D
-																													// Brown
-																													// 2007-10-31
+	private static Map<String, Map<String, ZipEntry>> jarContents = new HashMap<String, Map<String, ZipEntry>>();
+
+	public static class ExportJob {
+
+		/**
+		 * TreeSet guarantees order and uniqueness for the ZIP file.
+		 * 
+		 */
+		private TreeSet<ExportItem> items;
+		public String targetName;
+		public String targetDirectory;
+		public String targetExtension;
+		public String targetVideo;
+		private String zipFilePath;
+
+		private String baseDir;
+		private int baseLen;
+
+		public ExportJob(String targetDirectory, String targetName, String targetExtension, String baseDir) {
+			this.targetDirectory = targetDirectory;
+			this.targetName = targetName;
+			this.targetExtension = targetExtension;
+			if (!baseDir.endsWith(File.separator))
+				baseDir += File.separator;
+			this.baseDir = baseDir;
+			baseLen = baseDir.length();
+			items = new TreeSet<ExportItem>();
+		}
+
+		public ExportJob(ArrayList<File> files, String zipFilePath) {
+			this.zipFilePath = zipFilePath;
+			items = new TreeSet<ExportItem>();
+			if (files.isEmpty())
+				return;
+		    File dir = files.get(0);
+		    baseDir = (dir.isDirectory() ? dir : dir.getParentFile()).getAbsolutePath() + File.separator;
+		    baseLen = baseDir.length();
+		    for (File f: files) {
+		    	add(f);
+		    }
+		}
+
+		/**
+		 * 
+		 * @param file
+		 */
+		public void add(File file) {
+			if (file.isDirectory())
+				return;
+			// only allow relative paths
+			// either remove the base path or remove the path altogether
+			String path = file.getAbsolutePath();
+			path = (path.startsWith(baseDir) ? path.substring(baseLen) : file.getName()).replace('\\', '/');
+			System.out.println(file + " -1> " + path);
+			if (!items.add(new ExportItem(file, path))) {
+				System.err.println("JarTool cannot add identical item " + path + " for " + file);
+			}
+		}
+
+		public void add(File file, String path) {
+			if (file.isDirectory())
+				return;
+			System.out.println(file + " -2> " + path);
+			if (!items.add(new ExportItem(file, path.replace('\\', '/')))) {
+				System.err.println("JarTool cannot add identical item " + path + " for " + file);
+			}
+		}
+
+		public File getZIPTarget() {
+			return new File(zipFilePath == null ? targetDirectory + targetName + "." + targetExtension : zipFilePath);
+		}
+
+		/**
+		 * Compresses a list of files and/or directories into a single JAR or ZIP file.
+		 * All files/dirs must be in the same directory. If the target file exists it
+		 * will be overwritten.
+		 * 
+		 * @param sources ArrayList The list of files or directories to compress
+		 * @param target  File The output file
+		 * @return boolean
+		 */
+		public boolean compress() {
+			if (items.size() == 0)
+				return false;
+			ZipOutputStream output = null;
+			try {
+				File target = getZIPTarget();
+				if (!OSPRuntime.isJS && target.exists()) {
+					target.delete(); // Remove the previous JAR file
+				}
+				output = new ZipOutputStream(new FileOutputStream(target));
+				// Create the compressed file
+				byte[] buffer = new byte[1024]; // Allocate a buffer for reading entry data.
+				for (ExportItem it : items) {
+					if (it.originFile.isDirectory()) {
+						writeDirectory(output, it, buffer);
+					} else {
+						writeFile(output, it.originFile, it.localPath, buffer);
+					}
+				}
+				return true;
+			} catch (Exception exc) {
+				exc.printStackTrace();
+				return false;
+			} finally {
+				if (output != null) {
+					try {
+						output.close();
+					} catch (IOException e) {
+					}
+				}
+
+			}
+		}
+
+		private static void writeDirectory(ZipOutputStream output, ExportItem it, byte[] buffer) throws IOException {
+			ArrayList<File> files = getContents(it.originFile);
+			String baseDir = XML.getDirectoryPath(it.originFile.getAbsolutePath());
+			int baseLen = baseDir.length() + 1;
+			for (File file : files) {
+				if (!file.isDirectory()) {
+					String path = file.getAbsolutePath().substring(baseLen).replace('\\', '/');
+					writeFile(output, file, path, buffer);
+				}
+			}
+		}
+
+		private static void writeFile(ZipOutputStream output, File src, String entryName, byte[] buffer)
+				throws IOException {
+			System.err.println(src + " -> " + entryName);
+			FileInputStream f_in = new FileInputStream(src);
+			output.putNextEntry(new ZipEntry(entryName));
+			int bytesRead;
+			while ((bytesRead = f_in.read(buffer)) != -1) {
+				output.write(buffer, 0, bytesRead);
+			}
+			f_in.close();
+			output.closeEntry();
+		}
+
+	}
+
+	static class ExportItem implements Comparable<ExportItem> {
+		private File originFile;
+		private String localPath;
+
+		public ExportItem(File file, String localPath) {
+			originFile = file;
+			this.localPath = localPath;
+		}
+
+		@Override
+		public int hashCode() {
+			return localPath.hashCode();
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			return (o instanceof ExportItem && ((ExportItem) o).localPath.equals(localPath));
+		}
+
+		@Override
+		public int compareTo(ExportItem o) {
+			return originFile.compareTo(o.originFile);
+		}
+
+		@Override
+		public String toString() {
+			return "[" + localPath + " \t" + originFile + "]";
+		}
+	}
+
+	// 2007-10-31
 
 	/**
 	 * for LaunchBuilder
@@ -298,41 +467,6 @@ public class JarTool implements Tool, Runnable {
 		}
 	}
 
-//  /**
-//   * Appends to an existing compressed file the list of contents provided.
-//   * Works similarly to create(), but uses an existing compressed file
-//   * and respects its manifest (if a JAR file).
-//   * @param sources ArrayList The list of content files to add.
-//   * Each item in the list is a String with the relative name of a
-//   * file or directory under the current parent directory, or of
-//   * a compressed file anywhere in the hard disk.
-//   * @param parent File The parent directory for all relative filenames
-//   * @param target String The name of an existing compressed file, relative
-//   * to the parent directory.
-//   */
-//  private File append(ArrayList<String> sources, File parent, String target) {
-//    OverwriteValue policy = new OverwriteValue(overwritePolicy);
-//    overwritePolicy = NO;
-//    if(sources.size()<=0) {
-//      return null;
-//    }
-//    try {
-//      File targetFile = new File(parent, target);
-//      if(!targetFile.exists()) {
-//        String[] message = new String[] {res.getString("JarTool.JarNotCreated"), res.getString("JarTool.FileDoesntExist")+" "+target}; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-//        JOptionPane.showMessageDialog((JFrame) null, message, res.getString("JarTool.Error"), JOptionPane.WARNING_MESSAGE); //$NON-NLS-1$
-//        return null;
-//      }
-//      if(!sources.contains(target)) {
-//        sources.add(0, target);
-//      }
-//      return compressList(sources, parent, targetFile, getManifest(targetFile), policy, ownerFrame);
-//    } catch(Exception exception) {
-//      exception.printStackTrace();
-//      return null;
-//    }
-//  }
-
 	/**
 	 * From LaunchBuilder save jar
 	 * 
@@ -369,22 +503,6 @@ public class JarTool implements Tool, Runnable {
 		}
 	}
 
-//  /**
-//   * Gets the Manifest of an existing JAR file
-//   * @param file File the jar file from which to obtain the manifest
-//   * @return Manifest the manifest found, null if failed.
-//   */
-//  static private Manifest getManifest(File file) {
-//    try {
-//      JarFile jar = new JarFile(file);
-//      Manifest manifest = jar.getManifest();
-//      jar.close();
-//      return manifest;
-//    } catch(Exception exc) {
-//      return null;
-//    } // Do not complain
-//  }
-
 	/**
 	 * From ResourceLoader
 	 * 
@@ -400,39 +518,6 @@ public class JarTool implements Tool, Runnable {
 		return extract0(source, filename, new File(destination));
 	}
 
-//  
-//	static private File extract2(File source, String fileName, File target) {
-//		String targetName = target.toString();
-//		System.out.println("extracting " + fileName + " " + targetName + " from " + source);
-//		int flen = (fileName.endsWith("/") ? fileName.length() : 0);
-//		FileOutputStream fos = null;
-//		try (FileInputStream fis = new FileInputStream(source);
-//				ZipInputStream zis = new ZipInputStream(fis);) {
-//			ZipEntry ze;
-//			while ((ze = zis.getNextEntry()) != null && flen >= 0) {
-//				String name = ze.getName();
-//				if (flen == 0 && name.equals(fileName)) {
-//					flen = -1;
-//					break;
-//				} else if (flen > 0 && name.startsWith(fileName)) {
-//					target = new File(targetName + name.substring(flen));
-//				} else {
-//					continue;
-//				}
-//				File parent = target.getParentFile();
-//				if (parent != null) {
-//					parent.mkdirs();
-//				}
-//				fos = new FileOutputStream(target);
-//				ResourceLoader.getLimitedStreamBytes(zis, ze.getSize(), fos);
-//				fos.close();
-//				System.out.println("extracted " + targetName + " " + target.length());
-//			}
-//		} catch (IOException e2) {
-//		}
-//		return target;
-//	}
-//  
 	/**
 	 * Extracts a given file from a compressed (ZIP, JAR or TRZ) file Extensive
 	 * changes by D Brown 2007-10-31
@@ -446,7 +531,8 @@ public class JarTool implements Tool, Runnable {
 		if ((source.exists() == false) || (filename == null) || (filename.trim().length() < 1) || (target == null)) {
 			return null;
 		}
-		//System.out.println("extracting " + filename + " " + target + " from " + source);
+		// System.out.println("extracting " + filename + " " + target + " from " +
+		// source);
 		boolean isDirectory = filename.endsWith("/"); //$NON-NLS-1$
 		try {
 
@@ -500,173 +586,13 @@ public class JarTool implements Tool, Runnable {
 			}
 			output.close();
 			input.close();
-			//System.out.println("extracted " + target + " " + target.length());
+			// System.out.println("extracted " + target + " " + target.length());
 			return target;
 		} catch (Exception ex) {
 			ex.printStackTrace();
 		}
 		return null;
 	}
-
-//  /**
-//   * 
-//   * BH No references
-//   * 
-//   * Extracts a file using the given class loader
-//   * @param _classLoader ClassLoader The class loader to extract the files from
-//   * @param filename String The path of the file to extract
-//   * @param target File The target file for the extracted file
-//   * @return File The extracted file, null if failed
-//   */
-//  static private File extract(ClassLoader classLoader, String filename, File target) {
-//    if((filename==null)||(filename.trim().length()<=0)||(target==null)) {
-//      return null;
-//    }
-//    try {
-//      URL url = classLoader.getResource(filename);
-//      if(url==null) {
-//        return null;
-//      }
-//      target.getParentFile().mkdirs();
-//      int bytesRead;
-//      byte[] buffer = new byte[1024];
-//      FileOutputStream output = new FileOutputStream(target);
-//      BufferedInputStream input = new BufferedInputStream(url.openStream());
-//      while((bytesRead = input.read(buffer))!=-1) {
-//        output.write(buffer, 0, bytesRead);
-//      }
-//      output.close();
-//      input.close();
-//      return target;
-//    } catch(Exception exc) {
-//      exc.printStackTrace();
-//      return null;
-//    }
-//  }
-
-//	/**
-//   * 
-//   * BH No references
-//   * 
-//	 * Extracts a file using the ResourceLoader utility
-//	 * 
-//	 * @param filename String The path of the file to extract
-//	 * @param target   File The target file for the extracted file
-//	 * @return File The extracted file, null if failed
-//	 */
-//	static public File extract(String filename, File target) {
-//		// System.out.println("Extract filename="+filename); //$NON-NLS-1$
-//		if ((filename == null) || (filename.trim().length() <= 0) || (target == null)) {
-//			return null;
-//		}
-//		try {
-//			InputStream inputStream = null;
-//			if (OSPRuntime.applet != null) {// added by Wolfgang Christian
-//				// URL url=OSPRuntime.applet.getClass().getResource(filename);
-//				// inputStream=url.openStream();
-//				inputStream = OSPRuntime.applet.getClass().getResourceAsStream(filename);
-//			}
-//			if (inputStream == null) { // use resource loader when not an applet
-//				if (ResourceLoader.isHTTP(filename)) {
-//					int n = filename.toLowerCase().indexOf(".zip!/"); //$NON-NLS-1$
-//					if (n == -1)
-//						n = filename.toLowerCase().indexOf(".jar!/"); //$NON-NLS-1$
-//					if (n == -1)
-//						n = filename.toLowerCase().indexOf(".trz!/"); //$NON-NLS-1$
-//					if (n > -1) {
-//						File extracted = ResourceLoader.extractFileFromZIP(filename, target, false, true);
-//						if (extracted != null)
-//							return extracted;
-//					}
-//				} else {
-//					Resource is = ResourceLoader.getResource(filename, false);// BH 2020.11.12 adds false - don't allow zip
-//					inputStream = (is == null ? null : is.openInputStream());
-//				}
-//			}
-//			if (inputStream == null) {
-//				return null;
-//			}
-//			BufferedInputStream input = new BufferedInputStream(inputStream);
-//			target.getParentFile().mkdirs();
-//			int bytesRead;
-//			byte[] buffer = new byte[1024];
-//			FileOutputStream output = new FileOutputStream(target);
-//			while ((bytesRead = input.read(buffer)) != -1) {
-//				output.write(buffer, 0, bytesRead);
-//			}
-//			output.close();
-//			input.close();
-//			return target;
-//		} catch (Exception exc) {
-//			System.err.println("JarTool extract resource error.  Filename=" + filename); //$NON-NLS-1$
-//			exc.printStackTrace();
-//			return null;
-//		}
-//	}
-//
-//  /**
-//   * 
-//   * BH No references
-//   * 
-//   * Extract a list of files (given by their relative names) to the given target directory.
-//   * If files exist, the user will be warned.
-//   * @param source Object Either a compressed java.io.File with the given resources,
-//   * a ClassLoader object which will be used to extract the files, or null, in which case,
-//   * the ResourceLoader will be used.
-//   * @param files AbstractList The list of String with the relative names of the files to extract
-//   * @param targetDirectory File The target directory where to extract the files
-//   * @return boolean
-//   */
-//  static private boolean extract(Object source, java.util.List<?> files, File targetDirectory) {
-//    if(files.size()<=0) {
-//      return true;
-//    }
-//    if(!((source==null)||(source instanceof File)||(source instanceof ClassLoader))) {
-//      String[] message = new String[] {res.getString("JarTool.FileNotExtracted"), res.getString("JarTool.SourceRequirement")+" null, java.io.File, java.lang.ClassLoader."}; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-//      JOptionPane.showMessageDialog((JFrame) null, message, res.getString("JarTool.Error"), JOptionPane.WARNING_MESSAGE); //$NON-NLS-1$
-//      return false;
-//    }
-//    if(!(targetDirectory.exists()&&targetDirectory.isDirectory())) {
-//      String[] message = new String[] {res.getString("JarTool.FileNotExtracted"), res.getString("JarTool.FileDoesntExist")+" "+targetDirectory.getName()}; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-//      JOptionPane.showMessageDialog((JFrame) null, message, res.getString("JarTool.Error"), JOptionPane.WARNING_MESSAGE); //$NON-NLS-1$
-//      return false;
-//    }
-//    int policy = NO;
-//    for(Iterator<?> it = files.iterator(); it.hasNext(); ) {                                                                                                // Copy or uncompress all sources to the temporary directory
-//      String filename = it.next().toString();
-//      File targetFile = new File(targetDirectory, filename);
-//      if(targetFile.exists()) {
-//        switch(policy) {
-//           case NO_TO_ALL :
-//             continue;
-//           case YES_TO_ALL :
-//             break;                                                                                                                                         // will overwrite
-//           default :
-//             switch(policy = confirmOverwrite(filename)) {
-//                case NO_TO_ALL :
-//                case NO :
-//                  continue;
-////                case CANCEL : return false;
-//                default :                                                                                                                                   // Do nothing, i.e., will overwrite the file
-//             }
-//        }
-//      }
-//      File result = null;
-//      if(source==null) {
-//        result = extract(filename, targetFile);                                                                                                             // Use the ResourceLoader
-//      } else if(source instanceof File) {
-//        result = extract0((File) source, filename, targetFile);
-//      } else if(source instanceof ClassLoader) {
-//        result = extract((ClassLoader) source, filename, targetFile);
-//      }
-//      if(result==null) {
-//        String[] message = new String[] {res.getString("JarTool.FileNotExtracted"), filename+" "+res.getString("JarTool.FileNotExtractedFrom")+" "+source}; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
-//        JOptionPane.showMessageDialog((JFrame) null, message, res.getString("JarTool.Error"), JOptionPane.WARNING_MESSAGE); //$NON-NLS-1$
-//        return false;
-//      }
-//    }
-//    return true;
-//  }
 
 	// -----------------------------------
 	// Different public File-based utilities
@@ -734,7 +660,7 @@ public class JarTool implements Tool, Runnable {
 				output = new ZipOutputStream(new FileOutputStream(target));
 			}
 			// Get the list of files
-			java.util.Collection<File> list = getContents(source);
+			ArrayList<File> list = getContents(source);
 			String baseDir = source.getAbsolutePath().replace('\\', '/');
 			if (!baseDir.endsWith("/")) { //$NON-NLS-1$
 				baseDir = baseDir + "/"; //$NON-NLS-1$
@@ -771,92 +697,6 @@ public class JarTool implements Tool, Runnable {
 	}
 
 	/**
-	 * Compresses a list of files and/or directories into a single JAR or ZIP file.
-	 * All files/dirs must be in the same directory. If the target file exists it
-	 * will be overwritten.
-	 * 
-	 * @param sources  ArrayList The list of files or directories to compress
-	 * @param target   File The output file
-	 * @param manifest Manifest The manifest (in case of a JAR file)
-	 * @return boolean
-	 */
-	static public boolean compress(ArrayList<File> sources, File target, Manifest manifest) {
-		if ((sources == null) || (sources.size() == 0)) {
-			return false;
-		}
-		ZipOutputStream output = null;
-		try {
-			if (!OSPRuntime.isJS && target.exists()) {
-				target.delete(); // Remove the previous JAR file
-			}
-			boolean isJar = target.getName().toLowerCase().endsWith(".jar"); //$NON-NLS-1$
-			if (isJar) {
-				if (manifest != null) {
-					output = new JarOutputStream(new FileOutputStream(target), manifest);
-				} else {
-					output = new JarOutputStream(new FileOutputStream(target));
-				}
-			} else {
-				output = new ZipOutputStream(new FileOutputStream(target));
-			}
-			// Recall all files must have the same parent dir
-			String baseDir = sources.get(0).getParentFile().getAbsolutePath().replace('\\', '/');
-			if (!baseDir.endsWith("/")) { //$NON-NLS-1$
-				baseDir = baseDir + "/"; //$NON-NLS-1$
-			}
-			int baseDirLength = baseDir.length();
-			// Get the list of files
-			ArrayList<File> list = new ArrayList<File>();
-			for (Iterator<File> it = sources.iterator(); it.hasNext();) {
-				File fileOrDir = it.next();
-				if (isJar && (manifest != null) && fileOrDir.getName().equals("META-INF")) { //$NON-NLS-1$
-					continue; // Ignore any existing META-INF directory
-				}
-				if (fileOrDir.isDirectory()) {
-					list.addAll(getContents(fileOrDir));
-				} else {
-					list.add(fileOrDir);
-				}
-			}
-			// Create the compressed file
-			byte[] buffer = new byte[1024]; // Allocate a buffer for reading entry data.
-			int bytesRead;
-			for (int i = 0, n = list.size(); i < n; i++) {
-				File file = list.get(i);
-				FileInputStream f_in = new FileInputStream(file);
-				// Read the entry and make it relative
-				String filename = file.getAbsolutePath().replace('\\', '/');
-				if (filename.startsWith(baseDir)) {
-					filename = filename.substring(baseDirLength);
-				}
-				// Write the entry to the new compressed file.
-				if (isJar) {
-					output.putNextEntry(new JarEntry(filename));
-				} else {
-					output.putNextEntry(new ZipEntry(filename));
-				}
-				while ((bytesRead = f_in.read(buffer)) != -1) {
-					output.write(buffer, 0, bytesRead);
-				}
-				f_in.close();
-				output.closeEntry();
-			}
-			return true;
-		} catch (Exception exc) {
-			exc.printStackTrace();
-			return false;
-		} finally {
-			if (output != null) {
-				try {
-					output.close();
-				} catch (IOException e) {
-				}
-			}
-
-		}
-	}
-
-	/**
 	 * Completely removes a directory (without warning!)
 	 * 
 	 * @param directory File The directory to delete
@@ -874,11 +714,11 @@ public class JarTool implements Tool, Runnable {
 	 * @param directory File
 	 * @return ArrayList
 	 */
-	static public java.util.Collection<File> getContents(File directory) {
+	static public ArrayList<File> getContents(File directory) {
 		if (directory.exists() && directory.isDirectory()) {
 			return recursiveGetDirectory(directory, FileSystemView.getFileSystemView());
 		}
-		return new HashSet<File>();
+		return new ArrayList<File>();
 	}
 
 	/**
@@ -1038,8 +878,8 @@ public class JarTool implements Tool, Runnable {
 						case NO_TO_ALL:
 						case NO:
 							continue;
-//                  case CANCEL : return false;
 						default: // Do nothing, i.e., will overwrite the file
+							break;
 						}
 					}
 				}
@@ -1304,9 +1144,9 @@ public class JarTool implements Tool, Runnable {
 	 * @param directory File
 	 * @param fsView    FileSystemView
 	 */
-	static private java.util.Collection<File> recursiveGetDirectory(File directory, FileSystemView fsView) {
+	static private ArrayList<File> recursiveGetDirectory(File directory, FileSystemView fsView) {
 		File files[] = fsView.getFiles(directory, false);
-		java.util.Collection<File> list = new ArrayList<File>();
+		ArrayList<File> list = new ArrayList<File>();
 		for (int i = 0; i < files.length; i++) {
 			if (files[i].isDirectory()) {
 				list.addAll(recursiveGetDirectory(files[i], fsView));
@@ -1381,6 +1221,10 @@ public class JarTool implements Tool, Runnable {
 			progressLabel.setText(_process);
 		}
 
+	}
+
+	public static boolean compress(ArrayList<File> files, String zipFilePath) {
+		return new ExportJob(files, zipFilePath).compress();
 	}
 
 } // End of class

@@ -586,8 +586,7 @@ public double[] inverse(double[] point) throws UnsupportedOperationException {
     
  
   private void calcInverse() {
-    LUPDecomposition lupd = new LUPDecomposition(matrix);
-    inverseMatrix = lupd.inverseMatrixComponents();
+	    inverseMatrix = LUPDecomposition.invert(matrix);
   }
 
   public static XML.ObjectLoader getLoader() {

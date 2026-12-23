@@ -2852,14 +2852,24 @@ public class ResourceLoader {
 			if (ret == null && fallbackBundleName != null)
 				return getBundle(fallbackBundleName, Locale.ENGLISH).getString(key);
 			if (ret == null) {
-				String cname = (res == null ? props : res).getClass().getName();				
-				String msg = "Can't find resource for bundle " + cname + ", key " + key;
-				MissingResourceException e = new MissingResourceException(msg, cname,
-						key);
-				e.printStackTrace(System.err);
-				throw e;
+				throwMissing(key);
 			}
 			return ret;
+		}
+
+		private Set<String> missingBundles;
+		
+		private void throwMissing(String key) {
+			String cname = (res == null ? props : res).getClass().getName();
+			String msg = "Can't find resource for bundle " + cname + ", key " + key;
+			MissingResourceException e = new MissingResourceException(msg, cname, key);
+			if (missingBundles == null)
+				missingBundles = new HashSet<>();
+			if (!missingBundles.contains(msg)) {
+				missingBundles.add(msg);
+				e.printStackTrace(System.err);
+			}
+			throw e;
 		}
 
 	}
