@@ -808,7 +808,7 @@ public class VideoIO {
 		} 
 		try {
 			VideoReader vr = new VideoReader(path);
-//			List<Map<String, Object>> contents = vr.getContents(false);
+			vr.getContents(false); // Parse the file before querying its codec.
 			codec = (vr.getCodec() == null? "unknown": vr.getCodec());
 		} catch (IOException e) {
 		}
