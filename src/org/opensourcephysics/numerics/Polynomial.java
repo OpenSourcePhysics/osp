@@ -7,8 +7,6 @@
 
 package org.opensourcephysics.numerics;
 
-import java.util.Arrays;
-
 /**
  * Polynomial implements a mathematical polynomial:
  * 

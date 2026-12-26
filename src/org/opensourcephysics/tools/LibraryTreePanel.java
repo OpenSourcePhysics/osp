@@ -2547,6 +2547,7 @@ class LibraryTreePanel extends JPanel {
 			}
 		};
 
+		@Override
 		public String toString() {
 			return "[HTMLPane " + index + " " + getName().substring(getName().lastIndexOf("/")+1) + "]";			
 		}

@@ -42,7 +42,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 //import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
@@ -809,7 +808,7 @@ public class VideoIO {
 		} 
 		try {
 			VideoReader vr = new VideoReader(path);
-			List<Map<String, Object>> contents = vr.getContents(false);
+//			List<Map<String, Object>> contents = vr.getContents(false);
 			codec = (vr.getCodec() == null? "unknown": vr.getCodec());
 		} catch (IOException e) {
 		}
@@ -1251,7 +1250,7 @@ private static String fixVideoPath(String path) {
 		if (videoFileFilter.accept(file, true)) { // load video
 			ArrayList<VideoType> types = getVideoTypes(false);
 			Video video = null;
-			String error = null;
+//			String error = null;
 			for (int i = 0; i < types.size(); i++) {
 				VideoType type = types.get(i);
 				if (type.accepts(file)) {

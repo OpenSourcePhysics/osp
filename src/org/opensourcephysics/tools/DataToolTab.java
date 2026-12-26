@@ -3111,6 +3111,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 	Timer fitTimer;
 
+	@SuppressWarnings("unused")
 	private ActionListener fitTimerAction = new ActionListener() {
 
 		@Override
@@ -3126,6 +3127,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		}
 	};
 
+	@SuppressWarnings("unused")
 	private static final int fitDelayMS = (OSPRuntime.isJS ? 250 : 2000);
 
 	void refreshFit() {

@@ -1170,7 +1170,7 @@ class ConsoleFormatter extends SimpleFormatter {
    * @return String
    */
 		@Override
-  public String format(LogRecord record) {
+  public synchronized String format(LogRecord record) {
     String message = formatMessage(record);
 			if ((record.getLevel().intValue() == ConsoleLevel.OUT_CONSOLE.intValue())
 					|| (record.getLevel().intValue() == ConsoleLevel.ERR_CONSOLE.intValue())) {

@@ -9,7 +9,6 @@ package org.opensourcephysics.tools;
 
 import java.awt.Font;
 import java.net.MalformedURLException;
-import java.net.URL;
 import java.nio.charset.Charset;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;

@@ -37,7 +37,6 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
-import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 
 import javax.swing.BorderFactory;
@@ -375,82 +374,82 @@ public class BarrelPincushionFilter extends Filter {
 //        set sourceY = halfHeight + theta * newY * zoom
 //
 //        set color of pixel (x, y) to color of source image pixel at (sourceX, sourceY)
-	private static Point2D getSourcePoint(Point2D p, double halfW, double halfH, double a, double zoom){
-		 
-//	input:
-//    a is floating point >= 0.  0 = no change, high numbers equal stronger correction.
-//    zoom as floating point >= 1.  (1 = no change in zoom)
-//
-//  algorithm:
-//
-//    if strength = 0 then strength = 0.00001
-		if (a == 0)
-			a = 0.00001;
-//    set correctionRadius = squareroot(imageWidth ^ 2 + imageHeight ^ 2) / strength
-		double correctionR = Math.sqrt(halfW*halfW + halfH*halfH) / a;
-		double newX = p.getX() - halfW;
-		double newY = p.getY() - halfH;
-		double d = Math.sqrt(newX*newX + newY*newY);
-		double r = d / correctionR;
-		
-		double theta = 1;
-		if (r > 0)
-			theta = Math.atan(r) / r;
-		else if (r < 0)
-			theta = r / Math.atan(r);
-		System.out.println("pig theta "+theta+"     r "+r);
-		
-		double x = halfW + theta*newX*zoom;
-		double y = halfH + theta*newY*zoom;
-//
-//    for each pixel (x,y) in destinationImage		
-//        set newX = x - halfWidth
-//        set newY = y - halfHeight
-//
-//        set distance = squareroot(newX ^ 2 + newY ^ 2)
-//        set r = distance / correctionRadius
-//        
-//        if r = 0 then
-//            set theta = 1
-//        else
-//            set theta = arctangent(r) / r
-//
-//        set sourceX = halfWidth + theta * newX * zoom
-//        set sourceY = halfHeight + theta * newY * zoom
-		
-//
-//        set color of pixel (x, y) to color of source image pixel at (sourceX, sourceY)
-		return new Point2D.Double(x, y);
-	 
-	}
-	
-	// pig try this?
-	private static Point2D getTransformedPoint(Point2D p, double w, double h, double a, boolean inverse){
-	 
-		double aY, aX;
-		 
-		aY = aX = 0;
-		double thetaW = Math.PI;
-		double thetaH = thetaW * h / w;
-		 
-		double angX = thetaW * p.getX() / w;
-		double caX = 2 * a * (h/2 - p.getY()) / h;
-		 
-		double angY = thetaH * p.getY() / h;
-		double caY = 2 * a * (w/2 - p.getX()) / w;
-		 
-		if (inverse) {
-		  double iAng = Math.PI * -1 * 0.5;
-		  aX = (caX * Math.sin(iAng));
-		  aY = (caY * Math.sin(iAng));
-		}
-		 
-		double pX = p.getX() + aY + caY * Math.sin(angY);
-		double pY = p.getY() + aX + caX * Math.sin(angX);
-		 
-		return new Point2D.Double(pX, pY);
-	 
-	}
+//	private static Point2D getSourcePoint(Point2D p, double halfW, double halfH, double a, double zoom){
+//		 
+////	input:
+////    a is floating point >= 0.  0 = no change, high numbers equal stronger correction.
+////    zoom as floating point >= 1.  (1 = no change in zoom)
+////
+////  algorithm:
+////
+////    if strength = 0 then strength = 0.00001
+//		if (a == 0)
+//			a = 0.00001;
+////    set correctionRadius = squareroot(imageWidth ^ 2 + imageHeight ^ 2) / strength
+//		double correctionR = Math.sqrt(halfW*halfW + halfH*halfH) / a;
+//		double newX = p.getX() - halfW;
+//		double newY = p.getY() - halfH;
+//		double d = Math.sqrt(newX*newX + newY*newY);
+//		double r = d / correctionR;
+//		
+//		double theta = 1;
+//		if (r > 0)
+//			theta = Math.atan(r) / r;
+//		else if (r < 0)
+//			theta = r / Math.atan(r);
+//		System.out.println("pig theta "+theta+"     r "+r);
+//		
+//		double x = halfW + theta*newX*zoom;
+//		double y = halfH + theta*newY*zoom;
+////
+////    for each pixel (x,y) in destinationImage		
+////        set newX = x - halfWidth
+////        set newY = y - halfHeight
+////
+////        set distance = squareroot(newX ^ 2 + newY ^ 2)
+////        set r = distance / correctionRadius
+////        
+////        if r = 0 then
+////            set theta = 1
+////        else
+////            set theta = arctangent(r) / r
+////
+////        set sourceX = halfWidth + theta * newX * zoom
+////        set sourceY = halfHeight + theta * newY * zoom
+//		
+////
+////        set color of pixel (x, y) to color of source image pixel at (sourceX, sourceY)
+//		return new Point2D.Double(x, y);
+//	 
+//	}
+//	
+//	// pig try this?
+//	private static Point2D getTransformedPoint(Point2D p, double w, double h, double a, boolean inverse){
+//	 
+//		double aY, aX;
+//		 
+//		aY = aX = 0;
+//		double thetaW = Math.PI;
+//		double thetaH = thetaW * h / w;
+//		 
+//		double angX = thetaW * p.getX() / w;
+//		double caX = 2 * a * (h/2 - p.getY()) / h;
+//		 
+//		double angY = thetaH * p.getY() / h;
+//		double caY = 2 * a * (w/2 - p.getX()) / w;
+//		 
+//		if (inverse) {
+//		  double iAng = Math.PI * -1 * 0.5;
+//		  aX = (caX * Math.sin(iAng));
+//		  aY = (caY * Math.sin(iAng));
+//		}
+//		 
+//		double pX = p.getX() + aY + caY * Math.sin(angY);
+//		double pY = p.getY() + aX + caX * Math.sin(angX);
+//		 
+//		return new Point2D.Double(pX, pY);
+//	 
+//	}
 
 	
 	/**

@@ -2317,6 +2317,7 @@ public class ResourceLoader {
 	 * 
 	 * @author hansonr
 	 */
+	@SuppressWarnings("resource")
 	private static URL findInJarPath(String launchJarPath, String fileName) {
 		try {
 			// create new zip loader

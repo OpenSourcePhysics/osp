@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import javax.swing.JApplet;
 import javax.swing.JButton;
-import javax.swing.JFrame;
 import javax.swing.WindowConstants;
 import org.opensourcephysics.controls.MainFrame;
 import org.opensourcephysics.controls.MessageFrame;

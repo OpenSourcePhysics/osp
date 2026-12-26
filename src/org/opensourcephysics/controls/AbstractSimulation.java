@@ -113,7 +113,7 @@ public SimControl getControl() {
    */
   @Deprecated
 @Override
-public void startAnimation() {
+public synchronized void startAnimation() {
     if(showStepsPerDisplay) {
       stepsPerDisplay = control.getInt("steps per display"); //$NON-NLS-1$
     }
@@ -146,7 +146,7 @@ final public void startSimulation() {
    */
   @Deprecated
 @Override
-public void stopAnimation() {
+public synchronized void stopAnimation() {
     super.stopAnimation();
     stopRunning();
     stop();

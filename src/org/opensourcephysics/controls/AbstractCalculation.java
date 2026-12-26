@@ -10,7 +10,6 @@ import java.awt.Dimension;
 import javax.swing.JFrame;
 import java.text.DecimalFormat;
 import java.util.Collection;
-import javax.swing.JFrame;
 import org.opensourcephysics.display.OSPFrame;
 
 /**

@@ -30,7 +30,8 @@ public final class ParsedMultiVarFunction implements MultiVarFunction {
    *
    * @return true if result was converted from NaN to zero
    */
-  public boolean evaluatedToNaN() {
+  @Override
+	public boolean evaluatedToNaN() {
   	return !isNull && myFunction instanceof SuryonoParser && ((SuryonoParser)myFunction).evaluatedToNaN();
   }
 

@@ -7,7 +7,6 @@
 
 package org.opensourcephysics.tools;
 
-import java.util.Arrays;
 import java.util.BitSet;
 
 import org.opensourcephysics.numerics.MultiVarFunction;

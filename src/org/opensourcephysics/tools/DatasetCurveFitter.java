@@ -872,7 +872,7 @@ public class DatasetCurveFitter extends JPanel {
 					// check for half-wave initial slope > 1
 					// 1) get the point between the two zero-points
 					FitPoint ptMax = points[(ptLastX.index + ptFirstX.index) / 2];
-					boolean isMax = (ptMax.y > d);
+//					boolean isMax = (ptMax.y > d);
 					int dIndex = Math.min(ptMax.index - ptFirstX.index, ptFirstX.index);
 					double[] sx = new double[dIndex * 2];
 					double[] sy = new double[dIndex * 2];

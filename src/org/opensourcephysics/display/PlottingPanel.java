@@ -123,6 +123,7 @@ public class PlottingPanel extends InteractivePanel {
 	/**
 	 * Override to specify a different kind of axes.
 	 */
+	@SuppressWarnings("unused")
 	protected void initAxes() {
 		new CartesianInteractive(this); // constructor calls setAxes(_axes) below
 	}
