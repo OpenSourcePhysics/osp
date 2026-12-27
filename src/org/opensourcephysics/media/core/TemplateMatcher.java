@@ -34,12 +34,11 @@ import java.awt.image.DataBufferInt;
 import java.util.BitSet;
 import java.util.TreeMap;
 
-import org.opensourcephysics.tools.KnownPolynomial;
-
 /**
  * A class to find the best match of a template image in a target image. The
- * match location is estimated to sub-pixel accuracy by assuming the
- * distribution of match scores near a peak is Gaussian.
+ * match location is estimated to sub-pixel accuracy using a closed-form 2D
+ * quadratic fit on the 3x3 neighborhood (with 1D parabolic fallback on borders
+ * and linear searches).
  *
  * @author Douglas Brown
  * @version 1.0
@@ -55,29 +54,33 @@ public class TemplateMatcher {
 	private int[] pixels, templateR, templateG, templateB;
 	private boolean[] isPixelTransparent;
 	private int[] targetPixels;
+	private int[] activeOffset;
+	private int[] activeR;
+	private int[] activeG;
+	private int[] activeB;
+	private int cachedActiveWTest = -1;
+	private int cachedTemplateLen = -1;
+	private final double[] widthBuf = new double[1];
+	private final double[] quadResult = new double[3]; // [dx, dy, peakWidth]
 	private int wTemplate, hTemplate; // width and height of the template image
 	private int wTarget, hTarget; // width and height of the target image
 	private int wTest, hTest; // width and height of the tested image (in search rect)
 	private double largeNumber = 1.0E20; // bigger than any expected difference
-	private double[] xValues = new double[3]; // used for parabolic fit
-	private double[] yValues = new double[3]; // used for parabolic fit
 	private double peakHeight, peakWidth; // peak height and width of most recent match
 	private int trimLeft, trimTop;
 	private int[] alphas = new int[2]; // most recent alphas {input, original}
 	private int index; // for AutoTracker--not used internally
-	private KnownPolynomial parabola; // for parabolic fit
 
 	/**
 	 * Constructs a TemplateMatcher object. If a mask shape is specified, then only
 	 * pixels that are entirely inside the mask are included in the template.
-	 * 
+	 *
 	 * @param image     the image to match
 	 * @param maskShape a shape to define inside pixels (may be null)
 	 */
 	public TemplateMatcher(BufferedImage image, Shape maskShape) {
 		mask = maskShape;
 		setTemplate(image);
-		parabola = new KnownPolynomial(new double[3]);
 	}
 
 	/**
@@ -98,18 +101,18 @@ public class TemplateMatcher {
 		// set up rgb and transparency arrays for fast matching
 		for (int i = pixels.length; --i >= 0;) {
 			int val = pixels[i];
-			templateR[i] = getRed(val); // red
-			templateG[i] = getGreen(val); // green
-			templateB[i] = getBlue(val); // blue
-			isPixelTransparent[i] = getAlpha(val) == 0; // alpha
+			templateR[i] = getRed(val);
+			templateG[i] = getGreen(val);
+			templateB[i] = getBlue(val);
+			isPixelTransparent[i] = getAlpha(val) == 0;
 		}
+		invalidateActiveTemplate();
 	}
 
 	/**
 	 * Gets the working image pixels used to generate the template.
 	 *
-	 * @param pixels int[] of pixels. If null, it will be created
-	 * @return the filled pixels array
+	 * @return the working pixels array
 	 */
 	public int[] getWorkingPixels() {
 		return getPixels(working);
@@ -132,8 +135,8 @@ public class TemplateMatcher {
 	 * Builds the template from an input image. The input image dimensions must
 	 * match the original. The input and original are overlaid onto the working
 	 * image, from which the template is generated. Pixels that fall outside the
-	 * mask are ignored in the f template.
-	 * 
+	 * mask are ignored in the template.
+	 *
 	 * @param image         the input image
 	 * @param alphaInput    the opacity with which the input image is overlaid
 	 *                      (0-255)
@@ -158,20 +161,22 @@ public class TemplateMatcher {
 		BufferedImage input = ensureType(image, w, h, BufferedImage.TYPE_INT_ARGB);
 		// create working image if needed
 		working = ensureType(working, w, h, BufferedImage.TYPE_INT_ARGB);
-		
-		// set alpha of input and draw onto working
-		
+
+		// set alpha of input and original and draw onto working
 		Graphics2D gWorking = working.createGraphics();
-		alphaInput = Math.max(0, Math.min(255, alphaInput));
-		if (alphaInput > 0) { // overlay only if not transparent
-			gWorking.setComposite(getComposite(alphaInput));
-			gWorking.drawImage(input, 0, 0, null);
-		}
-		// set alpha of original and draw onto working
-		alphaOriginal = Math.max(0, Math.min(255, alphaOriginal));
-		if (alphaOriginal > 0) { // overlay only if not transparent
-			gWorking.setComposite(getComposite(alphaOriginal));
-			gWorking.drawImage(original, 0, 0, null);
+		try {
+			alphaInput = Math.max(0, Math.min(255, alphaInput));
+			if (alphaInput > 0) {
+				gWorking.setComposite(getComposite(alphaInput));
+				gWorking.drawImage(input, 0, 0, null);
+			}
+			alphaOriginal = Math.max(0, Math.min(255, alphaOriginal));
+			if (alphaOriginal > 0) {
+				gWorking.setComposite(getComposite(alphaOriginal));
+				gWorking.drawImage(original, 0, 0, null);
+			}
+		} finally {
+			gWorking.dispose();
 		}
 
 		pixels = getWorkingPixels();
@@ -204,7 +209,15 @@ public class TemplateMatcher {
 		}
 		// trim transparent edges from template
 		BitSet bsOpaque = getOpaqueBS(pixels, wTemplate, hTemplate);
-		trimTop = bsOpaque.nextSetBit(0) / wTemplate;
+		int firstOpaque = bsOpaque.nextSetBit(0);
+		if (firstOpaque < 0) {
+			trimTop = 0;
+			trimLeft = 0;
+			System.arraycopy(pixels, 0, getPixels(template), 0, nPixels);
+			invalidateActiveTemplate();
+			return template;
+		}
+		trimTop = firstOpaque / wTemplate;
 		int trimBottom = hTemplate - 1 - (bsOpaque.length() - 1) / wTemplate;
 		int trimRight = trimLeft = 0;
 		// left edge
@@ -238,9 +251,10 @@ public class TemplateMatcher {
 			templateB = new int[len];
 			isPixelTransparent = new boolean[len];
 			template = new BufferedImage(wTemplate, hTemplate, BufferedImage.TYPE_INT_ARGB);
-			transferPixels(pixels, trimLeft, trimTop, w0, getPixels(template), wTemplate);
+			transferPixels(pixels, trimLeft, trimTop, w0, getPixels(template), wTemplate, hTemplate);
 			pixels = new int[len];
 		}
+		invalidateActiveTemplate();
 		return template;
 	}
 
@@ -305,38 +319,48 @@ public class TemplateMatcher {
 	 * 4. If the PH exceeds the "Automark" setting, the match is deemed to be a good
 	 * one (i.e., significantly better than average).
 	 * 
-	 * 5. For sub-pixel accuracy, fit a parabola to the RGBSqD of the
-	 * best match and its immediate vertical and horizontal neighbors.
+	 * 5. For sub-pixel accuracy, fit a 9-point parabola to the RGBSqD of the best
+	 * match and its immediate neighbors.
 	 * 
 	 * 6. The final best match (sub-pixel) is the position of the minimum of the
 	 * polynomial fit.
 	 * 
-	 * 7. The curvature of the parabolic fit is used to explicitly estimate
-	 * the uncertainty of the fit. If uncertainty > 1 pixel then the peak height is
-	 * divided by that uncertainty. This assures that very wide fits are not treated as
-	 * good fits.
+	 * 7. The curvature of the parabolic fit is used to explicitly estimate the
+	 * uncertainty of the fit. If uncertainty > 1 pixel then the peak height is
+	 * divided by that uncertainty. This assures that very wide fits are not treated
+	 * as good fits.
 	 *
 	 * @param target     the image to search
 	 * @param searchRect the rectangle to search within the target image
-	 * @param searchPts  optional [x, y] points to search within the rectangle (may be null)
-	 * @param theta 		 angle of the line, ignored if searchPts is null
-	 * @return the optimized template location at which the best match, if any, is found
+	 * @param searchPts  optional [x, y] points to search within the rectangle (may
+	 *                   be null)
+	 * @param x0         x-coordinate of a point on the search line (kept for API
+	 *                   compatibility)
+	 * @param y0         y-coordinate of a point on the search line (kept for API
+	 *                   compatibility)
+	 * @param theta      angle of the line, ignored if searchPts is null
+	 * @return the optimized template location at which the best match, if any, is
+	 *         found
 	 */
-	public TPoint getMatchLocation(BufferedImage target, Rectangle searchRect, int[][] searchPts,
-			double x0, double y0, double theta) {
-		boolean isLinear = searchPts!=null;
+	@SuppressWarnings("null")
+	public TPoint getMatchLocation(BufferedImage target, Rectangle searchRect, int[][] searchPts, double x0, double y0,
+			double theta) {
+		boolean isLinear = searchPts != null;
 		wTarget = target.getWidth();
 		hTarget = target.getHeight();
+
 		// determine insets needed to accommodate template
 		int left = wTemplate / 2;
 		int top = hTemplate / 2;
 		int right = left + (wTemplate % 2);
 		int bottom = top + (hTemplate % 2);
-		// trim search rectangle if necessary
-		int sx = searchRect.x = Math.max(left, Math.min(wTarget - right, searchRect.x));
-		int sy = searchRect.y = Math.max(top, Math.min(hTarget - bottom, searchRect.y));
-		int sw = searchRect.width = Math.min(wTarget - sx - right, searchRect.width);
-		int sh = searchRect.height = Math.min(hTarget - sy - bottom, searchRect.height);
+
+		// clamp search bounds locally without mutating caller's searchRect
+
+		int sx = Math.max(left, Math.min(wTarget - right, searchRect.x));
+		int sy = Math.max(top, Math.min(hTarget - bottom, searchRect.y));
+		int sw = Math.min(wTarget - sx - right, searchRect.width);
+		int sh = Math.min(hTarget - sy - bottom, searchRect.height);
 		if (sw <= 0 || sh <= 0) {
 			peakHeight = Double.NaN;
 			peakWidth = Double.NaN;
@@ -349,111 +373,140 @@ public class TemplateMatcher {
 		int yMax = Math.min(hTarget, sy + sh + bottom);
 		wTest = xMax - xMin;
 		hTest = yMax - yMin;
-		target = ensureType(target, wTarget, hTarget, BufferedImage.TYPE_INT_RGB);
-		targetPixels = new int[wTest * hTest];
-		transferPixels(getPixels(target), xMin, yMin, wTarget, targetPixels, wTest);
-		if (searchPts == null) {
-			searchPts = new int[sw * sh][2];
-			int index = 0;
-			for (int x = 0; x < sw; x++) { // BH this was <=, but then we are checking past the edge
-				for (int y = 0; y < sh; y++) { // BH same here.
-					searchPts[index][0] = x;
-					searchPts[index][1] = y;
-					index++;
-				}
-			}			
+		int testLen = wTest * hTest;
+		if (targetPixels == null || targetPixels.length < testLen) {
+			targetPixels = new int[testLen];
 		}
-		
+		if (target.getType() != BufferedImage.TYPE_INT_RGB && target.getType() != BufferedImage.TYPE_INT_ARGB) {
+			target = ensureType(target, wTarget, hTarget, BufferedImage.TYPE_INT_RGB);
+		}
+		transferPixels(getPixels(target), xMin, yMin, wTarget, targetPixels, wTest, hTest);
+		if (cachedActiveWTest != wTest || cachedTemplateLen != wTemplate * hTemplate) {
+			buildActiveTemplate(wTest);
+		}
 		// find the point with the minimum difference squared
-		double minDiffSq = largeNumber; // larger than typical differences
+		double minDiffSq = largeNumber;
 		int matchIndex = -1;
-		double avgDiffSq = 0;
+		int xMatch = -1;
+		int yMatch = -1;
+		double avgDiffSq = 0.0;
 		int n = 0;
-		for (int i = 0; i < searchPts.length; i++) {
-			if (searchPts[i][0] >= sw || searchPts[i][1] >= sh || searchPts[i][0] < 0 || searchPts[i][1] < 0)
-				continue;
-			
-			double diffSq = getRGBDiffSquaredAtTestPoint(searchPts[i][0], searchPts[i][1]);
-			avgDiffSq += diffSq;
-			n++;
-			if (diffSq < minDiffSq) {
-				minDiffSq = diffSq;
-				matchIndex = i;
+		if (isLinear) {
+			for (int i = 0; i < searchPts.length; i++) {
+				int px = searchPts[i][0];
+				int py = searchPts[i][1];
+				if (px < 0 || px >= sw || py < 0 || py >= sh) {
+					continue;
+				}
+				double diffSq = getRGBDiffSquaredAtTestPoint(px, py);
+				if (Double.isNaN(diffSq)) {
+					continue;
+				}
+				avgDiffSq += diffSq;
+				n++;
+				if (diffSq < minDiffSq) {
+					minDiffSq = diffSq;
+					matchIndex = i;
+					xMatch = px;
+					yMatch = py;
+				}
 			}
+		} else {
+			for (int x = 0; x < sw; x++) {
+				for (int y = 0; y < sh; y++) {
+					double diffSq = getRGBDiffSquaredAtTestPoint(x, y);
+					if (Double.isNaN(diffSq)) {
+						continue;
+					}
+					avgDiffSq += diffSq;
+					n++;
+					if (diffSq < minDiffSq) {
+						minDiffSq = diffSq;
+						xMatch = x;
+						yMatch = y;
+					}
+				}
+			}
+		}
+		if (n == 0 || xMatch < 0) {
+			peakHeight = Double.NaN;
+			peakWidth = Double.NaN;
+			return null;
 		}
 		avgDiffSq /= n;
-		peakHeight = avgDiffSq / minDiffSq - 1;
+		if (minDiffSq > 0.0) {
+			peakHeight = avgDiffSq / minDiffSq - 1.0;
+		} else if (avgDiffSq > 0.0) {
+			peakHeight = Double.POSITIVE_INFINITY;
+		} else {
+			peakHeight = 0.0;
+		}
 		peakWidth = Double.NaN;
-		int xMatch = searchPts[matchIndex][0];
-		int yMatch = searchPts[matchIndex][1];
-		double dx = 0, dy = 0;
-		
-		if (!Double.isInfinite(peakHeight)) {
-			// match is not exact so fit a parabola to diffs
-			double[] pixels = new double[] {-1, 0, 1};
-			if (isLinear && matchIndex>0 && matchIndex<searchPts.length-1) {
-				// fill data arrays
-				int x = searchPts[matchIndex - 1][0];
-				int y = searchPts[matchIndex - 1][1];
-				xValues[0] = getRGBDiffSquaredAtTestPoint(x, y);
-				xValues[1] = minDiffSq;
-				x = searchPts[matchIndex + 1][0];
-				y = searchPts[matchIndex + 1][1];
-				xValues[2] = getRGBDiffSquaredAtTestPoint(x, y);
-
-				// fit parabola
-				parabola.fitData(pixels, xValues);
-				double[] c = parabola.getCoefficients();		
-				double dl = -c[1] / (2 * c[2]); // -b/2a
-				peakWidth = Math.sqrt(2*c[0]/c[2]); // 2c/a
-
-				dx = dl*Math.cos(theta);
-				dy = dl*Math.sin(theta);				
-			}
-			else {
-				// fill data arrays
-				xValues[1] = yValues[1] = minDiffSq;
-				for (int i = -1; i < 2; i++) {
-					if (i == 0)
-						continue;
-					double diffSq = getRGBDiffSquaredAtTestPoint(xMatch + i, yMatch);
-					xValues[i + 1] = diffSq;
-					diffSq = getRGBDiffSquaredAtTestPoint(xMatch, yMatch + i);
-					yValues[i + 1] = diffSq;
+		double dx = 0.0;
+		double dy = 0.0;
+		if (peakHeight > 0.0 && !Double.isInfinite(peakHeight)) {
+			if (isLinear && matchIndex > 0 && matchIndex < searchPts.length - 1) {
+				int xPrev = searchPts[matchIndex - 1][0];
+				int yPrev = searchPts[matchIndex - 1][1];
+				int xNext = searchPts[matchIndex + 1][0];
+				int yNext = searchPts[matchIndex + 1][1];
+				double vMinus = getRGBDiffSquaredAtTestPoint(xPrev, yPrev);
+				double vPlus = getRGBDiffSquaredAtTestPoint(xNext, yNext);
+				if (!Double.isNaN(vMinus) && !Double.isNaN(vPlus)) {
+					double dl = fitParabolaOffset(vMinus, minDiffSq, vPlus, widthBuf);
+					double stepScale = 0.5 * Math.hypot(xNext - xPrev, yNext - yPrev);
+					peakWidth = widthBuf[0];
+					dx = dl * stepScale * Math.cos(theta);
+					dy = dl * stepScale * Math.sin(theta);
 				}
-				// fit parabola
-				
-				parabola.fitData(pixels, xValues);
-				double[] c = parabola.getCoefficients();		
-				dx = -c[1] / (2 * c[2]); // -b/2a
-				peakWidth = Math.sqrt(2*c[0]/c[2]); // 2c/a
-				
-				parabola.fitData(pixels, yValues);
-				c = parabola.getCoefficients();		
-				dy = -c[1] / (2 * c[2]); // -b/2a
-				peakWidth = 0.5 * (peakWidth + Math.sqrt(2 * c[0] / c[2]));
-				
-				if (Double.isNaN(dx))
-					dx = 0;
-				if (Double.isNaN(dy))
-					dy = 0;
+			} else if (xMatch > 0 && xMatch < sw - 1 && yMatch > 0 && yMatch < sh - 1) {
+				if (fitQuadratic2D(xMatch, yMatch, minDiffSq, quadResult)) {
+					dx = quadResult[0];
+					dy = quadResult[1];
+					peakWidth = quadResult[2];
+				}
+			} else {
+				int validAxes = 0;
+				double widthSum = 0.0;
+				if (xMatch > 0 && xMatch < sw - 1) {
+					double vMinus = getRGBDiffSquaredAtTestPoint(xMatch - 1, yMatch);
+					double vPlus = getRGBDiffSquaredAtTestPoint(xMatch + 1, yMatch);
+					if (!Double.isNaN(vMinus) && !Double.isNaN(vPlus)) {
+						dx = fitParabolaOffset(vMinus, minDiffSq, vPlus, widthBuf);
+						if (!Double.isNaN(widthBuf[0])) {
+							widthSum += widthBuf[0];
+							validAxes++;
+						}
+					}
+				}
+				if (yMatch > 0 && yMatch < sh - 1) {
+					double vMinus = getRGBDiffSquaredAtTestPoint(xMatch, yMatch - 1);
+					double vPlus = getRGBDiffSquaredAtTestPoint(xMatch, yMatch + 1);
+					if (!Double.isNaN(vMinus) && !Double.isNaN(vPlus)) {
+						dy = fitParabolaOffset(vMinus, minDiffSq, vPlus, widthBuf);
+						if (!Double.isNaN(widthBuf[0])) {
+							widthSum += widthBuf[0];
+							validAxes++;
+						}
+					}
+				}
+				if (validAxes > 0) {
+					peakWidth = widthSum / validAxes;
+				}
 			}
 		}
-		
-		if (!Double.isNaN(peakWidth) && peakWidth > 1) {
+		if (!Double.isNaN(peakWidth) && peakWidth > 1.0) {
 			peakHeight /= peakWidth;
 		}
-
 		xMatch += sx - left - trimLeft;
 		yMatch += sy - top - trimTop;
 		refreshMatchImage(target, xMatch, yMatch);
-		TPoint p = new TPoint(xMatch + dx, yMatch + dy);
-		return p;
+		return new TPoint(xMatch + dx, yMatch + dy);
 	}
 
 	/**
 	 * Gets the most recent match image.
-	 * 
+	 *
 	 * @return the best match image
 	 */
 	public BufferedImage getMatchImage() {
@@ -461,49 +514,28 @@ public class TemplateMatcher {
 	}
 
 	/**
-	 * Returns the width and height of the peak for the most recent match. The peak
-	 * height is the ratio meanSqPixelDiff/matchSqPixelDiff. The peak width is the
-	 * mean of the vertical and horizontal Gaussian fit widths. This data can be
-	 * used to determine whether a match is acceptable. A peak height greater than 5
-	 * is a reasonable standard for acceptability.
-	 * 
-	 * Special cases:
-	 * 
-	 * 1. If the match is perfect, then the height is infinite and the width NaN.
-	 * 
-	 * 2. If the searchRect fell outside the target image, then no match was
-	 * possible and both the width and height are NaN.
-	 * 
-	 * 3. If there were no points to search along the 1D x-axis path, then the
-	 * height is NaN and the width is negative.
-	 * 
-	 * 4. If the Gaussian fit optimization was not successful (either horizontally
-	 * or vertically) then the height is finite and the width is NaN.
+	 * Returns the width and height of the peak for the most recent match.
 	 *
-	 * @return double[2] {mean Gaussian width, height}
+	 * @return double[2] {mean fit width, height}
 	 */
 	public double[] getMatchWidthAndHeight() {
 		return new double[] { peakWidth, peakHeight };
 	}
 
 	/**
-	 * Method to get the color value
-	 * 
+	 * Method to get the color value.
+	 *
 	 * @param a    0-255 alpha
 	 * @param argb current color value
 	 * @return the integer value
 	 */
 	public static int getValue(int a, int argb) {
-		return argb & 0xFFFFFF | (a << 24);
-//		int r = getRed(argb);
-//		int g = getGreen(argb);
-//		int b = getBlue(argb);
-//		return getValue(a, r, g, b);
+		return (argb & 0xFFFFFF) | (a << 24);
 	}
 
 	/**
-	 * Method to get the color value
-	 * 
+	 * Method to get the color value.
+	 *
 	 * @param a 0-255 alpha
 	 * @param r 0-255 red
 	 * @param g 0-255 green
@@ -515,50 +547,159 @@ public class TemplateMatcher {
 	}
 
 	/**
-	 * Method to get the alpha component from a color value
-	 * 
+	 * Method to get the alpha component from a color value.
+	 *
 	 * @param value the color value
 	 * @return 0-255 alpha component
 	 */
 	public static int getAlpha(int value) {
-		int alpha = (value >> 24) & 0xff;
-		return alpha;
+		return (value >> 24) & 0xff;
 	}
 
 	/**
-	 * Method to get the red component from a color value
-	 * 
+	 * Method to get the red component from a color value.
+	 *
 	 * @param value the color value
 	 * @return 0-255 red component
 	 */
 	public static int getRed(int value) {
-		int red = (value >> 16) & 0xff;
-		return red;
+		return (value >> 16) & 0xff;
 	}
 
 	/**
-	 * Method to get the green component from a color value
-	 * 
+	 * Method to get the green component from a color value.
+	 *
 	 * @param value the color value
 	 * @return 0-255 green component
 	 */
 	public static int getGreen(int value) {
-		int green = (value >> 8) & 0xff;
-		return green;
+		return (value >> 8) & 0xff;
 	}
 
 	/**
-	 * Method to get the blue component from a color value
-	 * 
+	 * Method to get the blue component from a color value.
+	 *
 	 * @param value the color value
 	 * @return 0-255 blue component
 	 */
 	public static int getBlue(int value) {
-		int blue = value & 0xff;
-		return blue;
+		return value & 0xff;
 	}
 
 //_____________________________ private methods _______________________
+	/**
+	 * Builds compact opaque-pixel lookup arrays for the given test-image row
+	 * stride.
+	 */
+	private void buildActiveTemplate(int stride) {
+		int total = wTemplate * hTemplate;
+		int count = 0;
+		for (int tpt = 0; tpt < total; tpt++) {
+			if (!isPixelTransparent[tpt]) {
+				count++;
+			}
+		}
+		if (activeOffset == null || activeOffset.length != count) {
+			activeOffset = new int[count];
+			activeR = new int[count];
+			activeG = new int[count];
+			activeB = new int[count];
+		}
+		int k = 0;
+		for (int j = 0, tpt = 0; j < hTemplate; j++) {
+			int rowOff = j * stride;
+			for (int i = 0; i < wTemplate; i++, tpt++) {
+				if (!isPixelTransparent[tpt]) {
+					activeOffset[k] = rowOff + i;
+					activeR[k] = templateR[tpt];
+					activeG[k] = templateG[tpt];
+					activeB[k] = templateB[tpt];
+					k++;
+				}
+			}
+		}
+		cachedActiveWTest = stride;
+		cachedTemplateLen = total;
+	}
+
+	/**
+	 * Invalidates cached opaque-pixel offsets after template changes.
+	 */
+	private void invalidateActiveTemplate() {
+		cachedActiveWTest = -1;
+		cachedTemplateLen = -1;
+	}
+
+	/**
+	 * Closed-form 3-point parabola fit at {-1, 0, +1}. Returns offset clamped to
+	 * [-1, 1] and writes width to widthOut[0].
+	 */
+	private static double fitParabolaOffset(double vMinus, double vZero, double vPlus, double[] widthOut) {
+		double denom = vMinus - 2.0 * vZero + vPlus;
+		if (denom <= 1e-12) {
+			widthOut[0] = Double.NaN;
+			return 0.0;
+		}
+		double delta = 0.5 * (vMinus - vPlus) / denom;
+		delta = Math.max(-1.0, Math.min(1.0, delta));
+		widthOut[0] = (vZero >= 0.0) ? 2.0 * Math.sqrt(vZero / denom) : Double.NaN;
+		return delta;
+	}
+
+	/**
+	 * Closed-form least-squares 2D quadratic fit on the 3x3 neighborhood around
+	 * (xMatch, yMatch). Writes [dx, dy, peakWidth] into out[0..2].
+	 */
+	private boolean fitQuadratic2D(int xMatch, int yMatch, double f00, double[] out) {
+		double fmm = getRGBDiffSquaredAtTestPoint(xMatch - 1, yMatch - 1);
+		double f0m = getRGBDiffSquaredAtTestPoint(xMatch, yMatch - 1);
+		double fpm = getRGBDiffSquaredAtTestPoint(xMatch + 1, yMatch - 1);
+		double fm0 = getRGBDiffSquaredAtTestPoint(xMatch - 1, yMatch);
+		double fp0 = getRGBDiffSquaredAtTestPoint(xMatch + 1, yMatch);
+		double fmp = getRGBDiffSquaredAtTestPoint(xMatch - 1, yMatch + 1);
+		double f0p = getRGBDiffSquaredAtTestPoint(xMatch, yMatch + 1);
+		double fpp = getRGBDiffSquaredAtTestPoint(xMatch + 1, yMatch + 1);
+		if (Double.isNaN(fmm) || Double.isNaN(f0m) || Double.isNaN(fpm) || Double.isNaN(fm0) || Double.isNaN(fp0)
+				|| Double.isNaN(fmp) || Double.isNaN(f0p) || Double.isNaN(fpp)) {
+			out[0] = 0.0;
+			out[1] = 0.0;
+			out[2] = Double.NaN;
+			return false;
+		}
+		double edges = fm0 + fp0 + f0m + f0p;
+		double corners = fmm + fpm + fmp + fpp;
+		double c0 = (5.0 * f00 + 2.0 * edges - corners) / 9.0;
+		double cx = ((fpm - fmm) + (fp0 - fm0) + (fpp - fmp)) / 6.0;
+		double cy = ((fmp - fmm) + (f0p - f0m) + (fpp - fpm)) / 6.0;
+		double cxx = ((fmm - 2.0 * f0m + fpm) + (fm0 - 2.0 * f00 + fp0) + (fmp - 2.0 * f0p + fpp)) / 6.0;
+		double cyy = ((fmm - 2.0 * fm0 + fmp) + (f0m - 2.0 * f00 + f0p) + (fpm - 2.0 * fp0 + fpp)) / 6.0;
+		double cxy = (fmm - fpm - fmp + fpp) * 0.25;
+		double hxx = 2.0 * cxx;
+		double hyy = 2.0 * cyy;
+		double det = hxx * hyy - cxy * cxy;
+		if (hxx <= 1e-12 || det <= 1e-12) {
+			out[0] = 0.0;
+			out[1] = 0.0;
+			out[2] = Double.NaN;
+			return false;
+		}
+		double dx = (-hyy * cx + cxy * cy) / det;
+		double dy = (cxy * cx - hxx * cy) / det;
+		out[0] = Math.max(-1.0, Math.min(1.0, dx));
+		out[1] = Math.max(-1.0, Math.min(1.0, dy));
+// Principal-axis eigenvalues of the 2x2 Hessian H = [[2cxx, cxy], [cxy, 2cyy]]
+		double halfTrace = 0.5 * (hxx + hyy);
+		double halfDiff = 0.5 * (hxx - hyy);
+		double radius = Math.hypot(halfDiff, cxy);
+		double lambda1 = halfTrace + radius;
+		double lambda2 = halfTrace - radius;
+		if (c0 >= 0.0 && lambda1 > 1e-12 && lambda2 > 1e-12) {
+			out[2] = Math.sqrt(c0 / lambda1) + Math.sqrt(c0 / lambda2);
+		} else {
+			out[2] = Double.NaN;
+		}
+		return true;
+	}
 
 	/**
 	 * Refreshes the match image.
@@ -572,39 +713,28 @@ public class TemplateMatcher {
 			match = new BufferedImage(wTemplate, hTemplate, BufferedImage.TYPE_INT_ARGB);
 		}
 		int[] matchPixels = getPixels(match);
-		transferPixels(getPixels(target), x + trimLeft, y + trimTop, wTarget, matchPixels, wTemplate);
+		transferPixels(getPixels(target), x + trimLeft, y + trimTop, wTarget, matchPixels, wTemplate, hTemplate);
 		for (int i = matchPixels.length; --i >= 0;) {
 			matchPixels[i] = getValue(isPixelTransparent[i] ? 0 : 255, matchPixels[i]);
 		}
 	}
 
 	/**
-	 * Gets the total RGB difference squared between the template and test pixels
-	 * at a specified test point. The test point is the point on the test image
-	 * where the top left corner of the template is located.
-	 * 
+	 * Gets the total RGB difference squared between the template and test pixels at
+	 * a specified test point. The test point is the point on the test image where
+	 * the top left corner of the template is located.
+	 *
 	 * @param x the test point x-component
 	 * @param y the test point y-component
 	 */
 	private double getRGBDiffSquaredAtTestPoint(int x, int y) {
-		// for each pixel in template, get difference from corresponding test pixel
-		// return sum of these differences
-		double diff = 0;
-		int xyoff = y * wTest + x;
-		// last point on target is the first point plus the target width times one less
-		// than the number of lines in the template plus the width of the template.
-		int pmax = xyoff + (hTemplate - 1) * wTest + wTemplate;
-		if (xyoff < 0 || pmax >= targetPixels.length)
+		if (x < 0 || y < 0 || x + wTemplate > wTest || y + hTemplate > hTest) {
 			return Double.NaN;
-		for (int j = 0, tpt = 0, targetIndex = xyoff, dw = wTest - wTemplate; j < hTemplate; j++, targetIndex += dw) {
-			for (int i = 0; i < wTemplate; i++, tpt++, targetIndex++) {
-				if (targetIndex >= targetPixels.length)
-					return Double.NaN; // may occur when doing Gaussian fit
-				if (!isPixelTransparent[tpt]) { // include only non-transparent pixels
-					int pixel = targetPixels[targetIndex];
-					diff += getRGBDiffSquared(pixel, templateR[tpt], templateG[tpt], templateB[tpt]);
-				}
-			}
+		}
+		int xyoff = y * wTest + x;
+		long diff = 0L;
+		for (int k = 0, len = activeOffset.length; k < len; k++) {
+			diff += getRGBDiffSquared(targetPixels[xyoff + activeOffset[k]], activeR[k], activeG[k], activeB[k]);
 		}
 		return diff;
 	}
@@ -612,13 +742,13 @@ public class TemplateMatcher {
 	/**
 	 * Gets an array of points [x, y] that lie within pixels in a rectangle and
 	 * along a line.
-	 * 
+	 *
 	 * @param searchRect the rectangle
 	 * @param x0         the x-component of a point on the line
 	 * @param y0         the y-component of a point on the line
 	 * @param theta      the angle of the line
 	 * @param lineSpread ignored, not yet implemented
-	 * @return array of search points [x, y] 
+	 * @return array of search points [x, y]
 	 */
 	public int[][] getSearchPoints(Rectangle searchRect, double x0, double y0, double theta, int lineSpread) {
 		int sx = searchRect.x;
@@ -626,7 +756,6 @@ public class TemplateMatcher {
 		int sh = searchRect.height;
 		int sw = searchRect.width;
 		double slope = -Math.tan(theta);
-		// create line to search along
 		Line2D.Double line = new Line2D.Double();
 		if (Math.abs(slope) > LARGE_NUMBER) { // vertical axis
 			line.setLine(x0, y0, x0, y0 + 1);
@@ -636,56 +765,45 @@ public class TemplateMatcher {
 			line.setLine(x0, y0, x0 + 1, y0 + slope);
 		}
 		double[] uxy = new double[3];
-		// create intersection points (to set line ends)
 		double[] p1 = new double[2];
 		double[] p2 = new double[] { Double.NaN, Double.NaN };
 		double[] p = p1;
-//		Point2D.Double p1 = new Point2D.Double();
-//		Point2D.Double p2 = new Point2D.Double(Double.NaN, Double.NaN);
-//		Point2D.Double p = p1;
 		if (getDistanceAndPointAtX(line, sx, uxy)) {
 			p[0] = uxy[1];
-			p[1] = uxy[2];// .setLocation(uxy[1], uxy[2]);
+			p[1] = uxy[2];
 			if (p[1] >= sy && p[1] <= sy + sh) {
-				// line end is left edge
-				// first found is p1, set for p2
 				p = p2;
 			}
 		}
 		if (getDistanceAndPointAtX(line, sx + sw, uxy)) {
 			p[0] = uxy[1];
-			p[1] = uxy[2];// .setLocation(uxy[1], uxy[2]);
+			p[1] = uxy[2];
 			if (p[1] >= sy && p[1] <= sy + sh) {
 				if (p == p1) {
-					// nothing was found in the first round, above
-					// line end is right edge
 					p = p2;
 				} else {
 					p = null;
 				}
 			}
 		}
-		// p now could be p1 (none found) or p2 (one found) or null (both found)
 		if (p != null) {
 			if (getDistanceAndPointAtY(line, sy, uxy)) {
 				p[0] = uxy[1];
-				p[1] = uxy[2];// .setLocation(uxy[1], uxy[2]);
+				p[1] = uxy[2];
 				if (p[0] >= sx && p[0] <= sx + sw) {
-					// line end is top edge
 					if (p == p1) {
 						p = p2;
-					} else if (p1[0] != p2[0] || p1[1] != p2[1]) { // !p1.equals(p2)
-						p = null; // p1 and p2 are now both defined.
+					} else if (p1[0] != p2[0] || p1[1] != p2[1]) {
+						p = null;
 					}
 				}
 			}
 			if (p == p2) {
 				if (getDistanceAndPointAtY(line, sy + sh, uxy)) {
 					p[0] = uxy[1];
-					p[1] = uxy[2];// .setLocation(uxy[1], uxy[2]);
+					p[1] = uxy[2];
 					if (p[0] >= sx && p[0] <= sx + sw) {
-						// line end is bottom edge
-						if (p == p2 && (p1[0] != p2[0] || p1[1] != p2[1])) { // !p1.equals(p2))
+						if (p == p2 && (p1[0] != p2[0] || p1[1] != p2[1])) {
 							p = null;
 						}
 					}
@@ -694,19 +812,15 @@ public class TemplateMatcher {
 		}
 		if (p != null)
 			return null;
-		// if both line ends have been found, use line to find pixels to search
-		// set line ends to intersections
 		if (p1[0] <= p2[0]) {
 			line.setLine(p1[0], p1[1], p2[0], p2[1]);
 		} else {
 			line.setLine(p2[0], p2[1], p1[0], p1[1]);
 		}
-		// find pixel intersections that fall along the line
 		int xMin = (int) Math.ceil(Math.min(p1[0], p2[0]));
 		int xMax = (int) Math.floor(Math.max(p1[0], p2[0]));
 		int yMin = (int) Math.ceil(Math.min(p1[1], p2[1]));
 		int yMax = (int) Math.floor(Math.max(p1[1], p2[1]));
-		// collect intersections in TreeMap sorted by position along line
 		TreeMap<Double, double[]> intersections = new TreeMap<>();
 		for (int x = xMin; x <= xMax; x++) {
 			if (getDistanceAndPointAtX(line, x, uxy))
@@ -716,8 +830,6 @@ public class TemplateMatcher {
 			if (getDistanceAndPointAtY(line, y, uxy))
 				intersections.put(uxy[0], new double[] { uxy[1], uxy[2] });
 		}
-		// create array of search points [x, y] that are midway between intersections
-
 		int[][] pts = new int[intersections.size() - 1][2];
 		int i = -1;
 		double[] pxy = null;
@@ -733,22 +845,12 @@ public class TemplateMatcher {
 	}
 
 	/**
-	 * Gets the distance and point along a Line2D at a specified x. If the Line2D is
-	 * vertical this returns null.
-	 * 
-	 * Based on a simplification of algorithm described by Paul Burke at
-	 * http://local.wasp.uwa.edu.au/~pbourke/geometry/lineline2d/ (April 1986)
-	 * 
-	 * @param line the line
-	 * @param x    the value of x
-	 * @return Object[] {fractional distance from line end, Point2D}
+	 * Gets the distance and point along a Line2D at a specified x.
 	 */
 	private static boolean getDistanceAndPointAtX(Line2D.Double line, double x, double[] uxy) {
 		double dx = line.x2 - line.x1;
-		// if line is vertical, return null
 		if (dx == 0)
 			return false;
-		// parametric eqn of line: P = P1 + u(P2 - P1)
 		uxy[0] = (x - line.x1) / dx;
 		uxy[1] = x;
 		uxy[2] = line.y1 + uxy[0] * (line.y2 - line.y1);
@@ -756,22 +858,12 @@ public class TemplateMatcher {
 	}
 
 	/**
-	 * Gets the distance and point along a Line2D at a specified y. If the Line2D is
-	 * horizontal this returns null.
-	 * 
-	 * Based on a simplification of algorithm described by Paul Burke at
-	 * http://local.wasp.uwa.edu.au/~pbourke/geometry/lineline2d/ (April 1986)
-	 * 
-	 * @param line the line
-	 * @param y    the value of y
-	 * @return Object[] {fractional distance from line end, Point2D}
+	 * Gets the distance and point along a Line2D at a specified y.
 	 */
 	private static boolean getDistanceAndPointAtY(Line2D.Double line, double y, double[] uxy) {
 		double dy = line.y2 - line.y1;
-		// if line is horizontal, return null
 		if (dy == 0)
 			return false;
-		// parametric eqn of line: P = P1 + u(P2 - P1)
 		uxy[0] = (y - line.y1) / dy;
 		uxy[1] = line.x1 + uxy[0] * (line.x2 - line.x1);
 		uxy[2] = y;
@@ -780,13 +872,14 @@ public class TemplateMatcher {
 
 	/**
 	 * Gets the difference between a pixel and a comparison set of rgb components.
+	 *
 	 * @return sum of squares of rgb differences
 	 */
-	private static double getRGBDiffSquared(int pixel, int r, int g, int b) {
+	private static int getRGBDiffSquared(int pixel, int r, int g, int b) {
 		int dr = r - ((pixel >> 16) & 0xff);
 		int dg = g - ((pixel >> 8) & 0xff);
-		int db = b - ((pixel) & 0xff);
-		return dr * dr + dg * dg + db * db; 
+		int db = b - (pixel & 0xff);
+		return dr * dr + dg * dg + db * db;
 	}
 
 	/**
@@ -799,12 +892,6 @@ public class TemplateMatcher {
 
 	/**
 	 * Ensures that an image is of a given type, particularly ARGB or RGB.
-	 * 
-	 * @param image
-	 * @param w
-	 * @param h
-	 * @param type
-	 * @return
 	 */
 	private static BufferedImage ensureType(BufferedImage image, int w, int h, int type) {
 		if (image != null && image.getType() == type)
@@ -822,10 +909,13 @@ public class TemplateMatcher {
 		return ((DataBufferInt) img.getRaster().getDataBuffer()).getData();
 	}
 
-	private static void transferPixels(int[] p0, int x, int y, int w0, int[] p1, int w1) {
-		for (int tpt = 0, len = p1.length, dw = w0 - w1, pt = y * w0 + x; tpt < len; pt += dw) {
-			for (int j = 0; j < w1; j++, pt++, tpt++)
-				p1[tpt] = p0[pt];
+	private static void transferPixels(int[] p0, int x, int y, int w0, int[] p1, int w1, int h1) {
+		int srcPos = y * w0 + x;
+		int dstPos = 0;
+		for (int row = 0; row < h1; row++) {
+			System.arraycopy(p0, srcPos, p1, dstPos, w1);
+			srcPos += w0;
+			dstPos += w1;
 		}
 	}
 
@@ -836,18 +926,6 @@ public class TemplateMatcher {
 			if ((pixels[i] & 0xFF000000) == 0xFF000000)
 				bs.set(i);
 		}
-//		for (int i = 0, pt = 0; i < h; i++) {
-//			for (int j = 0; j < w; j++, pt++) {
-//				System.out.print(bs.get(pt) ? "1" : "0");
-//			}
-//			System.out.println( " " + pt);
-//		}
-//		System.out.println(" ");
-//		System.out.println(bs.nextSetBit(0));
-//		System.out.println(bs.length() - 1);
 		return bs;
 	}
-
-
-
 }
