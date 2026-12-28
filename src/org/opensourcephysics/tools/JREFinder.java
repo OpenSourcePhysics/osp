@@ -211,21 +211,29 @@ public class JREFinder {
 	}
 
 	/**
-	 * Finds all jre directories on the current machine.
+	 * Finds jre directories on the current machine.
 	 * 
-	 * Win: typical bundled jre: {TRACKER_HOME}\jre\bin\java.exe typical jdk:
-	 * Program Files\Java\jdkX.X.X_XX\jre\bin\java.exe typical jre: Program
-	 * Files\Java\jreX.X.X_XX\bin\java.exe or Program Files\Java\jreX\bin\java.exe
-	 * or Program Files\Java\jre-X\bin\java.exe typical 32-bit jdk in 64-bit
-	 * Windows: Program Files(x86)\Java\jdkX.X.X_XX\jre\bin\java.exe OSX: typical
-	 * bundled jre:
-	 * {TRACKER_HOME}/../runtime/Contents/Home/jre/bin/java typical:
+	 * Win: typical bundled jre: 
+	 * {TRACKER_HOME}\jre\bin\java.exe 
+	 * --typical jdk:
+	 * Program Files\Java\jdkX.X.X_XX\jre\bin\java.exe
+	 * --typical jre: Program Files\Java\jreX.X.X_XX\bin\java.exe 
+	 * or Program Files\Java\jreX\bin\java.exe
+	 * or Program Files\Java\jre-X\bin\java.exe 
+	 * --typical 32-bit jdk in 64-bit Windows: 
+	 * Program Files(x86)\Java\jdkX.X.X_XX\jre\bin\java.exe 
+	 * 
+	 * OSX: typical bundled jre:
+	 * {TRACKER_HOME}/../runtime/Contents/Home/jre/bin/java 
+	 * typical jdk/jre:
 	 * /System/Library/Java/JavaVirtualMachines/X.X.X.jdk/Contents/Home/bin/java
-	 * symlink at: /Library/Java/Home/bin/java?? also in bundled jre in Tracker.app:
+	 * symlink at: /Library/Java/Home/bin/java?? 
+	 * also in bundled jre in Tracker.app:
 	 * /Applications/Tracker.app/Contents/runtime/Contents/Home/
 	 * also in /Library/Java also in /Library/Internet Plug-Ins
 	 * 
-	 * Linux: typical bundled jre: {TRACKER_HOME}/jre/bin/java typical:
+	 * Linux: typical bundled jre: {TRACKER_HOME}/jre/bin/java 
+	 * typical jdk/jre:
 	 * /usr/lib/jvm/java-X-openjdk/jre/bin/java symlink at:
 	 * /usr/lib/jvm/java-X.X.X-openjdk/jre/bin/java sun versions: java-X-sun and
 	 * java-X.X.X-sun also: /usr/lib/jvm/jre1.8.0_151/bin/java ?
@@ -276,6 +284,12 @@ public class JREFinder {
 					// add "Program Files" Java directory to search path if it exists
 					if (w6432 != null) { // 64-bit Windows
 						File file = new File(w6432, "Java"); //$NON-NLS-1$
+						if (file.exists())
+							searchPaths.add(file);
+						file = new File(w6432, "Amazon Corretto"); //$NON-NLS-1$
+						if (file.exists())
+							searchPaths.add(file);
+						file = new File(w6432, "Eclipse Adoptium"); //$NON-NLS-1$
 						if (file.exists())
 							searchPaths.add(file);
 					}
