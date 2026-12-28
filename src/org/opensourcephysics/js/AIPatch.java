@@ -1,15 +1,15 @@
 package org.opensourcephysics.js;
 
-import java.awt.Rectangle;
-import java.awt.Window;
-import java.awt.event.MouseEvent;
-
-import javax.swing.JButton;
-import javax.swing.JComponent;
-import javax.swing.JDialog;
-import javax.swing.JFrame;
-
-import org.opensourcephysics.display.OSPRuntime;
+//import java.awt.Rectangle;
+//import java.awt.Window;
+//import java.awt.event.MouseEvent;
+//
+//import javax.swing.JButton;
+//import javax.swing.JComponent;
+//import javax.swing.JDialog;
+//import javax.swing.JFrame;
+//
+//import org.opensourcephysics.display.OSPRuntime;
 
 /**
  * A static class for collecting AI-generated j2sNative code
@@ -18,6 +18,14 @@ import org.opensourcephysics.display.OSPRuntime;
  * 
  * Many of these features are good general solutions. They have been ported to
  * SwingJS JSUtil.java
+ * 
+ * Others have been incorporated into GUIUtils.java
+ * 
+ * To see what AI might have done, look for "*j2sNative" in code. 
+ * 
+ * Reviewed native calls have been replaced with "* j2sNative", to indicate accesptance.
+ * 
+ * Note that code cleaning may revert these to just "@j2sNative". 
  * 
  * @author ChatGP+
  * @author Bob Hanson

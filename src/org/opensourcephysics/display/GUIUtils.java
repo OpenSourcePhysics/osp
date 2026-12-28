@@ -72,7 +72,30 @@ import org.opensourcephysics.media.core.NumberField;
 
 import swingjs.api.js.DOMNode;
 
+/**
+ * A class that collects static methods specific to the user interface, some of
+ * which require special JavaScript treatment.
+ *
+ */
 public class GUIUtils {
+
+	private GUIUtils() {
+		// prohibits instantiation
+	} 
+
+	// colors used to "disable/enable" TitledBorders and other non-Components
+	private static Color enabledColor, disabledColor;
+
+	static {
+		enabledColor = UIManager.getColor("Label.foreground"); //$NON-NLS-1$
+		if (enabledColor == null)
+			enabledColor = Color.BLACK;
+		disabledColor = UIManager.getColor("Label.disabledForeground"); //$NON-NLS-1$
+		if (disabledColor == null)
+			disabledColor = UIManager.getColor("Label.disabledText"); //$NON-NLS-1$
+		if (disabledColor == null)
+			disabledColor = Color.LIGHT_GRAY;
+	}
 
 	/**
 	 * Installs mouse and touch dragging on a movable JFrame, JInternalFrame, or JDialog.
@@ -299,46 +322,6 @@ public class GUIUtils {
 			}
 		}
 	
-	}
-
-	// colors used to "disable/enable" TitledBorders and other non-Components
-	private static Color enabledColor, disabledColor;
-	static {
-		enabledColor = UIManager.getColor("Label.foreground"); //$NON-NLS-1$
-		if (enabledColor == null)
-			enabledColor = Color.BLACK;
-		disabledColor = UIManager.getColor("Label.disabledForeground"); //$NON-NLS-1$
-		if (disabledColor == null)
-			disabledColor = UIManager.getColor("Label.disabledText"); //$NON-NLS-1$
-		if (disabledColor == null)
-			disabledColor = Color.LIGHT_GRAY;
-	}
-
-	private GUIUtils() {
-	} // prohibits instantiation
-
-	/**
-	 * Converts TeX-like notation for Greek symbols to unicode characters.
-	 * 
-	 * @param input
-	 * @return
-	 * @deprecated use TeXParser class.
-	 */
-	@Deprecated
-	public static String parseTeX(String input) {
-		return TeXParser.parseTeX(input);
-	}
-
-	/**
-	 * Removes TeX subscripting from the input.
-	 * 
-	 * @param input
-	 * @return
-	 * @deprecated use TeXParser class.
-	 */
-	@Deprecated
-	public static String removeSubscripting(String input) {
-		return TeXParser.removeSubscripting(input);
 	}
 
 	/**
@@ -1132,6 +1115,120 @@ public class GUIUtils {
 		return (JFrame) JOptionPane.getFrameForComponent(c);
 	}
 
+    /**
+     * Provides a custom JavaScript cursor.
+     * 
+     * Called from InteractivePanel.
+     * 
+     * @param action
+     * @param cursorColor
+     * @param e
+     */
+	public static void jsCustomCursor(String action, String cursorColor, MouseEvent e) {
+		if (!OSPRuntime.cssCursor)
+			return;
+		ensureIpadCursorStyle();
+		String x = e.getXOnScreen() + "px";
+		String y = e.getYOnScreen() + "px";
+		switch (action) {
+		case "pressed":
+		case "released":
+		case "dragged":
+		case "moved":
+			customCursor("set", x, y, cursorColor);
+			break;
+		case "entered":
+			customCursor("show", x, y, cursorColor);
+			break;
+		case "exited":
+			customCursor("hide", x, y, null);
+			break;
+		}
+	}
+
+  /*not final*/ static String ipadStyle = ".custom-cursor {\r\n" + 
+			"  width: 25px;\r\n" + 
+			"  height: 25px;\r\n" + 
+			"  background-color: transparent;\r\n" + 
+			"  /* Make the background transparent */\r\n" + 
+			"  position: absolute;\r\n" + 
+			"  pointer-events: none;\r\n" + 
+			"  transform: translate(-50%, -50%);\r\n" + 
+			"  display: none;\r\n" + 
+			"}\r\n" + 
+			"\r\n" + 
+			".custom-cursor::before,\r\n" + 
+			".custom-cursor::after {\r\n" + 
+			"  content: '';\r\n" + 
+			"  position: absolute;\r\n" + 
+			"  background-color: black;\r\n" + 
+			"  /* Color of the crosshair */\r\n" + 
+			"}\r\n" + 
+			"\r\n" + 
+			".custom-cursor::before {\r\n" + 
+			"  width: 25px;\r\n" + 
+			"  /* Horizontal line length */\r\n" + 
+			"  height: 3px;\r\n" + 
+			"  /* Horizontal line thickness */\r\n" + 
+			"  border: 1px solid white;  /* White border */\r\n" + 
+			"  box-sizing: border-box;   /* Ensures border is included in width/height */\r\n" + 
+			"  top: 50%;\r\n" + 
+			"  left: 0;\r\n" + 
+			"  transform: translateY(-50%);\r\n" + 
+			"}\r\n" + 
+			"\r\n" + 
+			".custom-cursor::after {\r\n" + 
+			"  width: 3px;\r\n" + 
+			"  /* Vertical line thickness */\r\n" + 
+			"  height: 25px;\r\n" + 
+			"  /* Vertical line length */\r\n" + 
+			"  border: 1px solid white;  /* White border */\r\n" + 
+			"  box-sizing: border-box;   /* Ensures border is included in width/height */\r\n" + 
+			"  top: 0;\r\n" + 
+			"  left: 50%;\r\n" + 
+			"  transform: translateX(-50%);\r\n" + 
+			"}";
+	
+	private static void ensureIpadCursorStyle() {
+		if (ipadStyle != null) {
+			@SuppressWarnings("unused")
+			String style = ipadStyle;
+		/**
+		 * Set this only once.
+		 * 
+		 * @j2sNative
+		 * 
+		 * 			$("body").append('<style>'+ style + '</style>');
+		 * 
+		 *            $("body").append('<div class="custom-cursor" id="customCursor"
+		 *            style="z-index: 10000000;"></div>');
+		 * 
+		 */		
+			ipadStyle = null;
+		}
+		
+	}
+	
+	private static void customCursor(String mode, String x, String y, String c) {
+		/**
+		 * @j2sNative 
+		 * 
+		 * var c = $('#customCursor');
+		 *  
+		 * switch (mode) {
+		 * case "set":
+		 *   c.css({"backgroundColor":c,"left": x, "top": y});
+		 *   break;
+		 * case "show":  
+		 *   c.css({"backgroundColor":c, "left": x, "top": y, "display": "block", "width":'25px', "height":'25px'});
+		 *   break;
+		 * case "hide":
+		 *   c.css({"backgroundColor":'transparent', "left": x, "top": y, "display": "none", "width":'0px',"height":'0px'});
+		 *   break;
+		 * }
+		 */
+	}
+	
 }
 
 /*

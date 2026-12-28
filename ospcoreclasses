@@ -686,7 +686,6 @@ org/opensourcephysics/ejs/control/value/ObjectValue.js
 org/opensourcephysics/ejs/control/value/Value.js
 org/opensourcephysics/frames/ImageFrame.js
 org/opensourcephysics/frames/PlotFrame.js
-org/opensourcephysics/js/JSUtil.js
 org/opensourcephysics/media/core/AsyncVideoI.js
 org/opensourcephysics/media/core/ClipControl.js
 org/opensourcephysics/media/core/ClipInspector.js

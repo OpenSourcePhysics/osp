@@ -253,7 +253,7 @@ public class VideoIO {
 	protected static AsyncFileChooser chooser;
 	protected static SingleExtFileFilter imageFileFilter, jpgFileFilter;
 	protected static ArrayList<VideoType> videoTypes;
-	protected static VideoFileFilter videoFileFilter;
+	public static VideoFileFilter videoFileFilter;
 	protected static Collection<VideoFileFilter> singleVideoTypeFilters = new TreeSet<VideoFileFilter>();
 	protected static String defaultXMLExt = "xml"; //$NON-NLS-1$
 	private static boolean canceled;
