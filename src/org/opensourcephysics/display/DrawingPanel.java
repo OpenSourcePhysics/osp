@@ -120,8 +120,8 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 	protected boolean squareAspect = false; // adjust xAspect and yAspect so the drawing aspect ratio is unity
 	protected boolean autoscaleX = true;
 	protected boolean autoscaleY = true;
-	protected boolean autoscaleXMin = true, autoscaleXMax = true;
-	protected boolean autoscaleYMin = true, autoscaleYMax = true;
+	public boolean autoscaleXMin = true, autoscaleXMax = true;
+	public boolean autoscaleYMin = true, autoscaleYMax = true;
 	protected double autoscaleMargin = 0.0; // used to increase the autoscale range
 	// x and y scale in world units
 	protected double xminPreferred = -10.0, xmaxPreferred = 10.0;
