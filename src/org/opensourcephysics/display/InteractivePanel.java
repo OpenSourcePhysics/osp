@@ -33,58 +33,12 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
   public static final int MOUSE_EXITED = 6;
   public static final int MOUSE_MOVED = 7;
   protected String cursorColor= "transparent";
-  protected boolean containsInteractive = false;
-  protected int mouseAction = 0;
-  protected MouseEvent mouseEvent = null;
-  protected InteractiveMouseHandler mouseHandler = null;
-  private Interactive iaDraggable = null; // interactive object that is being dragged
-  private Selectable iaSelectable = null; // interactive object that has been selected
-	Object customCursor;
-  
-	
-  /*not final*/ static String ipadStyle = ".custom-cursor {\r\n" + 
-			"  width: 25px;\r\n" + 
-			"  height: 25px;\r\n" + 
-			"  background-color: transparent;\r\n" + 
-			"  /* Make the background transparent */\r\n" + 
-			"  position: absolute;\r\n" + 
-			"  pointer-events: none;\r\n" + 
-			"  transform: translate(-50%, -50%);\r\n" + 
-			"  display: none;\r\n" + 
-			"}\r\n" + 
-			"\r\n" + 
-			".custom-cursor::before,\r\n" + 
-			".custom-cursor::after {\r\n" + 
-			"  content: '';\r\n" + 
-			"  position: absolute;\r\n" + 
-			"  background-color: black;\r\n" + 
-			"  /* Color of the crosshair */\r\n" + 
-			"}\r\n" + 
-			"\r\n" + 
-			".custom-cursor::before {\r\n" + 
-			"  width: 25px;\r\n" + 
-			"  /* Horizontal line length */\r\n" + 
-			"  height: 3px;\r\n" + 
-			"  /* Horizontal line thickness */\r\n" + 
-			"  border: 1px solid white;  /* White border */\r\n" + 
-			"  box-sizing: border-box;   /* Ensures border is included in width/height */\r\n" + 
-			"  top: 50%;\r\n" + 
-			"  left: 0;\r\n" + 
-			"  transform: translateY(-50%);\r\n" + 
-			"}\r\n" + 
-			"\r\n" + 
-			".custom-cursor::after {\r\n" + 
-			"  width: 3px;\r\n" + 
-			"  /* Vertical line thickness */\r\n" + 
-			"  height: 25px;\r\n" + 
-			"  /* Vertical line length */\r\n" + 
-			"  border: 1px solid white;  /* White border */\r\n" + 
-			"  box-sizing: border-box;   /* Ensures border is included in width/height */\r\n" + 
-			"  top: 0;\r\n" + 
-			"  left: 50%;\r\n" + 
-			"  transform: translateX(-50%);\r\n" + 
-			"}";
-	
+  protected boolean containsInteractive;
+  protected int mouseAction;
+  protected MouseEvent mouseEvent;
+  protected InteractiveMouseHandler mouseHandler;
+  private Interactive iaDraggable; // interactive object that is being dragged
+  private Selectable iaSelectable; // interactive object that has been selected
 	/**
 	 * Never called? 
 	 * 
@@ -199,7 +153,7 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
 	public void handleMouseAction(InteractivePanel panel, MouseEvent evt) {
 		switch (panel.getMouseAction()) {
 		case MOUSE_CLICKED:
-			jsCustomCursor("released", "transparent", evt);
+			GUIUtils.jsCustomCursor("released", "transparent", evt);
 			Interactive clickedIA = getInteractive();
 			if ((panel.getMouseClickCount() < 2) || (clickedIA == null) || !(clickedIA instanceof Selectable)) {
 				return;
@@ -215,7 +169,7 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
 			}
 			break;
 		case MOUSE_DRAGGED:
-			jsCustomCursor("dragged", cursorColor, evt);
+			GUIUtils.jsCustomCursor("dragged", cursorColor, evt);
 			if (iaDraggable == null) {
 				return; // nothing to drag
 			}
@@ -240,7 +194,7 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
 			}
 			break;
 		case MOUSE_RELEASED:
-			jsCustomCursor("released", cursorColor, evt);
+			GUIUtils.jsCustomCursor("released", cursorColor, evt);
 			if ((autoscaleX || autoscaleY) && !getIgnoreRepaint()) {
 				panel.repaint(); // repaint to keep the screen up to date
 			}
@@ -382,7 +336,7 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
 		mouseAction = type;
 		mouseEvent = evt;
 	}
-
+	
 	/**
 	 * The inner class that will handle all mouse related events.
 	 * Just stubs so that there are no synthetic references to InteractivePanel.this
@@ -427,6 +381,16 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
 
 	}
 
+	/**
+	 * Check the modifiers using "OR" logic alt | shift
+	 * @param mask
+	 * @return mouse was a or was a
+	 */
+	public boolean wasMouseEx(int mask) {
+		int mods = (mouseEvent == null ? 0 : mouseEvent.getModifiersEx());
+		return ((mods & mask) == 0);
+	}
+
     @SuppressWarnings("unused")
 	protected void doMousePressed(MouseEvent e) {
         mouseEvent = e;
@@ -450,7 +414,7 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
           	cursorColor= "transparent";
           }
         }
-        jsCustomCursor("pressed", cursorColor, e);
+        GUIUtils.jsCustomCursor("pressed", cursorColor, e);
         if(isShowCoordinates()) {
           String s = coordinateStrBuilder.getCoordinateString(this, e);
           setMessage(s, MessageDrawable.BOTTOM_LEFT);
@@ -459,7 +423,7 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
 
 	@SuppressWarnings("unused")
 	protected void doMouseReleased(MouseEvent e) {
-    	jsCustomCursor("released", cursorColor, e);
+    	GUIUtils.jsCustomCursor("released", cursorColor, e);
         mouseEvent = e;
         mouseAction = MOUSE_RELEASED;
         if(mouseHandler!=null) {
@@ -473,7 +437,7 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
 	}
 
 	protected void doMouseEntered(MouseEvent e) {
-    	jsCustomCursor("entered", cursorColor, e);
+    	GUIUtils.jsCustomCursor("entered", cursorColor, e);
         if(isShowCoordinates()) {
           setMouseCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
         }
@@ -486,7 +450,7 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
 
 	protected void doMouseExit(MouseEvent e) {
 		cursorColor = "transparent";
-		jsCustomCursor("exited", cursorColor, e);
+		GUIUtils.jsCustomCursor("exited", cursorColor, e);
 		setMouseCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
 		mouseEvent = e;
 		mouseAction = MOUSE_EXITED;
@@ -496,18 +460,18 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
 	}
 
 	protected void doMouseClicked(MouseEvent e) {
-    	jsCustomCursor("pressed",cursorColor, e);
-        mouseEvent = e;
-        mouseAction = MOUSE_CLICKED;
-        if(mouseHandler==null) {
-          return;
-        }
-        mouseHandler.handleMouseAction(this, e);
+		GUIUtils.jsCustomCursor("pressed", cursorColor, e);
+		mouseEvent = e;
+		mouseAction = MOUSE_CLICKED;
+		if (mouseHandler != null) {
+			return;
+		}
+		mouseHandler.handleMouseAction(this, e);
 	}
 
 	@SuppressWarnings("unused")
 	protected void doMouseDragged(MouseEvent e) {
-		jsCustomCursor("dragged", cursorColor, e);
+		GUIUtils.jsCustomCursor("dragged", cursorColor, e);
 		mouseEvent = e;
 		mouseAction = MOUSE_DRAGGED;
 		if (mouseHandler != null) {
@@ -541,74 +505,7 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
             }
           }
         }
-        jsCustomCursor("moved", cursorColor, e);
-	}
-
-	private static void jsCustomCursor(String action, String cursorColor, MouseEvent e) {
-		if (!OSPRuntime.cssCursor)
-			return;
-		// System.out.println(action +" isMobile="+OSPRuntime.isMobileWC);
-		// System.out.println(" event=" + e);
-		
-		if (ipadStyle != null) {
-			/**
-			 * Set this only once.
-			 * 
-			 * @j2sNative
-			 * 
-			 *  $("body").append('<style>'+ C$.ipadStyle + '</style>');
-			 * 	$("body").append('<div class="custom-cursor" id="customCursor" style="z-index: 10000000;"></div>');
-			 * 		
-			 */		
-			ipadStyle = null;
-		}
-		
-		String x = e.getXOnScreen() + "px";
-		String y = e.getYOnScreen() + "px";
-		switch (action) {
-		case "pressed":
-		case "released":
-		case "dragged":
-		case "moved":
-			setCustomCursor(x, y, cursorColor);
-			break;
-		case "entered":
-			showCustomCursor(x, y, cursorColor);
-			break;
-		case "exited":
-			hideCustomCursor(x, y);
-			break;
-		default:
-			return;
-		}
-	}
-
-	private static void setCustomCursor(String x, String y, String c) {
-		/**
-		 * @j2sNative 
-		 * 
-		 * $('#customCursor').css({"backgroundColor":c,"left": x, "top": y});
-		 */
-	}
-
-	private static void showCustomCursor(String x, String y, String c) {
-		/**
-		 * @j2sNative
-		 * 
-		 * $('#customCursor').css({"backgroundColor":c, "left": x
-		 *           , "top": y, "display": "block", "width":'25px',
-		 *            "height":'25px'});
-		 */
-	}
-
-	private static void hideCustomCursor(String x, String y) {
-		/**
-		 * @j2sNative 
-		 * 
-		 * $('#customCursor').css({"backgroundColor":'transparent', "left": x
-		 *           , "top": y, "display": "none", "width":'0px',
-		 *            "height":'0px'});
-		 */
+        GUIUtils.jsCustomCursor("moved", cursorColor, e);
 	}
 
 	@Override
