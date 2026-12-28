@@ -1215,7 +1215,7 @@ public class GUIUtils {
 		 * 
 		 * var c = $('#customCursor');
 		 *  
-		 * switch (mode) {		 * 
+		 * switch (mode) {
 		 * case "set":
 		 *   c.css({"backgroundColor":c,"left": x, "top": y});
 		 *   break;
