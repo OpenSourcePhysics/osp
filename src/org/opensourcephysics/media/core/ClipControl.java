@@ -387,10 +387,10 @@ public abstract class ClipControl extends OSPRuntime.Supported implements Proper
 			// set frame number
 			if (control.getPropertyNamesRaw().contains("frame")) { //$NON-NLS-1$
 				int n = control.getInt("frame"); //$NON-NLS-1$
+				clipControl.loadedStepNumber = clipControl.getVideoClip().frameToStep(n);
 				SwingUtilities.invokeLater(() -> {
 					clipControl.setFrameNumber(n);
 				});
-				clipControl.loadedStepNumber = clipControl.getVideoClip().frameToStep(n);
 			}
 			return obj;
 		}

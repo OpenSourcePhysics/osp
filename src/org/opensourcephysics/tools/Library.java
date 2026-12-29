@@ -130,7 +130,7 @@ public class Library {
 			return nameMap.values();
 		}
 
-		boolean addLibrary(String path, Library library) {
+		private boolean addLibrary(String path, Library library) {
 			ensure(TYPE_LIB);
 			if (contains(path))
 				return false;
@@ -139,7 +139,7 @@ public class Library {
 			return true;
 		}
 
-		static boolean addAndCreateLibrary(String path, ListMap listMap) {
+		private static boolean addAndCreateLibrary(String path, ListMap listMap) {
 			listMap.ensure(TYPE_LIB);
 			if (listMap.contains(path))
 				return false;
@@ -170,9 +170,9 @@ public class Library {
 	ListMap importedLibMap = new ListMap(ListMap.TYPE_LIB);
 	ListMap subpathLibMap = new ListMap(ListMap.TYPE_LIB);
 
-	HashMap<String, String> allPathsToNameMap = new HashMap<String, String>();
+	private HashMap<String, String> allPathsToNameMap = new HashMap<String, String>();
 
-	Set<String> noSearchSet = new TreeSet<String>();
+	private Set<String> noSearchSet = new TreeSet<String>();
 
 	/**
 	 * Adds and creates an OSP-sponsored library.

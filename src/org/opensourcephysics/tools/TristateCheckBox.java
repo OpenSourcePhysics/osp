@@ -32,7 +32,7 @@ import javax.swing.plaf.ActionMapUIResource;
 public class TristateCheckBox extends JCheckBox {
 	/** This is a type-safe enumerated type */
 	public static class State {
-		State() {
+		private State() {
 			/** empty block */
 		}
 
@@ -41,7 +41,7 @@ public class TristateCheckBox extends JCheckBox {
 	public static final State NOT_SELECTED = new State();
 	public static final State SELECTED = new State();
 	public static final State PART_SELECTED = new State();
-	final TristateDecorator decorator;
+	private final TristateDecorator decorator;
 
 	/**
 	 * Constructor TristateCheckBox
@@ -145,11 +145,11 @@ public class TristateCheckBox extends JCheckBox {
 	private class TristateDecorator implements ButtonModel {
 		private final ButtonModel other;
 
-		TristateDecorator(ButtonModel other) {
+		private TristateDecorator(ButtonModel other) {
 			this.other = other;
 		}
 
-		void setState(State state) {
+		private void setState(State state) {
 			if (state == NOT_SELECTED) {
 				other.setArmed(false);
 				setPressed(false);
@@ -172,7 +172,7 @@ public class TristateCheckBox extends JCheckBox {
 		 * PART_SELECTED state when the checkbox is selected and armed (grey) and
 		 * NOT_SELECTED when the checkbox is deselected.
 		 */
-		State getState() {
+		private State getState() {
 			if (isSelected() && !isArmed()) {
 				// normal black tick
 				return SELECTED;
@@ -186,7 +186,7 @@ public class TristateCheckBox extends JCheckBox {
 		}
 
 		/** We rotate between NOT_SELECTED, SELECTED and PART_SELECTED. */
-		void nextState() {
+		private void nextState() {
 			State current = getState();
 			if (current == NOT_SELECTED) {
 				setState(SELECTED);

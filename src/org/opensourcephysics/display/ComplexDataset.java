@@ -123,14 +123,14 @@ public class ComplexDataset extends DataTable.DataModel implements Drawable, Mea
 	// private Color reColor=Color.red; // the color of the real data line
 	// private Color imColor=Color.blue; // the color of the real data line
 
-	Color lineColor = Color.black;
+	private Color lineColor = Color.black;
 	private GeneralPath ampPath; // used to draw line plots
 	private Trail reTrail = new Trail(), imTrail = new Trail();
-	String name = "Complex Data"; //$NON-NLS-1$
-	String xColumnName = "x"; // the name of the x data //$NON-NLS-1$
-	String reColumnName = "re"; // the name of the y data //$NON-NLS-1$
-	String imColumnName = "im"; // the name of the y data //$NON-NLS-1$
-	int stride = 1; // the data stride in table view
+	private String name = "Complex Data"; //$NON-NLS-1$
+	private String xColumnName = "x"; // the name of the x data //$NON-NLS-1$
+	private String reColumnName = "re"; // the name of the y data //$NON-NLS-1$
+	private String imColumnName = "im"; // the name of the y data //$NON-NLS-1$
+	private int stride = 1; // the data stride in table view
 	private AffineTransform flip;
 	Dataset reDataset;
 	Dataset imDataset;
@@ -1227,10 +1227,6 @@ public class ComplexDataset extends DataTable.DataModel implements Drawable, Mea
 	 * A class to save and load Dataset data in an XMLControl.
 	 */
 	private static class Loader extends XMLLoader {
-		public Loader() {
-			// TODO Auto-generated constructor stub
-		}
-
 		@Override
 		public void saveObject(XMLControl control, Object obj) {
 			ComplexDataset data = (ComplexDataset) obj;

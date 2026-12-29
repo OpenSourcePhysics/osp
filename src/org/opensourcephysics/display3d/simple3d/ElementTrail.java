@@ -332,10 +332,8 @@ public java.util.ArrayList<Dataset> getDatasets() {
   // ----------------------------------------------------
   private class TrailPoint extends Object3D {
     boolean isConnected; // shadows ElementTrail field
-    double xp;
-	double yp;
-	double zp;
-    double[] coordinates = new double[3];
+    private double xp, yp, zp;
+    private double[] coordinates = new double[3];
     double[] pixel = new double[3];
 
     TrailPoint(double _x, double _y, double _z, boolean _c) {
@@ -404,11 +402,7 @@ public java.util.ArrayList<Dataset> getDatasets() {
   }
 
   static private class Loader extends org.opensourcephysics.display3d.core.ElementTrail.Loader {
-    public Loader() {
-		// TODO Auto-generated constructor stub
-	}
-
-	@Override
+    @Override
 	public Object createObject(XMLControl control) {
       return new ElementTrail();
     }

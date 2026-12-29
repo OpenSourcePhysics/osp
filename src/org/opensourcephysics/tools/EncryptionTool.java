@@ -60,9 +60,9 @@ public class EncryptionTool extends JFrame implements Tool {
 	private JPanel contentPane = new JPanel(new BorderLayout());
 	private JobManager jobManager = new JobManager(this);
 	private JTextField passwordField;
-	JCheckBox encryptedCheckBox;
-	JCheckBox previewCheckBox;
-	String fileName;
+	private JCheckBox encryptedCheckBox;
+	private JCheckBox previewCheckBox;
+	private String fileName;
 	private JMenuItem openItem;
 	private JMenuItem saveItem;
 	private JMenuItem saveAsItem;
@@ -229,7 +229,7 @@ public class EncryptionTool extends JFrame implements Tool {
 	 *
 	 * @return the XMLControlElement
 	 */
-	XMLControlElement getCurrentControl() {
+	private XMLControlElement getCurrentControl() {
 		if (treePanel == null) {
 			return null;
 		}
@@ -245,7 +245,7 @@ public class EncryptionTool extends JFrame implements Tool {
 	 *
 	 * @param control the XMLControlElement
 	 */
-	void displayXML(XMLControlElement control) {
+	private void displayXML(XMLControlElement control) {
 		if (treePanel != null) {
 			contentPane.remove(treePanel);
 		}
@@ -261,7 +261,7 @@ public class EncryptionTool extends JFrame implements Tool {
 	 *
 	 * @param password the password
 	 */
-	void setPassword(String password) {
+	private void setPassword(String password) {
 		XMLControlElement control = getCurrentControl();
 		if (control == null) {
 			return;
@@ -300,7 +300,7 @@ public class EncryptionTool extends JFrame implements Tool {
 	 * @param control the XMLControl
 	 * @return the encrypted control
 	 */
-	XMLControlElement encrypt(XMLControlElement control) {
+	private XMLControlElement encrypt(XMLControlElement control) {
 		// return controls that are already encrypted
 		if (control.getObjectClass() == Cryptic.class) {
 			return control;
@@ -319,7 +319,7 @@ public class EncryptionTool extends JFrame implements Tool {
 	 * @param control the XMLControl
 	 * @return the decrypted control
 	 */
-	XMLControlElement decrypt(XMLControlElement control) {
+	private XMLControlElement decrypt(XMLControlElement control) {
 		if (control.getObjectClass() != Cryptic.class) {
 			return control;
 		}
@@ -335,7 +335,7 @@ public class EncryptionTool extends JFrame implements Tool {
 	 *
 	 * @return the name of the opened file, or null if none opened
 	 */
-	String open() {
+	private String open() {
 		OSPRuntime.getChooser().showOpenDialog(this, () -> {
 			OSPRuntime.chooserDir = OSPRuntime.getChooser().getCurrentDirectory().toString();
 			open(XML.getRelativePath(OSPRuntime.getChooser().getSelectedFile().getAbsolutePath()));
@@ -349,7 +349,7 @@ public class EncryptionTool extends JFrame implements Tool {
 	 * @param fileName the file name
 	 * @return the name of the saved file, or null if not saved
 	 */
-	String save(String fileName) {
+	private String save(String fileName) {
 		if ((fileName == null) || fileName.equals("")) { //$NON-NLS-1$
 			return null;
 		}
@@ -377,7 +377,7 @@ public class EncryptionTool extends JFrame implements Tool {
 	 *
 	 * @return the name of the saved file, or null if not saved
 	 */
-	String saveAs() {
+	private String saveAs() {
 		int result = OSPRuntime.getChooser().showSaveDialog(this);
 		if (result == JFileChooser.APPROVE_OPTION) {
 			OSPRuntime.chooserDir = OSPRuntime.getChooser().getCurrentDirectory().toString();
@@ -441,14 +441,22 @@ public class EncryptionTool extends JFrame implements Tool {
 		passwordField.addKeyListener(new KeyAdapter() {
 			@Override
 			public void keyPressed(KeyEvent e) {
-				doPassword(e);
+				if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+					passwordField.setBackground(Color.white);
+					setPassword(passwordField.getText());
+				} else if (e.getKeyChar() != KeyEvent.CHAR_UNDEFINED) {
+					passwordField.setBackground(Color.yellow);
+				}
 			}
 
 		});
 		passwordField.addFocusListener(new FocusAdapter() {
 			@Override
 			public void focusLost(FocusEvent e) {
-				doPasswordFocus();
+				if (passwordField.getBackground() == Color.yellow) {
+					passwordField.setBackground(Color.white);
+					setPassword(passwordField.getText());
+				}
 			}
 
 		});
@@ -459,7 +467,20 @@ public class EncryptionTool extends JFrame implements Tool {
 		encryptedCheckBox.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				doEncryptAction();
+				// if selected, set password to current passwordField text
+				if (encryptedCheckBox.isSelected()) {
+					setPassword(passwordField.getText());
+				}
+				// else decrypt and set password to ""
+				else {
+					XMLControlElement control = getCurrentControl();
+					if (control.getObjectClass() == Cryptic.class) {
+						control = decrypt(control);
+						control.setPassword(null);
+						displayXML(control);
+					}
+					setPassword(""); //$NON-NLS-1$
+				}
 			}
 
 		});
@@ -577,39 +598,6 @@ public class EncryptionTool extends JFrame implements Tool {
 		int x = (dim.width - getBounds().width) / 2;
 		int y = (dim.height - getBounds().height) / 2;
 		setLocation(x, y);
-	}
-
-	protected void doPasswordFocus() {
-		if (passwordField.getBackground() == Color.yellow) {
-			passwordField.setBackground(Color.white);
-			setPassword(passwordField.getText());
-		}
-	}
-
-	protected void doEncryptAction() {
-		// if selected, set password to current passwordField text
-		if (encryptedCheckBox.isSelected()) {
-			setPassword(passwordField.getText());
-		}
-		// else decrypt and set password to ""
-		else {
-			XMLControlElement control = getCurrentControl();
-			if (control.getObjectClass() == Cryptic.class) {
-				control = decrypt(control);
-				control.setPassword(null);
-				displayXML(control);
-			}
-			setPassword(""); //$NON-NLS-1$
-		}
-	}
-
-	protected void doPassword(KeyEvent e) {
-		if (e.getKeyCode() == KeyEvent.VK_ENTER) {
-			passwordField.setBackground(Color.white);
-			setPassword(passwordField.getText());
-		} else if (e.getKeyChar() != KeyEvent.CHAR_UNDEFINED) {
-			passwordField.setBackground(Color.yellow);
-		}
 	}
 
 }

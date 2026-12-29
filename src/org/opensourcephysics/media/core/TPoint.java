@@ -737,10 +737,6 @@ public class TPoint extends Point2D.Double implements Interactive, Trackable {
 
 	private class Follower implements PropertyChangeListener {
 
-		public Follower() {
-			// TODO Auto-generated constructor stub
-		}
-
 		@Override
 		public void propertyChange(PropertyChangeEvent e) {
 			TPoint p = (TPoint) e.getSource();

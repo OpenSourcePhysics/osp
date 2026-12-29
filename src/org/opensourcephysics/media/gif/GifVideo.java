@@ -59,7 +59,7 @@ import org.opensourcephysics.tools.ResourceLoader;
 public class GifVideo extends VideoAdapter {
 	// instance fields
 	protected GifDecoder decoder;
-	javax.swing.Timer timer;
+	private javax.swing.Timer timer;
 	private HashSet<DrawingPanel> panels = new HashSet<DrawingPanel>();
 
 	/**

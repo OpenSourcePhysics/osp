@@ -54,7 +54,7 @@ public class StepperClipControl extends ClipControl {
 	private double frameDuration = 100; // milliseconds
 	private double stepDuration; // milliseconds, with stepSize & rate adjustment
 	private boolean playing = false;
-	boolean readyToStep = true;
+	private boolean readyToStep = true;
 	private boolean stepDisplayed = true;
 	private int minDelay = 0; // milliseconds
 	private int maxDelay = 2000; // milliseconds

@@ -165,7 +165,7 @@ public void destroy() {
     }
   }
 
-  Class<?> createTarget() {
+  private Class<?> createTarget() {
     Class<?> type = null;
     targetError = null;
     // create the class loader
@@ -230,11 +230,7 @@ public void destroy() {
   }
 
   private class DisplayBtnListener implements ActionListener {
-    public DisplayBtnListener() {
-		// TODO Auto-generated constructor stub
-	}
-
-	@Override
+    @Override
 	public void actionPerformed(ActionEvent e) {
       if(singleApp&&(OSPRuntime.applet!=ApplicationApplet.this)) {
         disposeOwnedFrames();
@@ -277,7 +273,7 @@ public void destroy() {
 
   }
 
-  void disposeOwnedFrames() {
+  private void disposeOwnedFrames() {
 	JFrame[] frames = GUIUtils.getFrames();
     for(int i = 0, n = frames.length; i<n; i++) {
       if(frames[i].getClass().getName().startsWith("sun.plugin")) { //$NON-NLS-1$

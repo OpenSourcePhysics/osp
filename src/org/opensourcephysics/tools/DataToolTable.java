@@ -1072,7 +1072,7 @@ public class DataToolTable extends DataTable {
 		FontSizer.setFonts(popup, FontSizer.getLevel());
 	}
 
-	void numberFormatAction() {
+	private void numberFormatAction() {
 		// get list of all column names
 		int colCount = getColumnCount();
 		String[] names = new String[colCount - 1];

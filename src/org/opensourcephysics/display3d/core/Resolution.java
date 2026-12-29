@@ -32,11 +32,11 @@ import org.opensourcephysics.controls.XMLLoader;
 public class Resolution {
   static public final int DIVISIONS = 0;
   static public final int MAX_LENGTH = 1;
-  int type = DIVISIONS;
-  double maxLength = 1.0;
-  int n1 = 1;
-  int n2 = 1;
-  int n3 = 1;
+  private int type = DIVISIONS;
+  private double maxLength = 1.0;
+  private int n1 = 1;
+  private int n2 = 1;
+  private int n3 = 1;
 
   /**
    * A constructor for a resolution of type MAX_LENGTH.

@@ -119,7 +119,7 @@ public class SimpleTableDemo extends JPanel {
         add(scrollPane);
     }
 
-    void printDebugData(JTable table) {
+    private void printDebugData(JTable table) {
         int numRows = table.getRowCount();
         int numCols = table.getColumnCount();
         javax.swing.table.TableModel model = table.getModel();
@@ -140,7 +140,7 @@ public class SimpleTableDemo extends JPanel {
      * this method should be invoked from the
      * event-dispatching thread.
      */
-    static void createAndShowGUI() {
+    private static void createAndShowGUI() {
         //Create and set up the window.
         JFrame frame = new JFrame("SimpleTableDemo");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);

@@ -834,7 +834,7 @@ public void tableChanged(TableModelEvent e) {
   }
 
 	// determines whether the specified property is inspectable
-	boolean isInspectable(XMLProperty prop) {
+	private boolean isInspectable(XMLProperty prop) {
 		switch (prop.getPropertyType()) {
 		case XMLProperty.TYPE_OBJECT: //$NON-NLS-1$
 		case XMLProperty.TYPE_COLLECTION:

@@ -53,10 +53,10 @@ import org.opensourcephysics.controls.XMLControl;
 public class DeinterlaceFilter extends Filter {
 	// instance fields
 
-	boolean isOdd;
-	Inspector inspector;
-	JRadioButton odd;
-	JRadioButton even;
+	private boolean isOdd;
+	private Inspector inspector;
+	private JRadioButton odd;
+	private JRadioButton even;
 
 	/**
 	 * Constructs a default DeinterlaceFilter object.

@@ -23,7 +23,7 @@ import org.opensourcephysics.display.DrawingPanel;
  */
 public class ContourPlot implements Plot2D {
   private GridData griddata;
-  Color lineColor = new Color(0, 64, 0);  // dark green
+  private Color lineColor = new Color(0, 64, 0);  // dark green
   private boolean visible = true;
   private int contour_lines = 12;                 // number of contour lines
   private boolean showContourLines = true;

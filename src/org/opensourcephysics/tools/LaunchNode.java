@@ -83,7 +83,7 @@ public class LaunchNode extends DefaultMutableTreeNode {
 	String appletWidth = ""; // preferred applet width //$NON-NLS-1$
 	String appletHeight = ""; // preferred applet height //$NON-NLS-1$
 	ArrayList<DisplayTab> tabData = new ArrayList<DisplayTab>(); // list of display tabs
-	String fileName; // xml file name relative to tabset base
+	private String fileName; // xml file name relative to tabset base
 	Collection<Process> processes = new HashSet<Process>(); // processes launched by this node
 	Collection<JFrame> frames = new HashSet<JFrame>(); // frames launched by this node
 	Collection<Action> actions = new HashSet<Action>(); // terminateActions to be performed by this node
@@ -1356,10 +1356,6 @@ public class LaunchNode extends DefaultMutableTreeNode {
 	 * A class to save and load LaunchNode data in an XMLControl.
 	 */
 	private static class Loader extends XMLLoader {
-		public Loader() {
-			// TODO Auto-generated constructor stub
-		}
-
 		@Override
 		public void saveObject(XMLControl control, Object obj) {
 			LaunchNode node = (LaunchNode) obj;
@@ -1448,29 +1444,29 @@ public class LaunchNode extends DefaultMutableTreeNode {
 			// control.setValue("applet_width", dim.width); //$NON-NLS-1$
 			// control.setValue("applet_height", dim.height); //$NON-NLS-1$
 			// }
-			Enumeration<?> e = node.children();
-			if (e == DefaultMutableTreeNode.EMPTY_ENUMERATION)
-				return;
-			// list the children and save the list
-			ArrayList<Serializable> children = new ArrayList<Serializable>();
-			boolean saveAll = node.isSavingHiddenNodes();
-			while (e.hasMoreElements()) {
-				LaunchNode child = (LaunchNode) e.nextElement();
-				if (!saveAll && child.isHiddenInLauncher()) {
-					continue;
+			if (node.children != null) {
+				// list the children and save the list
+				ArrayList<Serializable> children = new ArrayList<Serializable>();
+				Enumeration<?> e = node.children();
+				boolean saveAll = node.isSavingHiddenNodes();
+				while (e.hasMoreElements()) {
+					LaunchNode child = (LaunchNode) e.nextElement();
+					if (!saveAll && child.isHiddenInLauncher()) {
+						continue;
+					}
+					if (node.isPreviewing()) {
+						children.add(child);
+					} else if ((child.fileName != null) && !node.isSelfContained()) {
+						children.add(child.fileName);
+					} else {
+						child.fileName = null;
+						child.setSelfContained(false);
+						children.add(child);
+					}
 				}
-				if (node.isPreviewing()) {
-					children.add(child);
-				} else if ((child.fileName != null) && !node.isSelfContained()) {
-					children.add(child.fileName);
-				} else {
-					child.fileName = null;
-					child.setSelfContained(false);
-					children.add(child);
+				if (children.size() > 0) {
+					control.setValue("child_nodes", children); //$NON-NLS-1$
 				}
-			}
-			if (children.size() > 0) {
-				control.setValue("child_nodes", children); //$NON-NLS-1$
 			}
 		}
 
@@ -1625,7 +1621,7 @@ public class LaunchNode extends DefaultMutableTreeNode {
 	 *
 	 * @return an array of String[2] {title, path}, one for each tab
 	 */
-	String[][] getDisplayData() {
+	private String[][] getDisplayData() {
 		if (tabData.isEmpty()) {
 			return null;
 		}
@@ -1642,7 +1638,7 @@ public class LaunchNode extends DefaultMutableTreeNode {
 	 *
 	 * @param data an array of String[2] {title, path}, one for each tab
 	 */
-	void setDisplayData(String[][] data) {
+	private void setDisplayData(String[][] data) {
 		if (data == null) {
 			return;
 		}
@@ -1658,7 +1654,7 @@ public class LaunchNode extends DefaultMutableTreeNode {
 	 *
 	 * @return an array of String[] arguments, one for each tab
 	 */
-	String[][] getDisplayArgs() {
+	private String[][] getDisplayArgs() {
 		if (tabData.isEmpty()) {
 			return null;
 		}
@@ -1676,7 +1672,7 @@ public class LaunchNode extends DefaultMutableTreeNode {
 	 *
 	 * @param data an array of String[] arguments, one for each tab
 	 */
-	void setDisplayArgs(String[][] data) {
+	private void setDisplayArgs(String[][] data) {
 		if (data == null) {
 			return;
 		}
@@ -1722,12 +1718,12 @@ public class LaunchNode extends DefaultMutableTreeNode {
 	 * A class to hold display tab data.
 	 */
 	public class DisplayTab {
-		String title;
+		private String title;
 		boolean hyperlinksEnabled = true;
 		/**
 		 * url or model class name
 		 */
-		String urlOrModel;
+		private String urlOrModel;
 		URL url;
 		Class<?> modelClass;
 		JComponent modelPane;

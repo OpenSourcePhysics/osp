@@ -75,7 +75,7 @@ public class DataRowTable extends JTable implements ActionListener {
 	      @Override
 		public void tableChanged(TableModelEvent e) {
 	    	  //showChange(e);
-	    	  notifyCellEvent(e);
+	    	  DataRowTable.this.firePropertyChange("cell", null, e); //$NON-NLS-1$
 	      }
 
 //		private void showChange(TableModelEvent e) {
@@ -121,10 +121,6 @@ public class DataRowTable extends JTable implements ActionListener {
 			column.setMaxWidth(3 * width);
 			column.setWidth(width);
 		}
-	}
-
-	protected void notifyCellEvent(TableModelEvent e) {
-  	  firePropertyChange("cell", null, e); //$NON-NLS-1$
 	}
 
 	/**
@@ -389,10 +385,6 @@ public class DataRowTable extends JTable implements ActionListener {
 	}
 
 	private class DataTableColumnModel extends DefaultTableColumnModel {
-		public DataTableColumnModel() {
-			// TODO Auto-generated constructor stub
-		}
-
 		/**
 		 * Method getColumn
 		 *

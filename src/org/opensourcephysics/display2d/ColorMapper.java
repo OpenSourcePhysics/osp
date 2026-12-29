@@ -30,16 +30,15 @@ public class ColorMapper {
   public static final int WIREFRAME = 7;     // special SurfacePlotter palette
   public static final int NORENDER = 8;      // special SurfacePlotter palette
   public static final int REDBLUE_SHADE = 9; // special SurfacePlotter palette
-  
-  Color[] colors;
+  private Color[] colors;
   private byte[][] rgbs;
-  double floor, ceil;
-  Color floorColor;
-  Color ceilColor;
+  private double floor, ceil;
+  private Color floorColor;
+  private Color ceilColor;
   private byte[] floorColorRGB;
   private byte[] ceilColorRGB;
-  int numColors;
-  int paletteType;
+  private int numColors;
+  private int paletteType;
   private JFrame legendFrame;
   protected ZExpansion zMap = null;
 
@@ -458,11 +457,7 @@ public class ColorMapper {
    * A class to save and load Circle objects in an XMLControl.
    */
   private static class ColorMapperLoader extends XMLLoader {
-    public ColorMapperLoader() {
-		// TODO Auto-generated constructor stub
-	}
-
-	/**
+    /**
      * Saves the ColorMapper's data in the xml control.
      * @param control XMLControl
      * @param obj Object

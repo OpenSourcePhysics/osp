@@ -80,20 +80,20 @@ public class LaunchSaver extends JDialog {
 	private boolean prevTabSetSelfContained;
 	private Map<Node, String> prevNodeNames = new HashMap<Node, String>();
 	private Map<Node, Boolean> prevNodeSelfContains = new HashMap<Node, Boolean>();
-	LaunchBuilder builder;
+	private LaunchBuilder builder;
 	private DefaultTreeModel treeModel;
-	JTree tree;
+	private JTree tree;
 	private ArrayList<TreePath> treePaths = new ArrayList<TreePath>();
-	JTextField pathField;
+	private JTextField pathField;
 	protected JCheckBox saveStateCheckBox;
 	private JButton chooseButton;
 	private JButton inspectButton;
-	Node root;
+	private Node root;
 	private JScrollPane treeScroller;
-	boolean approved = false;
-	Editor editor = new Editor();
-	JDialog inspector;
-	boolean active;
+	private boolean approved = false;
+	private Editor editor = new Editor();
+	private JDialog inspector;
+	private boolean active;
 
 	/**
 	 * Constructor.
@@ -167,7 +167,7 @@ public class LaunchSaver extends JDialog {
 	/**
 	 * Refreshes the GUI.
 	 */
-	void refresh() {
+	private void refresh() {
 		inspectButton.setEnabled(getSelectedNode() != null);
 		String path = null;
 		if (!Launcher.tabSetBasePath.equals("")) { //$NON-NLS-1$
@@ -190,7 +190,7 @@ public class LaunchSaver extends JDialog {
 	/**
 	 * Displays the properties of the selected node in an xml inspector.
 	 */
-	void inspectSelectedNode() {
+	private void inspectSelectedNode() {
 		Node node = getSelectedNode();
 		if (node == null) {
 			node = root;
@@ -211,7 +211,7 @@ public class LaunchSaver extends JDialog {
 	/**
 	 * Reverts to initial state.
 	 */
-	void revert() {
+	private void revert() {
 		Launcher.tabSetBasePath = prevTabSetBasePath;
 		builder.tabSetName = prevTabSetName;
 		builder.selfContained = prevTabSetSelfContained;
@@ -235,7 +235,7 @@ public class LaunchSaver extends JDialog {
 	 *
 	 * @param path the path
 	 */
-	void setTabSetBasePath(String path) {
+	private void setTabSetBasePath(String path) {
 		path = XML.forwardSlash(path);
 		// strip leading and trailing slashes
 		boolean leadingSlash = false;
@@ -270,7 +270,7 @@ public class LaunchSaver extends JDialog {
 	 * @param proposed the proposed name
 	 * @return the tabset name
 	 */
-	String setTabSetName(String proposed) {
+	private String setTabSetName(String proposed) {
 		String name = XML.getName(proposed);
 		if (!"xset".equals(XML.getExtension(name))) { //$NON-NLS-1$
 			while (name.indexOf(".") > -1) { //$NON-NLS-1$
@@ -528,7 +528,7 @@ public class LaunchSaver extends JDialog {
 	/**
 	 * Selects the tabset with a chooser.
 	 */
-	void chooseTabSet() {
+	private void chooseTabSet() {
 		String fileName = XML.getResolvedPath(builder.tabSetName, Launcher.tabSetBasePath);
 		JFileChooser chooser = Launcher.getXMLChooser();
 		chooser.setSelectedFile(new File(fileName));
@@ -543,7 +543,7 @@ public class LaunchSaver extends JDialog {
 		refresh();
 	}
 
-	ResizableIcon getIcon(Node node) {
+	private ResizableIcon getIcon(Node node) {
 		File file;
 		if (node == root) {
 			String path = XML.getResolvedPath(builder.tabSetName, Launcher.tabSetBasePath);
@@ -579,7 +579,7 @@ public class LaunchSaver extends JDialog {
 	 * A tree node.
 	 */
 	private class Node extends DefaultMutableTreeNode {
-		LaunchNode node;
+		private LaunchNode node;
 
 		// Constructor.
 		Node() {
@@ -744,10 +744,6 @@ public class LaunchSaver extends JDialog {
 	}
 
 	private class ExpansionListener implements TreeWillExpandListener {
-		public ExpansionListener() {
-			// TODO Auto-generated constructor stub
-		}
-
 		@Override
 		public void treeWillExpand(TreeExpansionEvent e) {
 			TreePath path = e.getPath();

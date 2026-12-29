@@ -60,14 +60,14 @@ public class LogFilter extends Filter {
 	// instance fields
 	private int level = Integer.MAX_VALUE;
 	private int[] lookup = new int[256];
-	boolean grayscale;
+	private boolean grayscale;
 	
 	// inspector fields
-	Inspector inspector;
-	JLabel levelLabel, highlightLabel, shadowLabel;
-	IntegerField field;
-	JSlider slider;
-	JCheckBox grayCheckbox;
+	private Inspector inspector;
+	private JLabel levelLabel, highlightLabel, shadowLabel;
+	private IntegerField field;
+	private JSlider slider;
+	private JCheckBox grayCheckbox;
 
 	/**
 	 * Constructs a LogFilter object.
@@ -193,7 +193,7 @@ public class LogFilter extends Filter {
 	 * 
 	 * @param level integer between +/-100
 	 */
-	void setLevel(int level) {
+	private void setLevel(int level) {
 		if (this.level == level)
 			return;
 		this.level = level;
@@ -220,11 +220,11 @@ public class LogFilter extends Filter {
 	}
 
 	
-	int getLevel() {
+	private int getLevel() {
 		return level;
 	}
 	
-	void setGrayscale(boolean gray) {
+	private void setGrayscale(boolean gray) {
 		if (grayscale == gray)
 			return;
 		grayscale = gray;

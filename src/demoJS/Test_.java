@@ -53,7 +53,7 @@ public class Test_ {
 		}
 	}
 
-	int test3() {
+	private int test3() {
 		// Some random tests
 
 		{

@@ -514,7 +514,7 @@ public class ClipInspector extends JDialog {
   /**
    * Reverts to the previous clip settings.
    */
-  void revert() {
+  private void revert() {
     clip.setStartFrameNumber(prevStart);
     clip.setStepSize(prevSize);
     clip.setStepCount(prevCount);

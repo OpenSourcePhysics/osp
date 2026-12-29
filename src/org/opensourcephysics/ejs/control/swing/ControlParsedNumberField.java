@@ -53,11 +53,7 @@ protected java.awt.Component createVisual(Object _visual) {
   // Private methods and inner classes
   // -------------------------------------
   private class MyActionListener implements java.awt.event.ActionListener {
-    public MyActionListener() {
-		// TODO Auto-generated constructor stub
-	}
-
-	@Override
+    @Override
 	public void actionPerformed(java.awt.event.ActionEvent _e) {
       // System.out.println ("Action for "+textfield.getText());
       setColor(defaultColor);

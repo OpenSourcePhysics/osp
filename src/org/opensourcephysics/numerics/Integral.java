@@ -269,7 +269,7 @@ public final class Integral {
     double state[];
     Function f;
 
-    FunctionRate(Function _f, double start) {
+    private FunctionRate(Function _f, double start) {
       state = new double[2];
       state[0] = 0;     // integral
       state[1] = start; // independent variable

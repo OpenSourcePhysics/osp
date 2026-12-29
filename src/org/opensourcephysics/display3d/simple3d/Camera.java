@@ -23,20 +23,18 @@ public class Camera implements org.opensourcephysics.display3d.core.Camera {
   static final int CHANGE_SCREEN = 5;
   static final int CHANGE_ANGLES = 6;
   // Configuration variables
-  int projectionMode = org.opensourcephysics.display3d.core.Camera.MODE_PERSPECTIVE;
-  double posX, posY, posZ;
-  double focusX;
-  double focusY;
-  double focusZ;
-  double distanceToScreen, rotationAngle = 0;
-  double alpha = 0.0, beta = 0.0;
+  private int projectionMode = org.opensourcephysics.display3d.core.Camera.MODE_PERSPECTIVE;
+  private double posX, posY, posZ;
+  private double focusX, focusY, focusZ;
+  private double distanceToScreen, rotationAngle = 0;
+  private double alpha = 0.0, beta = 0.0;
   // Implementation variables
-  double distanceToFocus, panelMaxSizeConstant;
+  private double distanceToFocus, panelMaxSizeConstant;
   double cosAlpha = 1, sinAlpha = 0, cosBeta = 1, sinBeta = 0;
-  double cosRot = 1, sinRot = 0;
-  double[] e1, e2, e3;
-  Projection projection = new Projection();
-  Quaternion rotation = new Quaternion(1, 0, 0, 0);
+  private double cosRot = 1, sinRot = 0;
+  private double[] e1, e2, e3;
+  private Projection projection = new Projection();
+  private Quaternion rotation = new Quaternion(1, 0, 0, 0);
 
   /**
    * The DrawingPanel3D to which it belongs.
@@ -375,11 +373,7 @@ public void copyFrom(org.opensourcephysics.display3d.core.Camera camera) {
   }
 
   private class Projection implements org.opensourcephysics.numerics.Transformation {
-    public Projection() {
-		// TODO Auto-generated constructor stub
-	}
-
-	@Override
+    @Override
 	public Object clone() {
       try {
         return super.clone();

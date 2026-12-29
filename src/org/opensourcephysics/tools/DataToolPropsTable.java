@@ -173,7 +173,7 @@ final public class DataToolPropsTable extends JTable {
 	 *
 	 * @return labels
 	 */
-	String[] getPropLabels() {
+	private String[] getPropLabels() {
 		return new String[] { ToolsRes.getString("DataToolPropsTable.Label.Markers"), //$NON-NLS-1$
 				ToolsRes.getString("DataToolPropsTable.Label.Lines"), //$NON-NLS-1$
 				ToolsRes.getString("DataToolPropsTable.Label.Style"), //$NON-NLS-1$
@@ -651,7 +651,7 @@ final public class DataToolPropsTable extends JTable {
 					working.setXSource((dataTable.workingMap.get(xName)).getYSource());
 				}
 				repaint();
-				notifyDisplay(name);
+				firePropertyChange(PROPERTY_PROPTABLE_DISPLAY, null, name); //$NON-NLS-1$
 			}
 		}
 
@@ -846,10 +846,6 @@ final public class DataToolPropsTable extends JTable {
 			if (r != null)
 				r.dispose();
 		}
-	}
-
-	public void notifyDisplay(String name) {
-		firePropertyChange(PROPERTY_PROPTABLE_DISPLAY, null, name);
 	}
 }
 

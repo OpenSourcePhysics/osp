@@ -61,18 +61,19 @@ import org.opensourcephysics.numerics.SuryonoParser;
 @SuppressWarnings("serial")
 public class FunctionTool extends JDialog implements PropertyChangeListener {
 	// static fields
-
+	
 	public static final String PROPERTY_FUNCTIONTOOL_PANEL = "panel";
 	public static final String PROPERTY_FUNCTIONTOOL_VISIBLE = "ft_visible";
-	public static final String PROPERTY_FUNCTIONTOOL_FUNCTION = "function";
+	public static final String PROPERTY_FUNCTIONTOOL_FUNCTION  = "function";
 
+	
 	public static class FTObject {
 
-		public Icon icon; // [0]
-		public String name; // [1]
-		public String displayName; // [2]
+		public Icon icon; //[0]
+		public String name; //[1]
+		public String displayName; //[2]
 		public Trackable track;
-
+		
 		public FTObject(Icon icon, String name, String displayName) {
 			this.icon = icon;
 			this.name = name;
@@ -88,12 +89,13 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 		@Override
 		public boolean equals(Object o) {
 			FTObject fto = (FTObject) o;
-			return fto != null && (name == null ? fto.name == null : name.equals(fto.name))
-					&& (track == null ? fto.track == null : track.equals(fto.track))
+			return fto != null 
+					&& (name == null ? fto.name == null : name.equals(fto.name))
+					&& (track == null ? fto.track == null : track.equals(fto.track))			
 					&& (displayName == null ? fto.displayName == null : displayName.equals(fto.displayName))
 					&& (icon == null ? fto.icon == null : icon.equals(fto.icon));
 		}
-
+		
 		@Override
 		public int hashCode() {
 			int h = 0;
@@ -132,8 +134,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 	protected HashSet<String> forbiddenNames = new HashSet<String>();
 
 	protected Set<DatasetCurveFitter> curveFitters = new HashSet<DatasetCurveFitter>();
-	protected Map<String, FunctionPanel> trackFunctionPanels = new TreeMap<String, FunctionPanel>(); // maps name to
-																										// FunctionPanel
+	protected Map<String, FunctionPanel> trackFunctionPanels = new TreeMap<String, FunctionPanel>(); // maps name to FunctionPanel
 	protected FunctionPanel selectedPanel;
 
 	protected String helpPath = ""; //$NON-NLS-1$
@@ -144,24 +145,21 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 
 	// GUI
 
-	// toolbars
-
+	// toolbars 
+	
 	private JPanel myContentPane = new JPanel(new BorderLayout());
 	private JPanel noData;
-
+	
 	private JToolBar toolbar;
-	Component[] toolbarComponents; // may be null
-
+	private Component[] toolbarComponents; // may be null
+	
 	protected JToolBar dropdownbar;
 	private JLabel dropdownLabel;
-	JComboBox<FTObject> dropdown;
-
+	private JComboBox<FTObject> dropdown;
+	
 	private JPanel buttonbar = new JPanel(new FlowLayout());
 //	private JButton helpButton, closeButton, fontButton, undoButton, redoButton;
-	JButton helpButton;
-	private JButton closeButton;
-	private JButton undoButton;
-	private JButton redoButton;
+	private JButton helpButton, closeButton, undoButton, redoButton;
 
 	private JPanel north = new JPanel(new BorderLayout());
 	private JScrollPane selectedPanelScroller;
@@ -171,10 +169,10 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 
 	protected String dropdownTipText;
 	protected String titleText;
-	protected String dropdownLabelText;
-
+	protected String dropdownLabelText;	
+	
 	private boolean haveGUI;
-	boolean isFitBuilder;
+	private boolean isFitBuilder;
 
 	// popup
 
@@ -184,6 +182,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 //	}
 //	private JMenuItem defaultFontSizeItem;
 
+	
 	/**
 	 * Constructs a tool for the specified component (must not be null)
 	 *
@@ -192,16 +191,17 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 	public FunctionTool(JFrame comp) {
 		this(comp, false, false);
 	}
-
+	
 	/**
 	 * Constructor allowing for a fitBuilder flag and lazyGUI option
-	 * 
 	 * @param comp
 	 * @param isFitBuilder
 	 * @param lazyGUI
 	 */
 	public FunctionTool(JFrame comp, boolean isFitBuilder, boolean lazyGUI) {
 
+		
+		
 		// modal if no owner (ie if comp is null)
 		super(comp);
 		this.isFitBuilder = isFitBuilder;
@@ -235,7 +235,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 	protected void createGUI() {
 		haveGUI = true;
 		// listen to ToolsRes for locale changes
-		ToolsRes.addPropertyChangeListener(ToolsRes.OSP_PROPERTY_LOCALE, this); // $NON-NLS-1$
+		ToolsRes.addPropertyChangeListener(ToolsRes.OSP_PROPERTY_LOCALE, this); //$NON-NLS-1$
 		// configure the dialog
 		setDefaultCloseOperation(WindowConstants.HIDE_ON_CLOSE);
 		// create the noData panel
@@ -263,7 +263,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 			@Override
 			public Dimension getMaximumSize() {
 				Dimension dim = super.getMaximumSize();
-				if (toolbarComponents != null
+			if (toolbarComponents != null
 						&& toolbarComponents.length > 0 & toolbarComponents[0] instanceof JButton) {
 					JButton button = (JButton) toolbarComponents[0];
 					dim.height = button.getHeight();
@@ -283,7 +283,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 				}
 				// add in alphabetical order, ignoring case
 				String displayName = obj.displayName;
-				// array.length > 2 ? (String) array[2] : (String) array[1];
+				//array.length > 2 ? (String) array[2] : (String) array[1];
 				// substitute localized name if this tool is a FitBuilder
 				if (isFitBuilder) {
 					displayName = FitBuilder.localize(displayName);
@@ -347,7 +347,27 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 		helpAction = new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				doHelpAction();
+				if (helpFrame == null) {
+					// show web help if available
+					String help = XML.getResolvedPath(helpPath, helpBase);
+					if (ResourceLoader.getResource(help) != null) {
+						helpFrame = new TextFrame(help);
+					} else {
+						String classBase = "/org/opensourcephysics/resources/tools/html/"; //$NON-NLS-1$
+						help = XML.getResolvedPath(helpPath, classBase);
+						helpFrame = new TextFrame(help);
+					}
+					// create help dialog
+					helpDialog = new JDialog(FunctionTool.this, false);
+					helpDialog.setContentPane(helpFrame.getContentPane());
+					helpDialog.setSize(700, 550);
+					// center on the screen
+					Dimension dim = Toolkit.getDefaultToolkit().getScreenSize();
+					int x = (dim.width - helpDialog.getBounds().width) / 2;
+					int y = (dim.height - helpDialog.getBounds().height) / 2;
+					helpDialog.setLocation(x, y);
+				}
+				helpDialog.setVisible(true);
 			}
 
 		};
@@ -391,29 +411,34 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 		setLocation(x, y);
 	}
 
-	protected void doHelpAction() {
-		if (helpFrame == null) {
-			// show web help if available
-			String help = XML.getResolvedPath(helpPath, helpBase);
-			if (ResourceLoader.getResource(help) != null) {
-				helpFrame = new TextFrame(help);
-			} else {
-				String classBase = "/org/opensourcephysics/resources/tools/html/"; //$NON-NLS-1$
-				help = XML.getResolvedPath(helpPath, classBase);
-				helpFrame = new TextFrame(help);
-			}
-			// create help dialog
-			helpDialog = new JDialog(FunctionTool.this, false);
-			helpDialog.setContentPane(helpFrame.getContentPane());
-			helpDialog.setSize(700, 550);
-			// center on the screen
-			Dimension dim = Toolkit.getDefaultToolkit().getScreenSize();
-			int x = (dim.width - helpDialog.getBounds().width) / 2;
-			int y = (dim.height - helpDialog.getBounds().height) / 2;
-			helpDialog.setLocation(x, y);
-		}
-		helpDialog.setVisible(true);
-	}
+//	private JPopupMenu createPopup() {
+//		popup = new JPopupMenu();
+//		FontSizer.setFonts(popup); // BH needs testing
+//		ButtonGroup group = new ButtonGroup();
+//		Action fontSizeAction = new AbstractAction() {
+//			@Override
+//			public void actionPerformed(ActionEvent e) {
+//				int i = Integer.parseInt(e.getActionCommand());
+//				setFontLevel(i);
+//			}
+//
+//		};
+//		for (int i = 0; i < 4; i++) {
+//			JMenuItem item = new JRadioButtonMenuItem("+" + i); //$NON-NLS-1$
+//			if (i == 0) {
+//				defaultFontSizeItem = item;
+//			}
+//			item.addActionListener(fontSizeAction);
+//			item.setActionCommand("" + i); //$NON-NLS-1$
+//			popup.add(item);
+//			group.add(item);
+//			if (i == fontLevel) {
+//				item.setSelected(true);
+//			}
+//		}
+//		defaultFontSizeItem.setText(ToolsRes.getString("Tool.MenuItem.DefaultFontSize")); //$NON-NLS-1$
+//		return popup;
+//	}
 
 	protected void setTitles() {
 		// subclasses only will do this
@@ -499,7 +524,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 	 * @return the added panel
 	 */
 	public void addPanel(String name, FunctionPanel panel) {
-		// System.out.println("FunctionTool.addPanel " + name); //$NON-NLS-1$
+		//System.out.println("FunctionTool.addPanel " + name); //$NON-NLS-1$
 		panel.setFontLevel(fontLevel);
 		panel.setName(name);
 		panel.setFunctionTool(this);
@@ -519,7 +544,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 	public FunctionPanel removePanel(String name) {
 		FunctionPanel panel = trackFunctionPanels.get(name);
 		if (panel != null) {
-			// OSPLog.finest("removing panel " + name); //$NON-NLS-1$
+			//OSPLog.finest("removing panel " + name); //$NON-NLS-1$
 			trackFunctionPanels.remove(name);
 			refreshDropdown(null);
 			firePropertyChange(PROPERTY_FUNCTIONTOOL_PANEL, panel, null); // $NON-NLS-1$
@@ -541,8 +566,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 		if ((panel == null) || prevName.equals(newName)) {
 			return panel;
 		}
-		// OSPLog.finest("renaming panel " + prevName + " to " + newName); //$NON-NLS-1$
-		// //$NON-NLS-2$
+		//OSPLog.finest("renaming panel " + prevName + " to " + newName); //$NON-NLS-1$ //$NON-NLS-2$
 		trackFunctionPanels.remove(prevName);
 		trackFunctionPanels.put(newName, panel);
 		panel.prevName = prevName;
@@ -621,7 +645,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 	 * Clears all FunctionPanels.
 	 */
 	public void clearPanels() {
-		// OSPLog.finest("clearing panels"); //$NON-NLS-1$
+		//OSPLog.finest("clearing panels"); //$NON-NLS-1$
 		trackFunctionPanels.clear();
 		refreshDropdown(null);
 	}
@@ -790,13 +814,13 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 			editor.repaint();
 		}
 	}
-
+	
 	/**
 	 * Fires a property change. This makes this method visible to the tools package.
 	 */
 	@Override
 	protected void firePropertyChange(String name, Object oldObj, Object newObj) {
-		// System.out.println("FunctionTool firing " + name);
+		//System.out.println("FunctionTool firing " + name);
 		super.firePropertyChange(name, oldObj, newObj);
 	}
 
@@ -878,7 +902,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 	 * 
 	 * @param name the name
 	 */
-	void select(String name) {
+	private void select(String name) {
 		if (refreshing)
 			return;
 		FunctionPanel panel = (name == null) ? null : trackFunctionPanels.get(name);
@@ -907,7 +931,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 		c.repaint();
 		firePropertyChange(PROPERTY_FUNCTIONTOOL_PANEL, prev, panel); // $NON-NLS-1$
 	}
-
+	
 	/**
 	 * Gets a unique name.
 	 *
@@ -1068,8 +1092,7 @@ public class FunctionTool extends JDialog implements PropertyChangeListener {
 		// check for localized "row" name
 		// check for parser terms
 		return (DataTable.rowName.equals(name) || FunctionTool.arrayContains(parserNames, name)
-				|| FunctionTool.arrayContains(UserFunction.dummyVars, name)
-				|| !Double.isNaN(SuryonoParser.getNumber(name)));
+				|| FunctionTool.arrayContains(UserFunction.dummyVars, name) || !Double.isNaN(SuryonoParser.getNumber(name)));
 	}
 
 }

@@ -35,8 +35,7 @@ public class Style implements org.opensourcephysics.display3d.core.Style {
    */
   private int position = CENTERED;
   // Implementation variables
-  boolean drawFillsSet = false;
-  boolean drawLinesSet = false;
+  private boolean drawFillsSet = false, drawLinesSet = false;
   private String textureFile1 = null;
   private String textureFile2 = null;
   private double transpTexture = Double.NaN;

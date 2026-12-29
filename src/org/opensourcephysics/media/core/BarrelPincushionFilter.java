@@ -67,14 +67,12 @@ public class BarrelPincushionFilter extends Filter {
 	// instance fields
 	private double[] xOut, yOut, xIn, yIn; // pixel positions on input and output images
 	private double pixelsToCorner; // half image diagonal in pixels
-	private boolean isValidTransform = false;
-	boolean updatingDisplay = false;
-	private boolean dimensionsChanged = false;
+	private boolean isValidTransform = false, updatingDisplay = false, dimensionsChanged = false;
 
 	// parameters
-	int interpolation = 1; // neighborhood size for color interpolation
-	double alpha = 0;
-	double scaleFactor = 1;
+	private int interpolation = 1; // neighborhood size for color interpolation
+	private double alpha = 0;
+	private double scaleFactor = 1;
 
 	// inspector and circle
 	private Inspector inspector;

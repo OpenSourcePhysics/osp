@@ -150,7 +150,7 @@ public class Launcher {
 	protected static ResizableIcon backIcon, forwardIcon, backDisabledIcon, forwardDisabledIcon;
 	@SuppressWarnings("javadoc")
 	public static boolean singleAppMode = false;
-	static boolean newVMAllowed = false;
+	private static boolean newVMAllowed = false;
 	protected static javax.swing.Timer frameFinder;
 	protected static ArrayList<JFrame> existingFrames = new ArrayList<JFrame>();
 	protected static String[] extractExtensions = { "pdf", "txt", "doc" }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
@@ -2916,7 +2916,7 @@ public class Launcher {
 		/**
 		 * Constructor LauncherFrame
 		 */
-		LauncherFrame() {
+		private LauncherFrame() {
 			setName("LauncherTool"); //$NON-NLS-1$
 			try {
 				setIconImage(ResourceLoader.getImageIcon(OSPRuntime.OSP_ICON_FILE).getImage());
@@ -2941,10 +2941,6 @@ public class Launcher {
 	 * A cell renderer class to show launchable nodes.
 	 */
 	private class LaunchRenderer extends DefaultTreeCellRenderer {
-		public LaunchRenderer() {
-			// TODO Auto-generated constructor stub
-		}
-
 		@Override
 		public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded,
 				boolean leaf, int row, boolean hasFocus) {
@@ -3489,7 +3485,7 @@ public class Launcher {
 	 * @param args              the main method arguments
 	 * @param desiredMemorySize the desired memory size in MB
 	 */
-	static void start(String[] args, long desiredMemorySize) {
+	private static void start(String[] args, long desiredMemorySize) {
 		// get current memory size
 		/** @j2sIgnore */ { // Added by WC.
 			java.lang.management.MemoryMXBean memory = java.lang.management.ManagementFactory.getMemoryMXBean();
@@ -3842,7 +3838,7 @@ public class Launcher {
 	 *
 	 * @param node the launch node
 	 */
-	void inspect(LaunchNode node) {
+	private void inspect(LaunchNode node) {
 		XMLControl xml = new XMLControlElement(node);
 		if (hasEJSModel(node)) {
 			String name = XML.getSimpleClassName(node.getLaunchClass());
@@ -3854,7 +3850,7 @@ public class Launcher {
 		tableInspector.setVisible(true);
 	}
 
-	static void findFramesFor(final LaunchNode node, JFrame[] prevFrames, final Runnable runner) {
+	private static void findFramesFor(final LaunchNode node, JFrame[] prevFrames, final Runnable runner) {
 		// get current frames
 		JFrame[] frames = GUIUtils.getFrames();
 		// make newFrames collection

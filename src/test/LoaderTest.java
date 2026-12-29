@@ -110,11 +110,11 @@ public class LoaderTest {
 		frame.setVisible(true);
 	}
 
-	void setEditorText(String text) {
+	private void setEditorText(String text) {
 		textArea.setText(text);
 	}
 
-	void showHelp() {
+	private void showHelp() {
 		String msg = "The Lord helps those who help themselves.";
 		JOptionPane.showMessageDialog(null, msg);
 		System.out.println(msg);
@@ -125,7 +125,7 @@ public class LoaderTest {
 	 *
 	 * @return the library browser
 	 */
-	LibraryBrowser getLibraryBrowser() {
+	private LibraryBrowser getLibraryBrowser() {
 		if (libraryBrowser == null) {
 			try {
 // BH this disallows Tracker lib in JS
@@ -161,7 +161,7 @@ public class LoaderTest {
 		return libraryBrowser;
 	}
 
-	void enableDragAndDrop(JTextArea jt) {
+	private void enableDragAndDrop(JTextArea jt) {
 		new DropTarget(jt, new DropTargetListener() {
 			@Override
 			public void dragEnter(DropTargetDragEvent e) {
@@ -200,7 +200,7 @@ public class LoaderTest {
 		});
 	}
 
-	void openDnDResource(String target, String fileName) {
+	private void openDnDResource(String target, String fileName) {
 		boolean loadFailed = false;
 		try {
 			// download target to osp cache
@@ -243,7 +243,7 @@ public class LoaderTest {
 		}
 	}
 
-	void openLibraryResource(LibraryResource record) {
+	private void openLibraryResource(LibraryResource record) {
 		boolean loadFailed = false;
 		try {
 			libraryBrowser.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
@@ -292,7 +292,7 @@ public class LoaderTest {
 		}
 	}
 
-	boolean loadIntoEditor(String path) {
+	private boolean loadIntoEditor(String path) {
 		Map<String, ZipEntry> contents = ResourceLoader.getZipContents(path, true);
 		// extract the zip file contents
 		xmlFiles.clear();
@@ -320,11 +320,11 @@ public class LoaderTest {
 		return true;
 	}
 
-	boolean isZip(String path) {
+	private boolean isZip(String path) {
 		return path.toLowerCase().endsWith(".zip") || path.toLowerCase().endsWith(".trz");
 	}
 
-	boolean saveNewZip() {
+	private boolean saveNewZip() {
 		// choose zip file path and create list to fill
 		ArrayList<File> toBeZipped = defineZipFilePath();
 		if (toBeZipped == null)
@@ -351,7 +351,7 @@ public class LoaderTest {
 	 * @param target the file
 	 * @return the saved file, or null if failed
 	 */
-	File saveEditorTextTo(File target) {
+	private File saveEditorTextTo(File target) {
 		if (target == null)
 			return null;
 		if (!(target.getParentFile().exists() || target.getParentFile().mkdirs()))
@@ -373,7 +373,7 @@ public class LoaderTest {
 	 *
 	 * @return empty List<File> to fill with files to be zipped
 	 */
-	ArrayList<File> defineZipFilePath() {
+	private ArrayList<File> defineZipFilePath() {
 		// show file chooser to get directory and zip name
 		AsyncFileChooser chooser = getFileChooser();
 		int result = chooser.showSaveDialog(frame);
@@ -411,7 +411,7 @@ public class LoaderTest {
 		};
 	}
 
-	AsyncFileChooser getFileChooser() {
+	private AsyncFileChooser getFileChooser() {
 		if (fileChooser == null) {
 			File dir = (OSPRuntime.chooserDir == null) ? new File(OSPRuntime.getUserHome())
 					: new File(OSPRuntime.chooserDir);
@@ -442,7 +442,7 @@ public class LoaderTest {
 	 * 
 	 * @param zipList the list of files to be zipped
 	 */
-	boolean prepareZipFiles(ArrayList<File> zipList) {
+	private boolean prepareZipFiles(ArrayList<File> zipList) {
 
 		String tmpDir = getTempDirectory();
 		// save edited file and add to the list
@@ -486,7 +486,7 @@ public class LoaderTest {
 		return true;
 	}
 
-	String getTempDirectory() {
+	private String getTempDirectory() {
 		if (tempDir == null) {
 			tempDir = new File(System.getProperty("java.io.tmpdir"), "ejss" + new Random().nextInt()).toString()
 					+ File.separator;

@@ -161,7 +161,7 @@ public class DiagnosticsForThreads extends JPanel {
 			}
 		}
 
-		void runWork() {
+		private void runWork() {
 			Runnable transferPending = new Runnable() {
 				@Override
 				public void run() {
@@ -214,7 +214,7 @@ public class DiagnosticsForThreads extends JPanel {
 			}
 		}
 
-		void transferPendingCellData() {
+		private void transferPendingCellData() {
 			synchronized (dataLock) {
 				cellData = pendingCellData;
 				rowCount = cellData.length;

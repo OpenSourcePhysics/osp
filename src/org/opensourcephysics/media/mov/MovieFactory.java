@@ -96,7 +96,7 @@ public class MovieFactory {
 		}
 	}
 
-	static PropertyChangeListener[] errorListener = new PropertyChangeListener[] {
+	private static PropertyChangeListener[] errorListener = new PropertyChangeListener[] {
 		new PropertyChangeListener() {
 			@Override
 			public void propertyChange(PropertyChangeEvent e) {

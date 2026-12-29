@@ -130,7 +130,7 @@ public class ParsableTextArea extends JTextArea {
     }
   }
 
-  synchronized void updateText() { // should only be called from event queue
+  private synchronized void updateText() { // should only be called from event queue
     synchronized(currentMap) {
       synchronized(pendingMap) {
         if(pendingMap.size()==0) {

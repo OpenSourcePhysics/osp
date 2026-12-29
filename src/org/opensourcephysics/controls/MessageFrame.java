@@ -56,7 +56,7 @@ public class MessageFrame extends JFrame {
   
   private static int SEVERE = Level.SEVERE.intValue(), WARNING = Level.WARNING.intValue(), INFO = Level.INFO.intValue(), CONFIG = Level.CONFIG.intValue(), FINE = Level.FINE.intValue(), FINER = Level.FINER.intValue(), FINEST = Level.FINEST.intValue();
   private static ArrayList<JRadioButtonMenuItem> buttonList = new ArrayList<JRadioButtonMenuItem>();
-  JTextPane textPane = new JTextPane();
+  private JTextPane textPane = new JTextPane();
 
   private MessageFrame() {
     // create the panel, text pane and scroller

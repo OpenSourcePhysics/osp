@@ -1237,7 +1237,7 @@ private static String fixVideoPath(String path) {
 		}); 
 	}
 		
-	static void openVideoPanelFileSync(File file, VideoPanel vidPanel) {
+	private static void openVideoPanelFileSync(File file, VideoPanel vidPanel) {
 		// BH Can this be a directory? user selects that?
 		String path = file.getAbsolutePath();
 		if (ResourceLoader.isJarZipTrz(path, false)) { 

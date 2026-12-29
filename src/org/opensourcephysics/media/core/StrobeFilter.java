@@ -61,14 +61,13 @@ public class StrobeFilter extends Filter {
 	protected int[] prevPixels;
 	private double fade;
 	private double defaultFade = 0;
-	boolean brightTrails = false;
+	private boolean brightTrails = false;
 	// inspector fields
 	private Inspector inspector;
-	JLabel fadeLabel;
-	NumberField fadeField;
-	JSlider fadeSlider;
-	JRadioButton darkButton;
-	JRadioButton brightButton;
+	private JLabel fadeLabel;
+	private NumberField fadeField;
+	private JSlider fadeSlider;
+	private JRadioButton darkButton, brightButton;
 
 	/**
 	 * Constructs a StrobeFilter object with default fade.

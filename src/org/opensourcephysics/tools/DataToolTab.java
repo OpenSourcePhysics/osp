@@ -137,10 +137,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	// static fields
 
 	protected static DecimalFormat correlationFormat = (DecimalFormat) NumberFormat.getInstance();
-	static final Cursor SELECT_CURSOR;
-	static final Cursor SELECT_ZOOM_CURSOR;
-	static final Cursor SELECT_REMOVE_CURSOR;
-	static final Cursor SELECT_ADD_CURSOR;
+	private static final Cursor SELECT_CURSOR, SELECT_ZOOM_CURSOR;
+	private static final Cursor SELECT_REMOVE_CURSOR, SELECT_ADD_CURSOR;
 	// mouse states
 	private final static int STATE_INACTIVE = 0;
 	private final static int STATE_SELECT = 1;
@@ -173,7 +171,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 	// instance fields
 
-	DatasetCurveFitter curveFitter;
+	private DatasetCurveFitter curveFitter;
 
 	public DatasetCurveFitter getCurveFitter() {
 		checkGUI();
@@ -229,13 +227,13 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	protected JLabel shiftXLabel, shiftYLabel, selectedXLabel, selectedYLabel;
 	protected int selectedDataIndex = -1;
 	protected boolean toggleMeasurement, freezeMeasurement;
-	int mouseState = STATE_INACTIVE;
+	private int mouseState = STATE_INACTIVE;
 	private BitSet rowsInside = new BitSet(); // points inside selectionBox
 	private BitSet recent = new BitSet(); // points recently added or removed
 	private boolean selectionChanged, readyToFindHits, selectionBoxChanged;
 	private Interactive mouseDrawable;
-	Timer timerToFindHits;
-	boolean fitterWasVisible;
+	private Timer timerToFindHits;
+	private boolean fitterWasVisible;
 
 	/**
 	 * Constructs a DataToolTab for the specified Data.
@@ -2133,7 +2131,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		prevShiftY = refreshShiftFields();
 	}
 
-	int getMouseState(MouseEvent e) {
+	private int getMouseState(MouseEvent e) {
 		boolean button3 = (e.getModifiersEx() & MouseEvent.BUTTON3_DOWN_MASK) == MouseEvent.BUTTON3_DOWN_MASK;
 		boolean shift = e.isShiftDown();
 		boolean ctrl = e.isControlDown();
@@ -2365,12 +2363,12 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			timerToFindHits.start();
 	}
 
-	boolean isFitterVisible() {
+	private boolean isFitterVisible() {
 //		return splitPanes[1].getDividerLocation() <= splitPanes[1].getMaximumDividerLocation();
 		return curveFitter != null && splitPanes[1].getBottomComponent() == curveFitter;
 	}
 
-	void findHits(boolean showInTable) {
+	private void findHits(boolean showInTable) {
 		if (!readyToFindHits || showInTable && !selectionBoxChanged)
 			return;
 		selectionBoxChanged = false;
@@ -2385,7 +2383,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 //	new Thread(runner).start();
 	}
 
-	void findHitsRun(boolean showInTable) {
+	private void findHitsRun(boolean showInTable) {
 		if (dataTable.workingData == null || dataTable.workingRowToModelRow == null)
 			return;
 		double[][] screenPoints = dataTable.workingData.getScreenCoordinates();
@@ -2552,7 +2550,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	/**
 	 * Initializes this panel.
 	 */
-	void init() {
+	private void init() {
 		if (isInitialized) {
 			return;
 		}

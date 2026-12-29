@@ -64,7 +64,7 @@ public class DrawingFrame extends OSPFrame implements ClipboardOwner {
 	// protected static String defaultToolsFileName = "drawing_tools.xml";
 	protected JMenu fileMenu, editMenu;
 	protected JMenuItem copyItem, pasteItem, replaceItem;
-	public DrawingPanel drawingPanel;
+	protected DrawingPanel drawingPanel;
 	protected final static int MENU_SHORTCUT_KEY_MASK = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask();
 	protected Window customInspector; // optional custom inspector for this frame
 	protected Tool reply;

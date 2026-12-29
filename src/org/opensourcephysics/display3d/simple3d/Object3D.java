@@ -19,7 +19,7 @@ package org.opensourcephysics.display3d.simple3d;
 class Object3D {
   private final Element element;
   private int index;
-  double distance = Double.NaN;
+  private double distance = Double.NaN;
 
   /**
    * Gets the element that contains this Object3D

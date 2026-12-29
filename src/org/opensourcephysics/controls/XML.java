@@ -820,7 +820,7 @@ public class XML {
 		 *                like 20; just for checking tags such as <object...> and
 		 *                <property...> and for processing "<![CDATA["
 		 */
-		XMLParser(Reader r, int maxChar) {
+		private XMLParser(Reader r, int maxChar) {
 			super(r, maxChar);
 		}
 
@@ -1091,7 +1091,7 @@ public class XML {
 		 * @return
 		 * @throws IOException
 		 */
-		String readObjectValue(String tagName) throws IOException {
+		private String readObjectValue(String tagName) throws IOException {
 			String endTag = (tagName == null ? null : "/" + tagName);
 			// adding one to clear termination character
 			int endTagLen = (endTag == null ? 0 : endTag.length() + 1);
@@ -1177,7 +1177,7 @@ public class XML {
 			return sb.toString();
 		}
 
-		String readNextComment() throws IOException {
+		private String readNextComment() throws IOException {
 			return readNextTag(TAG_COMMENT, Integer.MAX_VALUE);
 		}
 

@@ -160,11 +160,7 @@ public void draw(DrawingPanel panel, Graphics g) {
    * A class to save and load Dataset data in an XMLControl.
    */
   private static class Loader extends XMLLoader {
-    public Loader() {
-		// TODO Auto-generated constructor stub
-	}
-
-	@Override
+    @Override
 	public void saveObject(XMLControl control, Object obj) {
       Trail trail = (Trail) obj;
       control.setValue("connected", trail.connected);      //$NON-NLS-1$

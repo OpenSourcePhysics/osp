@@ -257,15 +257,11 @@ public class ArrayInspector extends JDialog implements PropertyChangeListener {
 			@Override
 			public void windowClosing(java.awt.event.WindowEvent e) {
 				if (changed) {
-					notifyArrayData(null);
+					firePropertyChange("arrayData", null, null); //$NON-NLS-1$
 				}
 			}
 
 		});
-	}
-
-	protected void notifyArrayData(Object newValue) {
-		firePropertyChange("arrayData", null, newValue); //$NON-NLS-1$
 	}
 
 	private ArrayInspector(int[] array) {

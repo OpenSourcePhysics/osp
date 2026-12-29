@@ -34,8 +34,8 @@ public class InteractivePanel extends DrawingPanel implements InteractiveMouseHa
   public static final int MOUSE_MOVED = 7;
   protected String cursorColor= "transparent";
   protected boolean containsInteractive;
-  public int mouseAction;
-  public MouseEvent mouseEvent;
+  protected int mouseAction;
+  protected MouseEvent mouseEvent;
   protected InteractiveMouseHandler mouseHandler;
   private Interactive iaDraggable; // interactive object that is being dragged
   private Selectable iaSelectable; // interactive object that has been selected

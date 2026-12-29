@@ -148,7 +148,7 @@ public class ProgressBarSimpleDemo {
 		public final static int STATE_PROGRESSING = 1;
 		public final static int STATE_DONE = 99;
 
-		final StateHelper helper;
+		final private StateHelper helper;
 
 		protected int delayMillis = 1000;
 		protected Function<Integer, Void> onExit;

@@ -100,25 +100,23 @@ public class RadialDistortionFilter extends Filter {
 
 	// instance fields
 	private double[] xOut, yOut, xIn, yIn; // pixel positions on input and output images
-	double pixelsToCorner; // half image diagonal in pixels
-	private boolean isValidTransform = false;
-	boolean updatingDisplay = false;
-	private boolean dimensionsChanged = false;
-	double outputFOV;
+	private double pixelsToCorner; // half image diagonal in pixels
+	private boolean isValidTransform = false, updatingDisplay = false, dimensionsChanged = false;
+	private double outputFOV;
 	private boolean hasLowerLimit;
-	int lowerRadiusLimit = (int) (100 * minRadius);
+	private int lowerRadiusLimit = (int) (100 * minRadius);
 
 	// parameters
 	private int interpolation = 1; // neighborhood size for color interpolation
-	double fixedRadius = 0.75; // radius (relative to corner distance) that remains fixed in corrected image
-	double sourceFOV = Math.PI / 2;
-	String sourceProjectionType = RECTILINEAR;
-	String outputProjectionType = RECTILINEAR;
-	Color color = Color.GREEN;
+	private double fixedRadius = 0.75; // radius (relative to corner distance) that remains fixed in corrected image
+	private double sourceFOV = Math.PI / 2;
+	private String sourceProjectionType = RECTILINEAR;
+	private String outputProjectionType = RECTILINEAR;
+	private Color color = Color.GREEN;
 
 	// inspector and circle
 	private Inspector inspector;
-	Circle circle;
+	private Circle circle;
 
 	static {
 		PROJECTION_TYPES.add(RECTILINEAR);
@@ -282,7 +280,7 @@ public class RadialDistortionFilter extends Filter {
 	 *
 	 * @return the list of types
 	 */
-	String[] getProjectionTypeDescriptions() {
+	private String[] getProjectionTypeDescriptions() {
 		String[] types = new String[PROJECTION_TYPES.size()];
 		for (int i = 0; i < types.length; i++) {
 			String next = PROJECTION_TYPES.get(i);
@@ -466,7 +464,7 @@ public class RadialDistortionFilter extends Filter {
 	/**
 	 * Sets the output FOV based on projection types and fixed radius.
 	 */
-	void refreshScale() {
+	private void refreshScale() {
 
 		if (sourceFOV == 0)
 			return;
@@ -667,7 +665,7 @@ public class RadialDistortionFilter extends Filter {
 							(newColor) -> {
 								if (newColor != null) {
 									color = newColor;
-									notifyColor(newColor);
+									firePropertyChange(PROPERTY_FILTER_COLOR, null, newColor);
 								}
 							});
 				}
@@ -879,10 +877,6 @@ public class RadialDistortionFilter extends Filter {
 			circleBox.add(box);
 		}
 
-		protected void notifyColor(Color newColor) {
-			firePropertyChange(PROPERTY_FILTER_COLOR, null, newColor);
-		}
-
 		/**
 		 * Refreshes this inspector's GUI
 		 */
@@ -974,10 +968,6 @@ public class RadialDistortionFilter extends Filter {
 		TPoint center = new TPoint(), corner = new TPoint();
 		Ellipse2D ellipse = new Ellipse2D.Double();
 		Stroke stroke = new BasicStroke(2);
-
-		public Circle() {
-			// TODO Auto-generated constructor stub
-		}
 
 		@Override
 		public void draw(DrawingPanel panel, Graphics g) {

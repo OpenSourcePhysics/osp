@@ -72,26 +72,25 @@ class LibraryManager extends JDialog {
 	protected final static int SELECT_SEARCH      = 2;
 	protected final static int SELECT_CACHE       = 3;
 	
-	LibraryBrowser browser;
-	Library library;
-	JTabbedPane tabbedPane;
+	private LibraryBrowser browser;
+	private Library library;
+	private JTabbedPane tabbedPane;
 	private JPanel collectionsPanel, importsPanel, searchPanel, cachePanel;
 	//, recentPanel;
 	private JList<String> collectionList;
 	private JList<String> guestList;
-	JTextField nameField;
-	private JTextField pathField;
+	private JTextField nameField, pathField;
 	private JButton okButton, setCacheButton;
 	private JButton moveUpButton, moveDownButton, addButton, removeButton; // for collections and imports tabs
 	private JButton allButton, noneButton, clearCacheButton; // for search and cache tabs
 	private JToolBar libraryButtonbar;
 	private Box nameBox, pathBox, libraryEditBox, searchBox, cacheBox;
 	private JLabel nameLabel, pathLabel;
-	Font sharedFont;
+	private Font sharedFont;
 	private TitledBorder collectionsTitleBorder, importsTitleBorder, searchTitleBorder, cacheTitleBorder;
 	private ArrayList<SearchCheckBox> checkboxes = new ArrayList<SearchCheckBox>();
 	private Dimension defaultSize = new Dimension(400, 300);
-	Border listButtonBorder;
+	private Border listButtonBorder;
 
 	/**
 	 * Constructor for a frame
@@ -208,7 +207,16 @@ class LibraryManager extends JDialog {
 		ActionListener nameAction = new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				doNameFieldAction();
+				String path = pathField.getText();
+				String prev = library.getPathToNameMap().getMappedName(path);
+				String input = nameField.getText().trim();
+				if (input == null || input.equals("") || input.equals(prev)) { //$NON-NLS-1$
+					return;
+				}
+				library.renameCollection(path, input);
+				browser.refreshCollectionsMenu();
+				collectionList.repaint();
+				refreshGUI();
 			}
 		};
 		nameField = new LibraryTreePanel.EntryField();
@@ -393,7 +401,15 @@ class LibraryManager extends JDialog {
 		tabbedPane.addChangeListener(new ChangeListener() {
 			@Override
 			public void stateChanged(ChangeEvent e) {
-				doTabChanged();
+				if (tabbedPane.getSelectedComponent() == collectionsPanel) {
+					collectionsPanel.add(libraryButtonbar, BorderLayout.NORTH);
+					collectionsPanel.add(libraryEditBox, BorderLayout.SOUTH);
+					refreshGUI();
+				} else if (tabbedPane.getSelectedComponent() == importsPanel) {
+					importsPanel.add(libraryButtonbar, BorderLayout.NORTH);
+					importsPanel.add(libraryEditBox, BorderLayout.SOUTH);
+					refreshGUI();
+				}
 			}
 		});
 
@@ -407,31 +423,6 @@ class LibraryManager extends JDialog {
 		JPanel south = new JPanel();
 		south.add(okButton);
 		contentPane.add(south, BorderLayout.SOUTH);
-	}
-
-	protected void doNameFieldAction() {
-		String path = pathField.getText();
-		String prev = library.getPathToNameMap().getMappedName(path);
-		String input = nameField.getText().trim();
-		if (input == null || input.equals("") || input.equals(prev)) { //$NON-NLS-1$
-			return;
-		}
-		library.renameCollection(path, input);
-		browser.refreshCollectionsMenu();
-		collectionList.repaint();
-		refreshGUI();
-	}
-
-	protected void doTabChanged() {
-		if (tabbedPane.getSelectedComponent() == collectionsPanel) {
-			collectionsPanel.add(libraryButtonbar, BorderLayout.NORTH);
-			collectionsPanel.add(libraryEditBox, BorderLayout.SOUTH);
-			refreshGUI();
-		} else if (tabbedPane.getSelectedComponent() == importsPanel) {
-			importsPanel.add(libraryButtonbar, BorderLayout.NORTH);
-			importsPanel.add(libraryEditBox, BorderLayout.SOUTH);
-			refreshGUI();
-		}
 	}
 
 	protected void doMove(boolean isUp) {

@@ -171,13 +171,13 @@ public class DataTable extends JTable {
 	public static final int MODE_CANCEL = 0;
 	public static final int MODE_UNKNOWN = MODE_MASK_REBUILD;
 
-	static final Color PANEL_BACKGROUND = javax.swing.UIManager.getColor("Panel.background"); //$NON-NLS-1$
+	private static final Color PANEL_BACKGROUND = javax.swing.UIManager.getColor("Panel.background"); //$NON-NLS-1$
 	private static final Color LIGHT_BLUE = new Color(204, 204, 255);
 
 	protected static final String NO_PATTERN = DisplayRes.getString("DataTable.FormatDialog.NoFormat"); //$NON-NLS-1$
 	public static final String rowName = DisplayRes.getString("DataTable.Header.Row"); //$NON-NLS-1$
 
-	public static final DoubleRenderer defaultDoubleRenderer = new DoubleRenderer();
+	protected static final DoubleRenderer defaultDoubleRenderer = new DoubleRenderer();
 
 	
 	private HashMap<String, PrecisionRenderer> precisionRenderersByColumnName = new HashMap<String, PrecisionRenderer>();
@@ -187,7 +187,7 @@ public class DataTable extends JTable {
 	 * aka JTable.dataModel
 	 * 
 	 */
-	public OSPDataTableModel dataTableModel;
+	protected OSPDataTableModel dataTableModel;
 
 	protected RowNumberRenderer rowNumberRenderer;
 
@@ -886,15 +886,15 @@ public class DataTable extends JTable {
 
 		final private ArrayList<DataTableElement> dataTableElements;
 		boolean rowNumberVisible;
-		SortDecorator decorator;
+		private SortDecorator decorator;
 		protected TableModelEvent lastModelEvent;
 
 		protected int columnCount;
-		int rowCount;
+		private int rowCount;
 		protected boolean haveColumnClasses = true;
 
-		BitSet selectedModelRows = new BitSet();
-		BitSet selectedModelCols = new BitSet();
+		private BitSet selectedModelRows = new BitSet();
+		private BitSet selectedModelCols = new BitSet();
 		private TableModel foundModel;
 
 		protected OSPDataTableModel() {
@@ -957,7 +957,7 @@ public class DataTable extends JTable {
 
 
 		protected void addColumnSelectionInterval(int coli, int colj) {
-	        getColumnModel().getSelectionModel().addSelectionInterval(coli, colj);
+	        columnModel.getSelectionModel().addSelectionInterval(coli, colj);
 			int labelCol = convertColumnIndexToView(0);
 			selectedModelCols.clear();
 			int[] selected = getSelectedColumns(); // selected view columns
@@ -1329,7 +1329,7 @@ public class DataTable extends JTable {
 			 * Constructor SortDecorator
 			 * 
 			 */
-			SortDecorator() {
+			private SortDecorator() {
 			}
 
 			protected int getModelRow(int row) {
@@ -1514,7 +1514,7 @@ public class DataTable extends JTable {
 	
 	public class DataTableColumnModel extends DefaultTableColumnModel {
 
-		DataTableColumnModel() {
+		private DataTableColumnModel() {
 			super();
 		}
 		
@@ -1525,9 +1525,9 @@ public class DataTable extends JTable {
 //
 		public class DataTableColumn extends TableColumn {
 
-			boolean isSizeSet;
+			private boolean isSizeSet;
 
-			DataTableColumn(int modelIndex) {
+			private DataTableColumn(int modelIndex) {
 				super(modelIndex);
 				setHeaderValue(getModel().getColumnName(modelIndex));
 			}
@@ -1542,7 +1542,7 @@ public class DataTable extends JTable {
 		/**
 		 * New labelColumnWidth requires resetting min/max widths.
 		 */
-		void invalidateWidths() {
+		private void invalidateWidths() {
 			for (int i = tableColumns.size(); --i >= 0;) {
 				((DataTableColumn) tableColumns.get(i)).isSizeSet = false;
 			}
@@ -1560,7 +1560,7 @@ public class DataTable extends JTable {
 		 * 
 		 * @author hansonr
 		 */
-		void updateColumnModel() {
+		private void updateColumnModel() {
 
 			int nTableCols = tableColumns.size();
 			int nModelCols = dataTableModel.getColumnCount();
@@ -1701,7 +1701,7 @@ public class DataTable extends JTable {
 			return (DataTableColumn) super.getColumn(columnIndex);
 		}
 
-		void setModelColumnOrder(int[] modelColumns) {
+		private void setModelColumnOrder(int[] modelColumns) {
 			selectionModel.clearSelection();
 			int[] current = getModelColumnOrder();
 			if (Arrays.equals(current, modelColumns))
@@ -1742,7 +1742,7 @@ public class DataTable extends JTable {
 		 * 
 		 * @return
 		 */
-		int[] getModelColumnOrder() {
+		private int[] getModelColumnOrder() {
 			int n = getModel().getColumnCount();
 			int[] modelColumns = new int[n];
 			for (int i = 0; i < n; i++) {
@@ -1809,7 +1809,7 @@ public class DataTable extends JTable {
 		 *
 		 * @param precision - maximum number of fraction digits to display
 		 */
-		PrecisionRenderer(int precision) {
+		private PrecisionRenderer(int precision) {
 			super();
 			numberFormat = (DecimalFormat) NumberFormat.getInstance();
 			numberFormat.setMaximumFractionDigits(precision);
@@ -1822,7 +1822,7 @@ public class DataTable extends JTable {
 		 *
 		 * @param pattern a formatting pattern
 		 */
-		PrecisionRenderer(String pattern) {
+		private PrecisionRenderer(String pattern) {
 			super();
 			numberFormat = (DecimalFormat) NumberFormat.getInstance();
 			numberFormat.applyPattern(pattern);
@@ -1854,7 +1854,7 @@ public class DataTable extends JTable {
 		 *
 		 * @param _table Description of Parameter
 		 */
-		RowNumberRenderer(JTable _table) {
+		private RowNumberRenderer(JTable _table) {
 			super();
 			table = _table;
 			setHorizontalAlignment(SwingConstants.RIGHT);
@@ -1900,9 +1900,9 @@ public class DataTable extends JTable {
 	 * 2010
 	 */
 	protected static class UnitRenderer implements TableCellRenderer {
-		TableCellRenderer baseRenderer;
-		String units;
-		String tooltip;
+		private TableCellRenderer baseRenderer;
+		private String units;
+		private String tooltip;
 
 		/**
 		 * UnitRenderer constructor
@@ -1910,7 +1910,7 @@ public class DataTable extends JTable {
 		 * @param renderer a TableCellRenderer
 		 * @param factor   a conversion factor
 		 */
-		UnitRenderer(TableCellRenderer renderer, String units, String tooltip) {
+		private UnitRenderer(TableCellRenderer renderer, String units, String tooltip) {
 			super();
 			this.units = units;
 			this.tooltip = tooltip;
@@ -1922,7 +1922,7 @@ public class DataTable extends JTable {
 		 * 
 		 * @param renderer the base renderer
 		 */
-		void setBaseRenderer(TableCellRenderer renderer) {
+		private void setBaseRenderer(TableCellRenderer renderer) {
 			this.baseRenderer = renderer;
 		}
 
@@ -1956,7 +1956,7 @@ public class DataTable extends JTable {
 		JList<String> columnList;
 		JScrollPane columnScroller;
 
-		NumberFormatDialog() {
+		private NumberFormatDialog() {
 			super(GUIUtils.getFrameForComponent(DataTable.this), true);
 			setLayout(new BorderLayout());
 			setTitle(DisplayRes.getString("DataTable.NumberFormat.Dialog.Title")); //$NON-NLS-1$
@@ -2130,7 +2130,7 @@ public class DataTable extends JTable {
 			}
 		}
 
-		void showNumberFormatAndSample(int[] selectedIndices) {
+		private void showNumberFormatAndSample(int[] selectedIndices) {
 			if (selectedIndices == null || selectedIndices.length == 0) {
 				showNumberFormatAndSample(""); //$NON-NLS-1$
 			} else if (selectedIndices.length == 1) {
@@ -2175,7 +2175,7 @@ public class DataTable extends JTable {
 			}
 		}
 
-		void setColumns(String[] names, String[] selected) {
+		private void setColumns(String[] names, String[] selected) {
 			displayedNames = new String[names.length];
 			realNames.clear();
 			for (int i = 0; i < names.length; i++) {
@@ -2362,7 +2362,7 @@ public class DataTable extends JTable {
 	public void createDefaultColumnsFromModel() {
 	}
 
-	void updateFormats() {
+	private void updateFormats() {
 		// code added by D Brown to update decimal separator Jan 2018
 		try {
 			// try block needed to catch occasional ConcurrentModificationException
@@ -2466,7 +2466,7 @@ public class DataTable extends JTable {
 		((DataTableColumnModel) getColumnModel()).updateColumnModel();
 	}
 
-	static Comparator<Object[]> nCompare = new Comparator<Object[]>() {
+	private static Comparator<Object[]> nCompare = new Comparator<Object[]>() {
 		@Override
 		public int compare(Object[] a, Object[] b) {
 			return (a[0] != null && b[0] != null
@@ -2474,7 +2474,7 @@ public class DataTable extends JTable {
 					: a[0] != null ? -1 : b[0] != null ? 1 : 0);
 		}
 	};
-	static Comparator<Object[]> sCompare = new Comparator<Object[]>() {
+	private static Comparator<Object[]> sCompare = new Comparator<Object[]>() {
 		@Override
 		public int compare(Object[] a, Object[] b) {
 			return (a[0] != null && b[0] != null
@@ -2495,7 +2495,7 @@ public class DataTable extends JTable {
 	 *
 	 * @return the selected rows
 	 */
-	public int[] getSelectedModelRows() {
+	protected int[] getSelectedModelRows() {
 		return dataTableModel.getSelectedModelRows();
 	}
 
@@ -2507,7 +2507,7 @@ public class DataTable extends JTable {
 	 * @param modelRow the table row
 	 * @return the model row
 	 */
-	public int getViewRow(int modelRow) {
+	protected int getViewRow(int modelRow) {
 		int col = convertColumnIndexToView(0);
 		for (int i = 0, n = getRowCount(); i < n; i++) {
 			if (modelRow == (Integer) getValueAt(i, col)) {
@@ -2568,7 +2568,7 @@ public class DataTable extends JTable {
 		selectTableRowsBS(bs, n);
 	}
 
-	BitSet getSelectedTableRowsBS() {
+	private BitSet getSelectedTableRowsBS() {
 		return getSelectedTableBS(getSelectionModel());
 	}
 
@@ -2601,7 +2601,7 @@ public class DataTable extends JTable {
 		dataTableModel.selectedModelRows = rows;
 	}
 	
-	public int getModelRow(int i) {
+	protected int getModelRow(int i) {
 		return dataTableModel.getModelRow(i);
 	}
 

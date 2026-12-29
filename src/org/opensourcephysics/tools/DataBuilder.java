@@ -33,7 +33,7 @@ import org.opensourcephysics.media.core.MediaRes;
 @SuppressWarnings("serial")
 public class DataBuilder extends FunctionTool {
 
-	DataTool dataTool;
+	private DataTool dataTool;
 	private JButton loadButton, saveButton;
 
 	public DataBuilder(DataTool tool) {

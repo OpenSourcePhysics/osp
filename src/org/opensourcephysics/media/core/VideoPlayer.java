@@ -160,7 +160,7 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 	protected static Icon resetIcon, loopIcon, noloopIcon, videoClipIcon;
 	protected static Icon stepIcon, grayStepIcon, backIcon, grayBackIcon;
 	private static GoToDialog goToDialog;
-	static NumberFormat timeFormat = NumberFormat.getNumberInstance();
+	private static NumberFormat timeFormat = NumberFormat.getNumberInstance();
 	static {
 		String path = "/org/opensourcephysics/resources/media/images/in_out.gif"; //$NON-NLS-1$
 		inOutIcon = ResourceLoader.getResizableIcon(path);
@@ -198,30 +198,26 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 	// GUI elements
 	private JToolBar toolbar;
 	protected OSPButton readout, playButton, resetButton;
-	JSpinner rateSpinner;
-	OSPButton stepButton;
-	OSPButton stepSizeButton;
-	private OSPButton backButton;
-	OSPButton loopButton;
+	private JSpinner rateSpinner;
+	private OSPButton stepButton, stepSizeButton, backButton, loopButton;
 	private OSPButton inspectorButton;
 	private JSlider slider;
 	private Hashtable<Integer, JLabel> sliderLabels;
 	private JLabel inLabel, outLabel;
 	private ActionListener readoutListener, timeSetListener, goToListener;
 	private String sliderCaret;
-	boolean disabled = false;
+	private boolean disabled = false;
 //	private boolean updatePosted;
 	private int mouseX;
-	int maxEndFrame;
+	private int maxEndFrame;
 	private int sliderInset;
 	private ActionListener popupItemListener;
 	// for measuring 
-	private boolean playStarted;
-	boolean ignoreRateSpinner;
+	private boolean playStarted, ignoreRateSpinner;
 	private javax.swing.Timer slowRateTimer;
 	private Color defaultSpinnerColor;
 	private static Color slowSpinnerColor = Color.red;
-	static Color cautionSpinnerColor = new Color(200, 80, 60);
+	private static Color cautionSpinnerColor = new Color(200, 80, 60);
 	private double measuredRate;
 	static private int ntest;
 
@@ -570,7 +566,14 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 		Runnable runner = new Runnable() {
 			@Override
 			public void run() {
-				runInspector(visible);
+				if (toolbar == null)
+					return;
+				if (visible) {
+					toolbar.add(inspectorButton);
+				} else {
+					toolbar.remove(inspectorButton);
+				}
+				toolbar.revalidate();
 			}
 
 		};
@@ -585,17 +588,6 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 			SwingUtilities.invokeLater(runner);
 	}
 
-	protected void runInspector(boolean visible) {
-		if (toolbar == null)
-			return;
-		if (visible) {
-			toolbar.add(inspectorButton);
-		} else {
-			toolbar.remove(inspectorButton);
-		}
-		toolbar.revalidate();
-	}
-
 	/**
 	 * Shows or hides the looping button.
 	 * 
@@ -607,7 +599,12 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 		Runnable runner = new Runnable() {
 			@Override
 			public void run() {
-				runLoopVisible(visible);
+				if (visible) {
+					toolbar.add(loopButton);
+				} else {
+					toolbar.remove(loopButton);
+				}
+				toolbar.revalidate();
 			}
 
 		};
@@ -617,15 +614,6 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 			SwingUtilities.invokeLater(runner);
 	}
 	
-	protected void runLoopVisible(boolean visible) {
-		if (visible) {
-			toolbar.add(loopButton);
-		} else {
-			toolbar.remove(loopButton);
-		}
-		toolbar.revalidate();
-	}
-
 	/**
 	 * Responds to property change events.
 	 *
@@ -1979,7 +1967,7 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 			player = vidPlayer;
 		}
 
-		void setValues(JTextField inputField) {
+		private void setValues(JTextField inputField) {
 			String input = inputField.getText();
 			if ("".equals(input)) { //$NON-NLS-1$
 				prevFrame = ""; //$NON-NLS-1$

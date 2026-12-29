@@ -117,7 +117,7 @@ public class TranslatorTool extends JFrame implements Tool, Hidable, Translator 
 	 */
 	private static Set<Class<?>> searched = new HashSet<Class<?>>(); 
 	private static Map<Class<?>, String> paths = new HashMap<Class<?>, String>(); // property file directory paths
-	static Class<?> classType;
+	private static Class<?> classType;
 	
 
 	// GUI
@@ -130,12 +130,12 @@ public class TranslatorTool extends JFrame implements Tool, Hidable, Translator 
 	private XMLControl control = new XMLControlElement();
 	private XMLTable table;
 	private Dimension dim = new Dimension(320, 240);
-	String helpURL = "https://www.compadre.org/online_help/tools/translator_tool_help.html"; //$NON-NLS-1$
-	String fileExtension;
+	private String helpURL = "https://www.compadre.org/online_help/tools/translator_tool_help.html"; //$NON-NLS-1$
+	private String fileExtension;
 	private String preferredTitle = null;
 
 	private JLabel descriptionLabel;
-	JComboBox<LocaleItem> localeDropDown;
+	private JComboBox<LocaleItem> localeDropDown;
 	private Icon saveIcon;
 	private JButton saveButton;
 	private JButton closeButton;
@@ -440,7 +440,7 @@ public class TranslatorTool extends JFrame implements Tool, Hidable, Translator 
 	 * @param fileName the file name
 	 * @return the name of the saved file, or null if not saved
 	 */
-	String save(String fileName) {
+	private String save(String fileName) {
 		if ((fileName == null) || fileName.equals("")) { //$NON-NLS-1$
 			return null;
 		}
@@ -523,7 +523,28 @@ public class TranslatorTool extends JFrame implements Tool, Hidable, Translator 
 			@Override
 			public void mousePressed(MouseEvent e) {
 				if (OSPRuntime.isPopupTrigger(e)) {
-					doMousePressed(e.getX(), e.getY());
+					// find clicked row
+					for (int i = 0; i < table.getRowCount(); i++) {
+						Rectangle rect = table.getCellRect(i, 0, true);
+						if (rect.contains(e.getX(), e.getY())) {
+							table.setRowSelectionInterval(i, i);
+							final String name = (String) table.getValueAt(i, 0);
+							// show popup menu
+							JPopupMenu popup = new JPopupMenu();
+							JMenuItem removeItem = new JMenuItem(
+									ToolsRes.getString("TranslatorTool.Popup.MenuItem.Remove") //$NON-NLS-1$
+											+ " \"" + name + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+							popup.add(removeItem);
+							removeItem.addActionListener(new ActionListener() {
+								@Override
+								public void actionPerformed(ActionEvent ae) {
+									removeProperty(classType, name);
+								}
+
+							});
+							popup.show(table, e.getX(), e.getY() + 8);
+						}
+					}
 				}
 			}
 
@@ -643,63 +664,34 @@ public class TranslatorTool extends JFrame implements Tool, Hidable, Translator 
 		table.addPropertyChangeListener(new PropertyChangeListener() {
 			@Override
 			public void propertyChange(PropertyChangeEvent e) {
-				doTablePropertyChanged(e);
+				// update current properties map
+				Object val = e.getNewValue();
+				if (val instanceof TableModelEvent) {
+					TableModelEvent event = (TableModelEvent) val;
+					int row = event.getFirstRow();
+					if (row < 0) {
+						return;
+					}
+					Map<String, String> properties = getProperties(classType, locale);
+					String key = (String) table.getValueAt(row, 0);
+					String alias = (String) table.getValueAt(row, 1);
+					if ((alias != null) && !alias.equals("")) { //$NON-NLS-1$
+						properties.put(key, alias);
+					} else {
+						table.setValueAt(key, row, 1);
+						properties.put(key, key);
+					}
+					// refresh objects associated with current class
+					refreshAssociates(classType);
+					// add properties to changed set
+					flagChange(properties);
+					// enable save button
+					saveButton.setEnabled(true);
+				}
 			}
 
 		});
 		haveGUI = true;
-	}
-
-	protected void doMousePressed(int x, int y) {
-		// find clicked row
-		for (int i = 0; i < table.getRowCount(); i++) {
-			Rectangle rect = table.getCellRect(i, 0, true);
-			if (rect.contains(x, y)) {
-				table.setRowSelectionInterval(i, i);
-				final String name = (String) table.getValueAt(i, 0);
-				// show popup menu
-				JPopupMenu popup = new JPopupMenu();
-				JMenuItem removeItem = new JMenuItem(
-						ToolsRes.getString("TranslatorTool.Popup.MenuItem.Remove") //$NON-NLS-1$
-								+ " \"" + name + "\""); //$NON-NLS-1$ //$NON-NLS-2$
-				popup.add(removeItem);
-				removeItem.addActionListener(new ActionListener() {
-					@Override
-					public void actionPerformed(ActionEvent ae) {
-						removeProperty(classType, name);
-					}
-
-				});
-				popup.show(table, x, y + 8);
-			}
-		}
-	}
-
-	protected void doTablePropertyChanged(PropertyChangeEvent e) {
-		// update current properties map
-		Object val = e.getNewValue();
-		if (val instanceof TableModelEvent) {
-			TableModelEvent event = (TableModelEvent) val;
-			int row = event.getFirstRow();
-			if (row < 0) {
-				return;
-			}
-			Map<String, String> properties = getProperties(classType, locale);
-			String key = (String) table.getValueAt(row, 0);
-			String alias = (String) table.getValueAt(row, 1);
-			if ((alias != null) && !alias.equals("")) { //$NON-NLS-1$
-				properties.put(key, alias);
-			} else {
-				table.setValueAt(key, row, 1);
-				properties.put(key, key);
-			}
-			// refresh objects associated with current class
-			refreshAssociates(classType);
-			// add properties to changed set
-			flagChange(properties);
-			// enable save button
-			saveButton.setEnabled(true);
-		}
 	}
 
 	/**
@@ -874,7 +866,7 @@ public class TranslatorTool extends JFrame implements Tool, Hidable, Translator 
 		removeProperty(type, key);
 	}
 
-	static synchronized void flagChange(Map<String, String> properties) {
+	private static synchronized void flagChange(Map<String, String> properties) {
 		synchronized (changed) {
 			changed.add(properties);
 		}
@@ -887,7 +879,7 @@ public class TranslatorTool extends JFrame implements Tool, Hidable, Translator 
 	 * @param locale the locale
 	 * @return the properties map <String key, String value>
 	 */
-	static Map<String, String> getProperties(Class<?> type, Locale locale) {
+	private static Map<String, String> getProperties(Class<?> type, Locale locale) {
 		// look for properties map by class and language name
 		Map<String, Map<String, String>> locales = classes.get(type);
 		if (locales == null) {

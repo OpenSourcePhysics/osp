@@ -161,11 +161,7 @@ protected InteractionTarget getTargetHit(int x, int y) {
   }
 
   static private class Loader extends org.opensourcephysics.display3d.core.ElementImage.Loader {
-    public Loader() {
-		// TODO Auto-generated constructor stub
-	}
-
-	@Override
+    @Override
 	public Object createObject(XMLControl control) {
       return new ElementImage();
     }

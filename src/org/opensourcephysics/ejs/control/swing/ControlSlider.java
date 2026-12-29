@@ -25,18 +25,13 @@ public class ControlSlider extends ControlSwingElement {
 	static private final int RESOLUTION = 100000;
 	static private final int VARIABLE = 0;
 	protected JSlider slider;
-	DoubleValue internalValue;
-	boolean recalculate = true;
-	private boolean defaultValueSet;
+	private DoubleValue internalValue;
+	private boolean recalculate = true, defaultValueSet;
 	private int ticks = 0;
-	private double defaultValue;
-	double scale;
-	double minimum = 0.0;
-	private double maximum = 1.0;
-	TitledBorder titledBorder;
+	private double defaultValue, scale, minimum = 0.0, maximum = 1.0;
+	private TitledBorder titledBorder;
 	private EtchedBorder etchedBorder;
-	java.text.DecimalFormat format = null;
-	private java.text.DecimalFormat ticksFormat = null;
+	private java.text.DecimalFormat format = null, ticksFormat = null;
 
 	// ------------------------------------------------
 	// Visual component
@@ -382,10 +377,6 @@ public class ControlSlider extends ControlSwingElement {
 	// Inner classes
 	// -------------------------------------
 	private class MyChangeListener implements javax.swing.event.ChangeListener {
-		public MyChangeListener() {
-			// TODO Auto-generated constructor stub
-		}
-
 		@Override
 		public void stateChanged(javax.swing.event.ChangeEvent e) {
 			if (recalculate) {
@@ -403,10 +394,6 @@ public class ControlSlider extends ControlSwingElement {
 	}
 
 	private class MyMouseListener extends java.awt.event.MouseAdapter {
-		public MyMouseListener() {
-			// TODO Auto-generated constructor stub
-		}
-
 		@Override
 		public void mousePressed(java.awt.event.MouseEvent evt) {
 			invokeActions(ControlSwingElement.ACTION_PRESS);

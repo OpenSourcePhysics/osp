@@ -76,11 +76,7 @@ protected void refreshGUI() {
   }
 
   private class CalcBtnListener implements ActionListener {
-    public CalcBtnListener() {
-		// TODO Auto-generated constructor stub
-	}
-
-	/**
+    /**
      *  Performs the calculation and shows all drawing frames.
      *
      * @param  e
@@ -99,11 +95,7 @@ protected void refreshGUI() {
   }
 
   private class ResetBtnListener implements ActionListener {
-    public ResetBtnListener() {
-		// TODO Auto-generated constructor stub
-	}
-
-	/**
+    /**
      *  Resets the calculation.
      *
      * @param  e

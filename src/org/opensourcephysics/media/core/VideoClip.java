@@ -103,10 +103,10 @@ public class VideoClip extends OSPRuntime.Supported implements PropertyChangeLis
 	private int stepCount = 10; // default stepCount is 10 if video is null
 	private int nullVideoFrameCount = stepCount; // default frameCount same as stepCount
 	private int maxFrameCount = 500001; // approx 4h38m at 30fps
-	double startTime = 0; // start time in milliseconds
+	private double startTime = 0; // start time in milliseconds
 	protected boolean isDefaultStartTime = true;
 	private int[] stepFrames;
-	boolean playAllSteps = true;
+	private boolean playAllSteps = true;
 	private boolean isDefaultState;
 	private boolean isAdjusting = false;
 	private int endFrame;

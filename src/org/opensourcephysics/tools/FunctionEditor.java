@@ -195,7 +195,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 	private JButton copyButton;
 	private JButton pasteButton;
 	private JPanel buttonPanel;
-	JLabel dragLabel;
+	private JLabel dragLabel;
 	private TitledBorder titledBorder;
 	private AbstractButton[] customButtons;
 
@@ -1107,7 +1107,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 	 *
 	 * @param array the array
 	 */
-	void copy(Object[] array) {
+	private void copy(Object[] array) {
 		if ((array != null) && (array.length > 0)) {
 			XMLControl control = new XMLControlElement(this);
 			control.setValue("selected", array); //$NON-NLS-1$
@@ -1228,7 +1228,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		return !Double.isNaN(getNumber(name));
 	}
 
-	static double getNumber(String name) {
+	private static double getNumber(String name) {
 		if (couldBeNumber(name)) {
 			try {
 				return Double.parseDouble(name);
@@ -1388,7 +1388,8 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 								@Override
 								public void actionPerformed(ActionEvent e) {
 									setAnglesInDegrees(!anglesInDegrees);
-									notifyAngleRadians();
+									FunctionEditor.this.firePropertyChange(PROPERTY_FUNCTIONEDITOR_ANGLESINRADIANS,
+											null, !anglesInDegrees); // $NON-NLS-1$
 								}
 							});
 							popup.add(item);
@@ -1435,7 +1436,17 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			addFocusListener(new FocusAdapter() {
 				@Override
 				public void focusGained(FocusEvent e) {
-					notifyFocusGained();
+					firePropertyChange("focus", null, null); //$NON-NLS-1$
+					if (getRowCount() == 0) {
+						functionPanel.tabToNext(FunctionEditor.this);
+						return;
+					}
+					if (selectOnFocus && (getRowCount() > 0)) {
+						selectCell(rowToSelect, columnToSelect);
+						int col = table.getSelectedColumn();
+						functionPanel.refreshInstructions(FunctionEditor.this, col);
+					}
+					selectOnFocus = true;
 				}
 
 				@Override
@@ -1491,20 +1502,6 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 
 			};
 			getActionMap().put(im.get(tab), tabAction);
-		}
-
-		protected void notifyFocusGained() {
-			firePropertyChange("focus", null, null); //$NON-NLS-1$
-			if (getRowCount() == 0) {
-				functionPanel.tabToNext(FunctionEditor.this);
-				return;
-			}
-			if (selectOnFocus && (getRowCount() > 0)) {
-				selectCell(rowToSelect, columnToSelect);
-				int col = table.getSelectedColumn();
-				functionPanel.refreshInstructions(FunctionEditor.this, col);
-			}
-			selectOnFocus = true;
 		}
 
 		public void selectCell(int row, int col) {
@@ -1684,7 +1681,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 					edit = getUndoableEdit(type, val, row, col, prev, row, col, getName(obj));
 				}
 				// inform listeners
-				notifyEdit(getName(obj), edit); //$NON-NLS-1$
+				firePropertyChange("edit", getName(obj), edit); //$NON-NLS-1$
 				functionPanel.refreshInstructions(FunctionEditor.this, col);
 			}
 		}
@@ -1859,7 +1856,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				return true;
 			}
 			if (e instanceof MouseEvent) {
-				notifyFocus();
+				firePropertyChange(PROPERTY_FUNCTIONEDITOR_FOCUS, null, null); // $NON-NLS-1$
 				if (((MouseEvent) e).getClickCount() == 2) {
 					mouseClicked = true;
 					SwingUtilities.invokeLater(()-> {
@@ -2150,15 +2147,6 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		return true;
 	}
 
-	public void notifyFocus() {
-		firePropertyChange(PROPERTY_FUNCTIONEDITOR_FOCUS, null, null); // $NON-NLS-1$
-	}
-
-	protected void notifyAngleRadians() {
-		firePropertyChange(PROPERTY_FUNCTIONEDITOR_ANGLESINRADIANS,
-				null, !anglesInDegrees); // $NON-NLS-1$
-	}
-
 	private class CellRenderer extends DefaultTableCellRenderer {
 		Font font = new JTextField().getFont();
 
@@ -2245,7 +2233,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		 * 
 		 * @param editor the CellEditor
 		 */
-		ValueMouseControl(CellEditor editor) {
+		private ValueMouseControl(CellEditor editor) {
 			cellEditor = editor;
 		}
 
@@ -2454,7 +2442,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				objects.remove(undoRow);
 				objects.add(undoRow, obj);
 				evaluateAll();
-				notifyEdit(name, prevName); //$NON-NLS-1$
+				firePropertyChange("edit", name, prevName); //$NON-NLS-1$
 				break;
 			}
 			case EXPRESSION_EDIT: {
@@ -2464,7 +2452,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				objects.remove(undoRow);
 				objects.add(undoRow, obj);
 				evaluateAll();
-				notifyEdit(name, this);
+				firePropertyChange("edit", name, this); //$NON-NLS-1$
 			}
 			}
 			// select cell and request keyboard focus
@@ -2500,7 +2488,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				objects.remove(redoRow);
 				objects.add(redoRow, obj);
 				evaluateAll();
-				notifyEdit(name, prevName); //$NON-NLS-1$
+				firePropertyChange("edit", name, prevName); //$NON-NLS-1$
 				break;
 			}
 			case EXPRESSION_EDIT: {
@@ -2517,7 +2505,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				objects.remove(redoRow);
 				objects.add(redoRow, obj);
 				evaluateAll();
-				notifyEdit(name, this); //$NON-NLS-1$
+				firePropertyChange("edit", name, this); //$NON-NLS-1$
 			}
 			}
 			// select cell and request keyboard focus
@@ -2599,10 +2587,6 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			}
 		}
 		return s + tail;
-	}
-
-	public void notifyEdit(String name, Object newValue) {
-		firePropertyChange("edit", name, newValue); //$NON-NLS-1$
 	}
 
 	/**

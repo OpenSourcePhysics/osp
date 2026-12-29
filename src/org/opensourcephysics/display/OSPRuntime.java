@@ -1039,8 +1039,8 @@ public class OSPRuntime {
 
 		}
 
-		String text;
-		Font font;
+		private String text;
+		private Font font;
 		
 		private java.awt.font.TextLayout tl;
 

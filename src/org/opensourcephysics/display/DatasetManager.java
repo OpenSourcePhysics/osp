@@ -93,7 +93,7 @@ public class DatasetManager extends DataTable.DataModel implements Measurable, L
 	boolean connected; // default values for new datasets
 	boolean sorted;
 	int markerShape;
-	int stride = 1;
+	private int stride = 1;
 	
 	boolean linked = false; // whether x data in datasets is linked. If set to true, then x data for
 							// datasets > 0 will not be shown in a table view.
@@ -1148,10 +1148,6 @@ public class DatasetManager extends DataTable.DataModel implements Measurable, L
 	 * A class to save and load Dataset data in an XMLControl.
 	 */
 	private static class Loader extends XMLLoader {
-		public Loader() {
-			// TODO Auto-generated constructor stub
-		}
-
 		@Override
 		public void saveObject(XMLControl control, Object obj) {
 			DatasetManager dsm = (DatasetManager) obj;

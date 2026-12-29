@@ -69,7 +69,7 @@ public class NumberField extends JTextField {
 	 */
 	public static class NumberFormatter {
 
-		DecimalFormat format;
+		private DecimalFormat format;
 		char decimalSeparator;
 		private String[] patterns = new String[5];
 		private double[] ranges = { 0.1, 10, 100, 1000 };

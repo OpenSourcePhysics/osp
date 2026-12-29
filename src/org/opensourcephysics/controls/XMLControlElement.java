@@ -1490,7 +1490,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 		return isOK[0];
 	}
 
-	boolean processImport(XMLControl control, Collection<String> names) {
+	private boolean processImport(XMLControl control, Collection<String> names) {
 		// names list now contains property names to keep
 		Iterator<XMLProperty> it = props.iterator();
 		while (it.hasNext()) {

@@ -20,11 +20,10 @@ import org.opensourcephysics.ejs.control.value.Value;
 public class ControlTextField extends ControlSwingElement {
 	static private final int VARIABLE = 0;
 	protected JTextField textfield;
-	StringValue internalValue;
+	private StringValue internalValue;
 	private boolean defaultValueSet;
 	private String defaultValue;
-	Color defaultColor;
-	Color editingColor;
+	private Color defaultColor, editingColor;
 
 	// ------------------------------------------------
 	// Visual component
@@ -72,7 +71,7 @@ public class ControlTextField extends ControlSwingElement {
 		setColor(defaultColor);
 	}
 
-	void setInternalValue(String _value) {
+	private void setInternalValue(String _value) {
 		internalValue.value = _value;
 		variableChanged(VARIABLE, internalValue);
 		invokeActions();
@@ -201,7 +200,7 @@ public class ControlTextField extends ControlSwingElement {
 	// -------------------------------------
 	// Private methods and inner classes
 	// -------------------------------------
-	void setColor(Color aColor) {
+	private void setColor(Color aColor) {
 		if (textfield.isEditable()) {
 			getVisual().setBackground(aColor);
 		}
@@ -220,10 +219,6 @@ public class ControlTextField extends ControlSwingElement {
 	}
 
 	private class MyActionListener implements java.awt.event.ActionListener {
-		public MyActionListener() {
-			// TODO Auto-generated constructor stub
-		}
-
 		@Override
 		public void actionPerformed(java.awt.event.ActionEvent _e) {
 			setInternalValue(textfield.getText());
@@ -233,10 +228,6 @@ public class ControlTextField extends ControlSwingElement {
 	}
 
 	private class MyKeyListener implements java.awt.event.KeyListener {
-		public MyKeyListener() {
-			// TODO Auto-generated constructor stub
-		}
-
 		@Override
 		public void keyPressed(java.awt.event.KeyEvent _e) {
 			processKeyEvent(_e, 0);

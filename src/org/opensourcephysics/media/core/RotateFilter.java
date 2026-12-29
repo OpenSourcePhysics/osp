@@ -58,11 +58,10 @@ import org.opensourcephysics.tools.ResourceLoader;
  */
 public class RotateFilter extends Filter {
 	// static constants
-	static final int[] types = { ROTATE_NONE, ROTATE_CCW_90, ROTATE_CW_90, ROTATE_180 };
-	static final String[] typeNames = { "None", "CCW", //$NON-NLS-1$ //$NON-NLS-2$
+	private static final int[] types = { ROTATE_NONE, ROTATE_CCW_90, ROTATE_CW_90, ROTATE_180 };
+	private static final String[] typeNames = { "None", "CCW", //$NON-NLS-1$ //$NON-NLS-2$
 			"CW", "180" }; //$NON-NLS-1$ //$NON-NLS-2$
-	static Icon cwIcon;
-	static Icon ccwIcon;
+	private static Icon cwIcon, ccwIcon;
 
 	static {
 		String path = "/org/opensourcephysics/resources/media/images/cw.gif"; //$NON-NLS-1$
@@ -72,13 +71,13 @@ public class RotateFilter extends Filter {
 	}
 
 	// inspector fields
-	Inspector inspector;
-	JRadioButtonMenuItem[] buttons = new JRadioButtonMenuItem[4];
-	ButtonGroup buttonGroup;
-	JCheckBox reverseCheckbox;
-	JComponent rotationPanel;
-	JComponent reversePanel;
-	boolean reverse;
+	private Inspector inspector;
+	private JRadioButtonMenuItem[] buttons = new JRadioButtonMenuItem[4];
+	private ButtonGroup buttonGroup;
+	private JCheckBox reverseCheckbox;
+	private JComponent rotationPanel;
+	private JComponent reversePanel;
+	private boolean reverse;
 
 	/**
 	 * Constructs a RotateFilter object.
@@ -93,7 +92,7 @@ public class RotateFilter extends Filter {
 	 *
 	 * @param type
 	 */
-	void setRotationType(int type) {
+	private void setRotationType(int type) {
 		if (type != rotationType) {
 			rotationType = type;
 			source = null; // forces re-initialization

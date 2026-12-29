@@ -62,7 +62,7 @@ public class ControlCheckBox extends ControlSwingElement {
 		}
 	}
 
-	void setInternalValue(boolean _state) {
+	private void setInternalValue(boolean _state) {
 		// System.out.println ("Setting internal value of "+this.toString()+" to
 		// "+_state);
 		internalValue.setValue(_state);
