@@ -1153,40 +1153,12 @@ public class LibraryBrowser extends JPanel {
 		commandField.getDocument().addDocumentListener(new DocumentListener() {
 			@Override
 			public void insertUpdate(DocumentEvent e) {
-				String text = commandField.getText();
-				boolean enable = !"".equals(text);
-				setButtonEnabled(openButton, enable); // $NON-NLS-1$
-//				setButtonEnabled(downloadButton, enable && ResourceLoader.isHTTP(text)); //$NON-NLS-1$
-				setButtonEnabled(downloadButton, enable);
-				textChanged = keyPressed;
-				LibraryTreePanel treePanel = getSelectedTreePanel();
-				if (treePanel != null) {
-					treePanel.command = text;
-					LibraryTreeNode node = treePanel.getSelectedNode();
-					if (node != null && node.isRoot() && node.record instanceof LibraryCollection
-							&& treePanel.pathToRoot.equals(text)) {
-						setButtonEnabled(openButton, false);
-						setButtonEnabled(downloadButton, false);
-					}
-				} else {
-					commandField.setBackground(Color.yellow);
-					commandField.setForeground(LibraryTreePanel.getDefaultForeground());
-				}
+				doCommandInsert();
 			}
 
 			@Override
 			public void removeUpdate(DocumentEvent e) {
-				boolean enable = !"".equals(commandField.getText());
-				setButtonEnabled(openButton, enable); // $NON-NLS-1$
-				setButtonEnabled(downloadButton, enable); // $NON-NLS-1$
-				textChanged = keyPressed;
-				LibraryTreePanel treePanel = getSelectedTreePanel();
-				if (treePanel != null) {
-					treePanel.command = commandField.getText();
-				} else {
-					commandField.setBackground(Color.yellow);
-					commandField.setForeground(LibraryTreePanel.getDefaultForeground());
-				}
+				doRemoveUpdate();
 			}
 
 			@Override
@@ -1201,13 +1173,7 @@ public class LibraryBrowser extends JPanel {
 
 			@Override
 			public void keyReleased(KeyEvent e) {
-				LibraryTreePanel treePanel = getSelectedTreePanel();
-				if (treePanel != null && textChanged && e.getKeyCode() != KeyEvent.VK_ENTER) {
-					commandField.setBackground(Color.yellow);
-					commandField.setForeground(LibraryTreePanel.getDefaultForeground());
-					treePanel.setSelectedNode(null);
-				}
-				textChanged = keyPressed = false;
+				doKeyReleased(e);
 			}
 		});
 		commandField.addFocusListener(new FocusAdapter() {
@@ -1227,12 +1193,7 @@ public class LibraryBrowser extends JPanel {
 		searchAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				String searchTerm = searchField.getText().trim();
-				if (searchTerm.length() == 0)
-					return;
-				searchField.selectAll();
-				searchField.setBackground(Color.white);
-				workerManager.startSearch(searchTerm);
+				doSearchAction();
 			}
 		};
 		searchLabel = new JLabel();
@@ -1506,6 +1467,61 @@ public class LibraryBrowser extends JPanel {
 		});
 
 		setMessage(null, null);
+	}
+
+	private void doSearchAction() {
+		String searchTerm = searchField.getText().trim();
+		if (searchTerm.length() == 0)
+			return;
+		searchField.selectAll();
+		searchField.setBackground(Color.white);
+		workerManager.startSearch(searchTerm);
+	}
+
+	private void doKeyReleased(KeyEvent e) {
+		LibraryTreePanel treePanel = getSelectedTreePanel();
+		if (treePanel != null && textChanged && e.getKeyCode() != KeyEvent.VK_ENTER) {
+			commandField.setBackground(Color.yellow);
+			commandField.setForeground(LibraryTreePanel.getDefaultForeground());
+			treePanel.setSelectedNode(null);
+		}
+		textChanged = keyPressed = false;
+	}
+
+	private void doRemoveUpdate() {
+		boolean enable = !"".equals(commandField.getText());
+		setButtonEnabled(openButton, enable); // $NON-NLS-1$
+		setButtonEnabled(downloadButton, enable); // $NON-NLS-1$
+		textChanged = keyPressed;
+		LibraryTreePanel treePanel = getSelectedTreePanel();
+		if (treePanel != null) {
+			treePanel.command = commandField.getText();
+		} else {
+			commandField.setBackground(Color.yellow);
+			commandField.setForeground(LibraryTreePanel.getDefaultForeground());
+		}
+	}
+
+	private void doCommandInsert() {
+		String text = commandField.getText();
+		boolean enable = !"".equals(text);
+		setButtonEnabled(openButton, enable); // $NON-NLS-1$
+//		setButtonEnabled(downloadButton, enable && ResourceLoader.isHTTP(text)); //$NON-NLS-1$
+		setButtonEnabled(downloadButton, enable);
+		textChanged = keyPressed;
+		LibraryTreePanel treePanel = getSelectedTreePanel();
+		if (treePanel != null) {
+			treePanel.command = text;
+			LibraryTreeNode node = treePanel.getSelectedNode();
+			if (node != null && node.isRoot() && node.record instanceof LibraryCollection
+					&& treePanel.pathToRoot.equals(text)) {
+				setButtonEnabled(openButton, false);
+				setButtonEnabled(downloadButton, false);
+			}
+		} else {
+			commandField.setBackground(Color.yellow);
+			commandField.setForeground(LibraryTreePanel.getDefaultForeground());
+		}
 	}
 
 	private void doEdit() {

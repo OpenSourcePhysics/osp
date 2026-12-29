@@ -1441,19 +1441,7 @@ public class DatasetCurveFitter extends JPanel {
 		autofitCheckBox.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				autofit = autofitCheckBox.isSelected();
-				spinCellEditor.stopCellEditing();
-				paramTable.clearSelection();
-				if (autofit) {
-					doCheckFit(true);
-				} else
-					doCheckFit(false);
-				firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
-				// BH check
-				paramTable.repaint();
-				tab.repaint();
-				if (!autofit)
-					drawer.setUncertainties(null);
+				doAutofitAction();
 			}
 
 		});
@@ -1523,16 +1511,7 @@ public class DatasetCurveFitter extends JPanel {
 		fitDropDown.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				DatasetCurveFitter f;
-				if (refreshing || (f = fitBuilder.getSelectedCurveFitter()) == null || f != DatasetCurveFitter.this)
-					return;
-				String selection = (String) fitDropDown.getSelectedItem();
-				if (selection != null && selectedFit != null && !selection.equals(selectedFit.getName())) {
-					firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
-				}
-				selectFit(selection);
-				fitDropDown.setToolTipText(selectedFit == null ? null : selectedFit.getDescription());
-
+				doFitSelectAction();
 			}
 
 		});
@@ -1677,16 +1656,7 @@ public class DatasetCurveFitter extends JPanel {
 		fitBuilderButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-//				setAutoFit(false);
-				String fitName = selectedFit.getName();
-				fitBuilder.refreshDropdown(fitName);
-				if (fitName != null && fitBuilder.getPanelNames().contains(fitName)) {
-					fitBuilder.setSelectedPanel(fitName);
-				} else if (fitBuilder.getSelectedName() != null) {
-					fitDropDown.setSelectedItem(fitBuilder.getSelectedName());
-				}
-				fitBuilder.refreshGUI();
-				fitBuilder.setVisible(true);
+				doFitBuilderAction();
 			}
 
 		});
@@ -1755,6 +1725,46 @@ public class DatasetCurveFitter extends JPanel {
 		rmsPanel.add(rmsBar, BorderLayout.NORTH);
 		refreshGUI();
 //    refreshFitDropDown();
+	}
+
+	protected void doFitSelectAction() {
+		DatasetCurveFitter f;
+		if (refreshing || (f = fitBuilder.getSelectedCurveFitter()) == null || f != DatasetCurveFitter.this)
+			return;
+		String selection = (String) fitDropDown.getSelectedItem();
+		if (selection != null && selectedFit != null && !selection.equals(selectedFit.getName())) {
+			firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
+		}
+		selectFit(selection);
+		fitDropDown.setToolTipText(selectedFit == null ? null : selectedFit.getDescription());
+	}
+
+	protected void doFitBuilderAction() {
+		String fitName = selectedFit.getName();
+		fitBuilder.refreshDropdown(fitName);
+		if (fitName != null && fitBuilder.getPanelNames().contains(fitName)) {
+			fitBuilder.setSelectedPanel(fitName);
+		} else if (fitBuilder.getSelectedName() != null) {
+			fitDropDown.setSelectedItem(fitBuilder.getSelectedName());
+		}
+		fitBuilder.refreshGUI();
+		fitBuilder.setVisible(true);
+	}
+
+	protected void doAutofitAction() {
+		autofit = autofitCheckBox.isSelected();
+		spinCellEditor.stopCellEditing();
+		paramTable.clearSelection();
+		if (autofit) {
+			doCheckFit(true);
+		} else
+			doCheckFit(false);
+		firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
+		// BH check
+		paramTable.repaint();
+		tab.repaint();
+		if (!autofit)
+			drawer.setUncertainties(null);
 	}
 
 	protected Dimension fixSize(Dimension dim) {

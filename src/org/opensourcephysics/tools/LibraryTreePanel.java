@@ -670,21 +670,7 @@ class LibraryTreePanel extends JPanel {
 		metadataAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				boolean select = !metadataButton.isSelected();
-				metadataButton.setSelected(select);
-				metadataButton.setText(select ? ToolsRes.getString("LibraryTreePanel.Button.Metadata.Hide") : //$NON-NLS-1$
-				ToolsRes.getString("LibraryTreePanel.Button.Metadata.Show")); //$NON-NLS-1$
-				if (select) {
-					editorPanel.add(authorBox);
-					editorPanel.add(contactBox);
-					editorPanel.add(keywordsBox);
-					editorPanel.add(metadataBox);
-				} else {
-					editorPanel.remove(authorBox);
-					editorPanel.remove(contactBox);
-					editorPanel.remove(keywordsBox);
-					editorPanel.remove(metadataBox);
-				}
+				doMetadataAction(e);
 			}
 		};
 
@@ -699,18 +685,7 @@ class LibraryTreePanel extends JPanel {
 		treeSelectionListener = new TreeSelectionListener() {
 			@Override
 			public void valueChanged(TreeSelectionEvent e) {
-				prevTreePath = e.getOldLeadSelectionPath();
-				emptyMetadata.clearData();
-				metadataModel.dataChanged();
-				LibraryTreeNode node = getSelectedNode();
-				if (node == null)
-					return;
-				showInfo(node, "LibraryTreePanel.treeselectionlistener");
-				enableButtons();
-				if (node.record != null && node.record instanceof LibraryCollection && node.getTarget() != null
-						&& node.getTarget().startsWith("&")) {
-					firePropertyChange(LibraryBrowser.PROPERTY_LIBRARY_TARGET, LibraryBrowser.HINT_LOAD_RESOURCE, node);
-				}
+				doTreeSelection(e);
 			}
 		};
 		treeMouseListener = new MouseAdapter() {
@@ -861,47 +836,18 @@ class LibraryTreePanel extends JPanel {
 		basePathField.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				// special handling to prevent setting base path if same as inherited
-				LibraryTreeNode node = getSelectedNode();
-				if (basePathField.getBackground() != Color.yellow) {
-					return;
-				}
-				if (node != null) {
-					if (!basePathField.getText().equals(node.record.getBasePath())) {
-						htmlPanesByNode.remove(node);
-						LibraryTreeNode parent = (LibraryTreeNode) node.getParent();
-						if (parent != null)
-							htmlPanesByNode.remove(parent);
-						node.setBasePath(basePathField.getText());
-						setChanged();
-					}
-					boolean noBase = node.record.getBasePath() == null;
-					basePathField.setForeground(noBase ? lightGreen : defaultForeground);
-				}
+				doBasePathField();
 			}
 		});
 		basePathField.addFocusListener(new FocusAdapter() {
 			@Override
 			public void focusGained(FocusEvent e) {
-				LibraryTreeNode node = getSelectedNode();
-				if ("".equals(node.record.getBasePath())) { //$NON-NLS-1$
-					basePathField.setText(null);
-					basePathField.setForeground(htmlField.getForeground());
-					basePathField.setBackground(Color.white);
-				}
+				doFocusGained();
 			}
 
 			@Override
 			public void focusLost(FocusEvent e) {
-				LibraryTreeNode node = getSelectedNode();
-				String base = node.getBasePath();
-				if (!basePathField.getText().equals(base)) {
-					basePathField.setText(base);
-					basePathField.setCaretPosition(0);
-					basePathField
-							.setForeground(node.record.getBasePath().equals(base) ? defaultForeground : lightGreen);
-					basePathField.setBackground(Color.white);
-				}
+				doFocusLost();
 			}
 		});
 		openBasePathButton = new JButton(openFileIcon);
@@ -909,41 +855,7 @@ class LibraryTreePanel extends JPanel {
 		openBasePathButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				LibraryTreeNode node = getSelectedNode();
-				if (node != null) {
-					String basePath = basePathField.getText();
-					File f = null;
-					if (basePath.length() > 0) {
-						f = new File(basePath);
-						if (f.exists() && f.isDirectory())
-							browser.setChooserDir(f);
-					}
-					int result = JFileChooser.CANCEL_OPTION;
-					JFileChooser chooser = getFileChooser();
-					if (f != null)
-						chooser.setCurrentDirectory(f);
-					chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-					chooser.setAcceptAllFileFilterUsed(false);
-					chooser.addChoosableFileFilter(folderFilter);
-					chooser.setDialogTitle(ToolsRes.getString("LibraryTreePanel.FileChooser.Title.Base")); //$NON-NLS-1$
-					result = chooser.showDialog(LibraryTreePanel.this,
-							ToolsRes.getString("LibraryTreePanel.FileChooser.Button.Select")); //$NON-NLS-1$
-					File file = chooser.getSelectedFile();
-					chooser.removeChoosableFileFilter(folderFilter);
-					chooser.setSelectedFile(new File("")); //$NON-NLS-1$
-					if (result == JFileChooser.APPROVE_OPTION) {
-						if (file != null) {
-							setChooserDir(file);
-							htmlPanesByNode.remove(node);
-							LibraryTreeNode parent = (LibraryTreeNode) node.getParent();
-							if (parent != null)
-								htmlPanesByNode.remove(parent);
-							node.setBasePath(XML.forwardSlash(file.getAbsolutePath()));
-							setChanged();
-							showInfo(node, "LibraryTreePanel.openBasePath");
-						}
-					}
-				}
+				doOpenBasePath();
 			}
 		});
 
@@ -1027,57 +939,7 @@ class LibraryTreePanel extends JPanel {
 		metadataFieldListener = new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				LibraryTreeNode node = getSelectedNode();
-				if (node != null) {
-					EntryField field = (EntryField) e.getSource();
-					String s = field.getText().trim();
-
-					// get target Metadata, key and index
-					Metadata metadata = node.selectedMetadata;
-					String key = null;
-					int index = 1;
-
-					if (field == authorField) {
-						key = LibraryResource.META_AUTHOR;
-						metadata = node.record.getMetadata(key);
-					} else if (field == contactField) {
-						key = LibraryResource.META_CONTACT;
-						metadata = node.record.getMetadata(key);
-					} else if (field == keywordsField) {
-						key = LibraryResource.META_KEYWORDS;
-						metadata = node.record.getMetadata(key);
-					} else if (field == keyEditField)
-						index = 0;
-
-					// if no change, do nothing and return
-					if (metadata != null && s.equals(metadata.getData()[index]))
-						return;
-
-					if (s.length() > 0 && (metadata == null || metadata == emptyMetadata)) {
-						// add new metadata
-						metadata = index == 0 ? new Metadata(s, null) : new Metadata(key, s);
-						node.record.addMetadata(metadata);
-						metadataModel.dataAdded();
-						if (field == keyEditField || field == valueEditField)
-							node.selectedMetadata = metadata;
-					} else if (metadata != null) {
-						if ("".equals(s)) { //$NON-NLS-1$
-							// remove metadata
-							node.record.removeMetadata(metadata);
-							metadataModel.dataRemoved();
-							if (node.selectedMetadata == metadata)
-								node.selectedMetadata = null;
-						} else {
-							// modify existing metadata
-							String[] data = metadata.getData();
-							data[index] = s;
-							metadataModel.dataChanged();
-						}
-					}
-					setChanged();
-					node.tooltip = null; // triggers new tooltip
-					showInfo(node, "LibraryTreePanel.metadatafield");
-				}
+				doMetadataFieldAction(e);
 			}
 		};
 
@@ -1130,7 +992,173 @@ class LibraryTreePanel extends JPanel {
 		metadataBox.add(metadataDropdown);
 	}
 
-	protected void doTreeMouseClicked(MouseEvent e) {
+	private void doBasePathField() {
+		// special handling to prevent setting base path if same as inherited
+		LibraryTreeNode node = getSelectedNode();
+		if (basePathField.getBackground() != Color.yellow) {
+			return;
+		}
+		if (node != null) {
+			if (!basePathField.getText().equals(node.record.getBasePath())) {
+				htmlPanesByNode.remove(node);
+				LibraryTreeNode parent = (LibraryTreeNode) node.getParent();
+				if (parent != null)
+					htmlPanesByNode.remove(parent);
+				node.setBasePath(basePathField.getText());
+				setChanged();
+			}
+			boolean noBase = node.record.getBasePath() == null;
+			basePathField.setForeground(noBase ? lightGreen : defaultForeground);
+		}
+	}
+
+	private void doFocusGained() {
+		LibraryTreeNode node = getSelectedNode();
+		if ("".equals(node.record.getBasePath())) { //$NON-NLS-1$
+			basePathField.setText(null);
+			basePathField.setForeground(htmlField.getForeground());
+			basePathField.setBackground(Color.white);
+		}
+	}
+
+	private void doFocusLost() {
+		LibraryTreeNode node = getSelectedNode();
+		String base = node.getBasePath();
+		if (!basePathField.getText().equals(base)) {
+			basePathField.setText(base);
+			basePathField.setCaretPosition(0);
+			basePathField
+					.setForeground(node.record.getBasePath().equals(base) ? defaultForeground : lightGreen);
+			basePathField.setBackground(Color.white);
+		}
+	}
+
+	private void doOpenBasePath() {
+		LibraryTreeNode node = getSelectedNode();
+		if (node != null) {
+			String basePath = basePathField.getText();
+			File f = null;
+			if (basePath.length() > 0) {
+				f = new File(basePath);
+				if (f.exists() && f.isDirectory())
+					browser.setChooserDir(f);
+			}
+			int result = JFileChooser.CANCEL_OPTION;
+			JFileChooser chooser = getFileChooser();
+			if (f != null)
+				chooser.setCurrentDirectory(f);
+			chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+			chooser.setAcceptAllFileFilterUsed(false);
+			chooser.addChoosableFileFilter(folderFilter);
+			chooser.setDialogTitle(ToolsRes.getString("LibraryTreePanel.FileChooser.Title.Base")); //$NON-NLS-1$
+			result = chooser.showDialog(LibraryTreePanel.this,
+					ToolsRes.getString("LibraryTreePanel.FileChooser.Button.Select")); //$NON-NLS-1$
+			File file = chooser.getSelectedFile();
+			chooser.removeChoosableFileFilter(folderFilter);
+			chooser.setSelectedFile(new File("")); //$NON-NLS-1$
+			if (result == JFileChooser.APPROVE_OPTION) {
+				if (file != null) {
+					setChooserDir(file);
+					htmlPanesByNode.remove(node);
+					LibraryTreeNode parent = (LibraryTreeNode) node.getParent();
+					if (parent != null)
+						htmlPanesByNode.remove(parent);
+					node.setBasePath(XML.forwardSlash(file.getAbsolutePath()));
+					setChanged();
+					showInfo(node, "LibraryTreePanel.openBasePath");
+				}
+			}
+		}
+	}
+
+	private void doMetadataAction(ActionEvent e) {
+		boolean select = !metadataButton.isSelected();
+		metadataButton.setSelected(select);
+		metadataButton.setText(select ? ToolsRes.getString("LibraryTreePanel.Button.Metadata.Hide") : //$NON-NLS-1$
+		ToolsRes.getString("LibraryTreePanel.Button.Metadata.Show")); //$NON-NLS-1$
+		if (select) {
+			editorPanel.add(authorBox);
+			editorPanel.add(contactBox);
+			editorPanel.add(keywordsBox);
+			editorPanel.add(metadataBox);
+		} else {
+			editorPanel.remove(authorBox);
+			editorPanel.remove(contactBox);
+			editorPanel.remove(keywordsBox);
+			editorPanel.remove(metadataBox);
+		}
+	}
+
+	private void doMetadataFieldAction(ActionEvent e) {
+		LibraryTreeNode node = getSelectedNode();
+		if (node != null) {
+			EntryField field = (EntryField) e.getSource();
+			String s = field.getText().trim();
+
+			// get target Metadata, key and index
+			Metadata metadata = node.selectedMetadata;
+			String key = null;
+			int index = 1;
+
+			if (field == authorField) {
+				key = LibraryResource.META_AUTHOR;
+				metadata = node.record.getMetadata(key);
+			} else if (field == contactField) {
+				key = LibraryResource.META_CONTACT;
+				metadata = node.record.getMetadata(key);
+			} else if (field == keywordsField) {
+				key = LibraryResource.META_KEYWORDS;
+				metadata = node.record.getMetadata(key);
+			} else if (field == keyEditField)
+				index = 0;
+
+			// if no change, do nothing and return
+			if (metadata != null && s.equals(metadata.getData()[index]))
+				return;
+
+			if (s.length() > 0 && (metadata == null || metadata == emptyMetadata)) {
+				// add new metadata
+				metadata = index == 0 ? new Metadata(s, null) : new Metadata(key, s);
+				node.record.addMetadata(metadata);
+				metadataModel.dataAdded();
+				if (field == keyEditField || field == valueEditField)
+					node.selectedMetadata = metadata;
+			} else if (metadata != null) {
+				if ("".equals(s)) { //$NON-NLS-1$
+					// remove metadata
+					node.record.removeMetadata(metadata);
+					metadataModel.dataRemoved();
+					if (node.selectedMetadata == metadata)
+						node.selectedMetadata = null;
+				} else {
+					// modify existing metadata
+					String[] data = metadata.getData();
+					data[index] = s;
+					metadataModel.dataChanged();
+				}
+			}
+			setChanged();
+			node.tooltip = null; // triggers new tooltip
+			showInfo(node, "LibraryTreePanel.metadatafield");
+		}
+	}
+
+	private void doTreeSelection(TreeSelectionEvent e) {
+		prevTreePath = e.getOldLeadSelectionPath();
+		emptyMetadata.clearData();
+		metadataModel.dataChanged();
+		LibraryTreeNode node = getSelectedNode();
+		if (node == null)
+			return;
+		showInfo(node, "LibraryTreePanel.treeselectionlistener");
+		enableButtons();
+		if (node.record != null && node.record instanceof LibraryCollection && node.getTarget() != null
+				&& node.getTarget().startsWith("&")) {
+			firePropertyChange(LibraryBrowser.PROPERTY_LIBRARY_TARGET, LibraryBrowser.HINT_LOAD_RESOURCE, node);
+		}
+	}
+
+	private void doTreeMouseClicked(MouseEvent e) {
 		// select node and show popup menu
 		TreePath path = tree.getPathForLocation(e.getX(), e.getY());
 		if (path == null) {

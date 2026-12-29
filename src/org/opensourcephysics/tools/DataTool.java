@@ -2781,19 +2781,8 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 
 			@Override
 			public void mousePressed(MouseEvent e) {
-				boolean empty = getSelectedTab().originatorID == 0;
 				if (!OSPRuntime.appletMode) {
-					exportItem.setEnabled(!empty);
-					saveItem.setEnabled(!empty);
-					saveAsItem.setEnabled(!empty);
-					int[] selectedRows = getSelectedTab().dataTable.getSelectedRows();
-					int endRow = getSelectedTab().dataTable.getRowCount() - 1;
-					if ((selectedRows.length == 0) || ((selectedRows.length == 1) && (selectedRows[0] == endRow)
-							&& getSelectedTab().dataTable.isEmptyRow(endRow))) {
-						exportItem.setText(ToolsRes.getString("DataTool.MenuItem.Export")); //$NON-NLS-1$
-					} else {
-						exportItem.setText(ToolsRes.getString("DataTool.MenuItem.ExportSelection")); //$NON-NLS-1$
-					}
+					doMousePressed();
 				}
 			}
 
@@ -3039,27 +3028,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		pasteColumnsItem.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				if (controlContainsData) {
-					getSelfContainedDataAsync(control, useChooser, new Consumer<ArrayList<Data>>() {
-
-						@Override
-						public void accept(ArrayList<Data> dataList) {
-							if (!dataList.isEmpty()) {
-								DatasetManager manager = new DatasetManager();
-								for (Data next : dataList) {
-									for (DataColumn column : getDataColumns(next)) {
-										manager.addDataset(column);
-									}
-								}
-								addableData = manager;
-								addColumnsFromPaste();
-							}
-						}
-
-					});
-				} else {
-					addColumnsFromPaste();
-				}
+				doPasteColumnAction();
 			}
 
 		});
@@ -3234,6 +3203,45 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		int y = (dim.height - getBounds().height) / 2;
 		if (!standAlone)
 			setLocation(x, y); // don't set location if running stand alone
+	}
+
+	protected void doPasteColumnAction() {
+		if (controlContainsData) {
+			getSelfContainedDataAsync(control, useChooser, new Consumer<ArrayList<Data>>() {
+
+				@Override
+				public void accept(ArrayList<Data> dataList) {
+					if (!dataList.isEmpty()) {
+						DatasetManager manager = new DatasetManager();
+						for (Data next : dataList) {
+							for (DataColumn column : getDataColumns(next)) {
+								manager.addDataset(column);
+							}
+						}
+						addableData = manager;
+						addColumnsFromPaste();
+					}
+				}
+
+			});
+		} else {
+			addColumnsFromPaste();
+		}
+	}
+
+	protected void doMousePressed() {
+		boolean empty = (getSelectedTab().originatorID == 0);
+		exportItem.setEnabled(!empty);
+		saveItem.setEnabled(!empty);
+		saveAsItem.setEnabled(!empty);
+		int[] selectedRows = getSelectedTab().dataTable.getSelectedRows();
+		int endRow = getSelectedTab().dataTable.getRowCount() - 1;
+		if ((selectedRows.length == 0) || ((selectedRows.length == 1) && (selectedRows[0] == endRow)
+				&& getSelectedTab().dataTable.isEmptyRow(endRow))) {
+			exportItem.setText(ToolsRes.getString("DataTool.MenuItem.Export")); //$NON-NLS-1$
+		} else {
+			exportItem.setText(ToolsRes.getString("DataTool.MenuItem.ExportSelection")); //$NON-NLS-1$
+		}
 	}
 
 	private void pasteTab(Object source) {
