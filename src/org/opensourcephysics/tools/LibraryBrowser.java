@@ -1925,7 +1925,10 @@ public class LibraryBrowser extends JPanel {
 			public void run() {
 				node.createChildNodes();
 				LibraryTreePanel.removeHTMLPaneNode(node);
-				getSelectedTreePanel().scrollToPath(((LibraryTreeNode) node.getLastChild()).getTreePath(), false);
+				if (node.getChildCount() > 0)
+					getSelectedTreePanel().scrollToPath(((LibraryTreeNode) node.getLastChild()).getTreePath(), false);
+				else 
+					System.err.println("LibraryBrowser - node has no children that could be read");
 				getSelectedTreePanel().showInfo(node, "LibraryBrowser.processTargetCollection");
 				setCursor(Cursor.getDefaultCursor());
 			}
