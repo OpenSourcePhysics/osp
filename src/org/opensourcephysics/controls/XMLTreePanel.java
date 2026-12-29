@@ -384,7 +384,7 @@ public class XMLTreePanel extends JPanel {
     };
   }
 
-  private void showInspector(XMLTreeNode node) {
+  void showInspector(XMLTreeNode node) {
     if(node==null) {
       return;
     }
@@ -454,7 +454,11 @@ public class XMLTreePanel extends JPanel {
    * A cell renderer to show xml nodes.
    */
   private class XMLRenderer extends DefaultTreeCellRenderer {
-    @Override
+    public XMLRenderer() {
+		// TODO Auto-generated constructor stub
+	}
+
+	@Override
 	public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded, boolean leaf, int row, boolean hasFocus) {
       super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
       XMLTreeNode node = (XMLTreeNode) value;

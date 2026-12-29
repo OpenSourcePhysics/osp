@@ -69,18 +69,18 @@ public abstract class VideoAdapter extends OSPRuntime.Supported implements Video
 // instance fields
 	
 	protected Image rawImage; // raw image from video source
-	protected Dimension size = new Dimension(); // image pixel dimensions
+	public Dimension size = new Dimension(); // image pixel dimensions
 	protected Dimension displayedSize = new Dimension(); // image pixel dimensions with filters
 	protected BufferedImage bufferedImage; // offscreen buffered image copy
 	protected BufferedImage filteredImage; // filtered image
 	protected String baseDir;
-	protected int frameCount = 0;
+	public int frameCount = 0;
 	protected int frameNumber = 0;
 	protected int startFrameNumber;
 	protected int endFrameNumber;
 	protected double rate = 1;
 	protected boolean playing = false;
-	protected boolean looping = false;
+	public boolean looping = false;
 	protected double minX, maxX, minY, maxY;
 	protected boolean mouseEnabled = false;
 	protected boolean visible = true;
@@ -111,7 +111,7 @@ public abstract class VideoAdapter extends OSPRuntime.Supported implements Video
 	 * 
 	 * 
 	 */
-	protected double[] startTimesMS;
+	public double[] startTimesMS;
 
 	/**
 	 * set to false by TrackerIO.getImageBytes()

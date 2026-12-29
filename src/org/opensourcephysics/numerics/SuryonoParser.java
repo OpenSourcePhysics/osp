@@ -464,7 +464,7 @@ public final class SuryonoParser extends MathExpParser {
 	
 	/////// rest of this is just the parser itself
 	
-	private String function = ""; // function definition //$NON-NLS-1$
+	String function = ""; // function definition //$NON-NLS-1$
 	private boolean valid = false; // postfix code status
 	private int error; // error code of last process
 

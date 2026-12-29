@@ -1046,7 +1046,7 @@ public class ResourceLoader {
 	 * @param code The code to test
 	 * @return <code>true</code> if the string has an HTML doctype, <code>false</code> if not
 	 */
-	private static boolean isHTML(String code) {
+	static boolean isHTML(String code) {
 		return code != null && IS_HTML.matcher(code).find();
 	}
 

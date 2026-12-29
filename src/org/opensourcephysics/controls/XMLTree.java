@@ -155,7 +155,11 @@ public class XMLTree {
    * A cell renderer to show launchable nodes.
    */
   private class HighlightRenderer extends DefaultTreeCellRenderer {
-    @Override
+    public HighlightRenderer() {
+		// TODO Auto-generated constructor stub
+	}
+
+	@Override
 	public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded, boolean leaf, int row, boolean hasFocus) {
       super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
       XMLTreeNode node = (XMLTreeNode) value;

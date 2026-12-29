@@ -1171,6 +1171,10 @@ public class ImageCoordSystem extends OSPRuntime.Supported {
 	 * A class to save and load a FrameData.
 	 */
 	private static class FrameDataLoader implements XML.ObjectLoader {
+		public FrameDataLoader() {
+			// TODO Auto-generated constructor stub
+		}
+
 		@Override
 		public void saveObject(XMLControl control, Object obj) {
 			FrameData data = (FrameData) obj;

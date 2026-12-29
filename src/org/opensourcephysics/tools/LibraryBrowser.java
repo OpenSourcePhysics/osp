@@ -131,27 +131,27 @@ public class LibraryBrowser extends JPanel {
 
 	private static final int width = 900, hight = 560;
 
-	private static final TrackerDLFilter TRACKER_FILTER = new TrackerDLFilter();
+	static final TrackerDLFilter TRACKER_FILTER = new TrackerDLFilter();
 
 	/**
 	 * the only static variable field
 	 */
-	private static LibraryBrowser browser;
+	static LibraryBrowser browser;
 
 	private static String ospPath;
 
 	protected final Library library = new Library();
 	protected final LibraryHistory history = new LibraryHistory();
 
-	private final LibraryWorkerManager workerManager = new LibraryWorkerManager();
-	private static Map<String, LibraryResource> searchResourceMap; // path to resource
-	private TreeMap<String, String> searchPathMap; // name to path
-	private static boolean isSearchMapLoaded = false;
+	final LibraryWorkerManager workerManager = new LibraryWorkerManager();
+	static Map<String, LibraryResource> searchResourceMap; // path to resource
+	TreeMap<String, String> searchPathMap; // name to path
+	static boolean isSearchMapLoaded = false;
 
 	/**
 	 * A JFrame was supplied or made here
 	 */
-	private JFrame frame;
+	JFrame frame;
 	/**
 	 * A external JDialog was supplied
 	 */
@@ -172,21 +172,28 @@ public class LibraryBrowser extends JPanel {
 	private PropertyChangeListener treePanelListener;
 	private ActionListener loadCollectionAction;
 
-	private Timer searchTimer;
-	private JTextField commandField, searchField;
+	Timer searchTimer;
+	JTextField commandField;
+	JTextField searchField;
 	private JButton openButton, refreshButton;
 	private Border buttonBorder;
 	private TextFrame helpFrame;
 	private JEditorPane htmlAboutPane;
 	private ListChooser searchTargetChooser;
-	private LibraryTreePanel searchResultsTreePanel;
-	private JTabbedPane tabbedPane;
+	LibraryTreePanel searchResultsTreePanel;
+	JTabbedPane tabbedPane;
 	private JScrollPane htmlScroller;
 	private JToolBar toolbar;
-	private JMenu fileMenu, recentMenu, collectionsMenu, manageMenu, helpMenu;
+	private JMenu fileMenu, recentMenu;
+	JMenu collectionsMenu;
+	private JMenu manageMenu;
+	private JMenu helpMenu;
 	private JMenuItem newItem, openItem, saveItem, saveAsItem, closeItem, closeAllItem, exitItem, collectionsItem,
 			searchItem, cacheItem, aboutItem, logItem, helpItem;
-	private ResizableIcon expandIcon, contractIcon, heavyExpandIcon, heavyContractIcon;
+	ResizableIcon expandIcon;
+	ResizableIcon contractIcon;
+	ResizableIcon heavyExpandIcon;
+	ResizableIcon heavyContractIcon;
 	private ResizableIcon refreshIcon, downloadIcon, downloadDisabledIcon;
 	private ResizableIcon searchTargetIcon;
 
@@ -194,19 +201,19 @@ public class LibraryBrowser extends JPanel {
 	private JLabel commandLabel, searchLabel;
 	private JButton editButton, downloadButton, searchTargetButton;
 
-	private ArrayList<String> searchTargetPaths;
-	private ArrayList<String> searchTargetNames;
+	ArrayList<String> searchTargetPaths;
+	ArrayList<String> searchTargetNames;
 
 	private int myFontLevel;
 
 	private boolean exitOnClose;
 	private boolean viewportListenerInstalled;
 	private boolean fireHelpEvent;
-	private boolean isResourcePathXML;
-	private boolean keyPressed;
+	boolean isResourcePathXML;
+	boolean keyPressed;
 	private boolean textChanged;
 	private boolean webConnected = OSPRuntime.isJS;
-	private boolean checkedWebConnection = OSPRuntime.isJS;
+	boolean checkedWebConnection = OSPRuntime.isJS;
 
 	private final Object lock = new Object();
 
@@ -1014,7 +1021,7 @@ public class LibraryBrowser extends JPanel {
 	 * @param filter    a FileFilter to determine which files are DL resources
 	 * @return the collection
 	 */
-	private LibraryCollection createCollectionFromDirectory(File targetDir, File base, FileFilter filter) {
+	LibraryCollection createCollectionFromDirectory(File targetDir, File base, FileFilter filter) {
 		// find HTML files in this folder
 		FileFilter htmlFilter = new HTMLFilter();
 		File[] htmlFiles = targetDir.listFiles(htmlFilter);
@@ -1153,40 +1160,12 @@ public class LibraryBrowser extends JPanel {
 		commandField.getDocument().addDocumentListener(new DocumentListener() {
 			@Override
 			public void insertUpdate(DocumentEvent e) {
-				String text = commandField.getText();
-				boolean enable = !"".equals(text);
-				setButtonEnabled(openButton, enable); // $NON-NLS-1$
-//				setButtonEnabled(downloadButton, enable && ResourceLoader.isHTTP(text)); //$NON-NLS-1$
-				setButtonEnabled(downloadButton, enable);
-				textChanged = keyPressed;
-				LibraryTreePanel treePanel = getSelectedTreePanel();
-				if (treePanel != null) {
-					treePanel.command = text;
-					LibraryTreeNode node = treePanel.getSelectedNode();
-					if (node != null && node.isRoot() && node.record instanceof LibraryCollection
-							&& treePanel.pathToRoot.equals(text)) {
-						setButtonEnabled(openButton, false);
-						setButtonEnabled(downloadButton, false);
-					}
-				} else {
-					commandField.setBackground(Color.yellow);
-					commandField.setForeground(LibraryTreePanel.getDefaultForeground());
-				}
+				doCommandInsert();
 			}
 
 			@Override
 			public void removeUpdate(DocumentEvent e) {
-				boolean enable = !"".equals(commandField.getText());
-				setButtonEnabled(openButton, enable); // $NON-NLS-1$
-				setButtonEnabled(downloadButton, enable); // $NON-NLS-1$
-				textChanged = keyPressed;
-				LibraryTreePanel treePanel = getSelectedTreePanel();
-				if (treePanel != null) {
-					treePanel.command = commandField.getText();
-				} else {
-					commandField.setBackground(Color.yellow);
-					commandField.setForeground(LibraryTreePanel.getDefaultForeground());
-				}
+				doRemoveUpdate();
 			}
 
 			@Override
@@ -1201,13 +1180,7 @@ public class LibraryBrowser extends JPanel {
 
 			@Override
 			public void keyReleased(KeyEvent e) {
-				LibraryTreePanel treePanel = getSelectedTreePanel();
-				if (treePanel != null && textChanged && e.getKeyCode() != KeyEvent.VK_ENTER) {
-					commandField.setBackground(Color.yellow);
-					commandField.setForeground(LibraryTreePanel.getDefaultForeground());
-					treePanel.setSelectedNode(null);
-				}
-				textChanged = keyPressed = false;
+				doKeyReleased(e);
 			}
 		});
 		commandField.addFocusListener(new FocusAdapter() {
@@ -1227,12 +1200,7 @@ public class LibraryBrowser extends JPanel {
 		searchAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				String searchTerm = searchField.getText().trim();
-				if (searchTerm.length() == 0)
-					return;
-				searchField.selectAll();
-				searchField.setBackground(Color.white);
-				workerManager.startSearch(searchTerm);
+				doSearchAction();
 			}
 		};
 		searchLabel = new JLabel();
@@ -1508,7 +1476,62 @@ public class LibraryBrowser extends JPanel {
 		setMessage(null, null);
 	}
 
-	private void doEdit() {
+	protected void doSearchAction() {
+		String searchTerm = searchField.getText().trim();
+		if (searchTerm.length() == 0)
+			return;
+		searchField.selectAll();
+		searchField.setBackground(Color.white);
+		workerManager.startSearch(searchTerm);
+	}
+
+	protected void doKeyReleased(KeyEvent e) {
+		LibraryTreePanel treePanel = getSelectedTreePanel();
+		if (treePanel != null && textChanged && e.getKeyCode() != KeyEvent.VK_ENTER) {
+			commandField.setBackground(Color.yellow);
+			commandField.setForeground(LibraryTreePanel.getDefaultForeground());
+			treePanel.setSelectedNode(null);
+		}
+		textChanged = keyPressed = false;
+	}
+
+	protected void doRemoveUpdate() {
+		boolean enable = !"".equals(commandField.getText());
+		setButtonEnabled(openButton, enable); // $NON-NLS-1$
+		setButtonEnabled(downloadButton, enable); // $NON-NLS-1$
+		textChanged = keyPressed;
+		LibraryTreePanel treePanel = getSelectedTreePanel();
+		if (treePanel != null) {
+			treePanel.command = commandField.getText();
+		} else {
+			commandField.setBackground(Color.yellow);
+			commandField.setForeground(LibraryTreePanel.getDefaultForeground());
+		}
+	}
+
+	protected void doCommandInsert() {
+		String text = commandField.getText();
+		boolean enable = !"".equals(text);
+		setButtonEnabled(openButton, enable); // $NON-NLS-1$
+//		setButtonEnabled(downloadButton, enable && ResourceLoader.isHTTP(text)); //$NON-NLS-1$
+		setButtonEnabled(downloadButton, enable);
+		textChanged = keyPressed;
+		LibraryTreePanel treePanel = getSelectedTreePanel();
+		if (treePanel != null) {
+			treePanel.command = text;
+			LibraryTreeNode node = treePanel.getSelectedNode();
+			if (node != null && node.isRoot() && node.record instanceof LibraryCollection
+					&& treePanel.pathToRoot.equals(text)) {
+				setButtonEnabled(openButton, false);
+				setButtonEnabled(downloadButton, false);
+			}
+		} else {
+			commandField.setBackground(Color.yellow);
+			commandField.setForeground(LibraryTreePanel.getDefaultForeground());
+		}
+	}
+
+	void doEdit() {
 		LibraryTreePanel treePanel = getSelectedTreePanel();
 		if (treePanel == null)
 			return;
@@ -1547,7 +1570,7 @@ public class LibraryBrowser extends JPanel {
 		}
 	}
 
-	private void doDownload() {
+	void doDownload() {
 		String urlPath = commandField.getText().trim();
 		if (urlPath == null || "".equals(urlPath))
 			return;
@@ -1610,7 +1633,7 @@ public class LibraryBrowser extends JPanel {
 		loadTabAndListen(path, treePath, "LoadTab");
 	}
 
-	private boolean loadTabAndListen(String path, List<String> treePath, String mode) {
+	boolean loadTabAndListen(String path, List<String> treePath, String mode) {
 		return addTabAndExecute(path, treePath, new PropertyChangeListener() {
 			@Override
 			public void propertyChange(PropertyChangeEvent e) {
@@ -1625,7 +1648,7 @@ public class LibraryBrowser extends JPanel {
 		});
 	}
 
-	private void processTabAdded(String mode, int n) {
+	void processTabAdded(String mode, int n) {
 		OSPRuntime.showStatus("LibaryBrowser: " + n);//$NON-NLS-1$
 		tabbedPane.setSelectedIndex(n);
 		switch (mode) {
@@ -1658,7 +1681,7 @@ public class LibraryBrowser extends JPanel {
 	 * @param listener
 	 * @return true if successful
 	 */
-	private boolean addTabAndExecute(String path, List<String> treePath, PropertyChangeListener listener) {
+	boolean addTabAndExecute(String path, List<String> treePath, PropertyChangeListener listener) {
 		if (path == null)
 			return false;
 		File cachedFile = ResourceLoader.getSearchCacheFile(path);
@@ -1959,7 +1982,7 @@ public class LibraryBrowser extends JPanel {
 
 		private String chooserDir;
 		private String[] openTabPaths;
-		private final ArrayList<String> recentTabs = new ArrayList<String>();
+		final ArrayList<String> recentTabs = new ArrayList<String>();
 		private final static int maxRecentTabCount = 6;
 
 		protected String libraryPath;
@@ -2558,7 +2581,7 @@ public class LibraryBrowser extends JPanel {
 		return searchTargets;
 	}
 
-	private LibraryTreePanel getSearchResultsTreePanel() {
+	LibraryTreePanel getSearchResultsTreePanel() {
 		if (searchResultsTreePanel == null) {
 			searchResultsTreePanel = createLibraryTreePanel();
 			searchResultsTreePanel.setShowInfoEnabled(false);
@@ -2804,6 +2827,7 @@ public class LibraryBrowser extends JPanel {
 		}
 
 		protected void doMouseClicked() {
+			
 			boolean primaryOnly = (normalIcon == contractIcon);
 			if (processTabIconClicked(titleLabel.getText(), primaryOnly)) {
 				setIcons(primaryOnly ? expandIcon : contractIcon, primaryOnly ? heavyExpandIcon : heavyContractIcon);
@@ -3165,6 +3189,10 @@ public class LibraryBrowser extends JPanel {
 		}
 	}
 
+	public void doFireLibraryTarget(Object hint, LibraryResource record) {
+		firePropertyChange(PROPERTY_LIBRARY_TARGET, hint, record); // $NON-NLS-1$
+	}
+
 
 	/**
 	 * Collecting all the SwingWorkers here. These include:
@@ -3182,15 +3210,19 @@ public class LibraryBrowser extends JPanel {
 	 */
 	private class LibraryWorkerManager {
 
-		private void startLibararyLoader() {
+		public LibraryWorkerManager() {
+			// TODO Auto-generated constructor stub
+		}
+
+		void startLibararyLoader() {
 			new LibraryInitializationWorker().execute();
 		}
 
-		private void startSearch(String searchTerm) {
+		void startSearch(String searchTerm) {
 			new LibrarySearchWorker(searchTerm).execute();
 		}
 
-		private void startTabLoading(String path, int index, List<String> treePath, PropertyChangeListener listener) {
+		void startTabLoading(String path, int index, List<String> treePath, PropertyChangeListener listener) {
 			new LibraryTabWorker(path, index, treePath, listener).execute();
 		}
 
@@ -3321,7 +3353,7 @@ public class LibraryBrowser extends JPanel {
 					case LibraryResource.COLLECTION_TYPE:
 						break;
 					default:
-						LibraryBrowser.this.firePropertyChange(PROPERTY_LIBRARY_TARGET, hint, record); // $NON-NLS-1$
+						doFireLibraryTarget(hint, record);
 						break;
 					}
 				} else {
@@ -3484,7 +3516,7 @@ public class LibraryBrowser extends JPanel {
 				setMyThread(false);
 			}
 
-			private ArrayList<RPNToken> rpnTokens;
+			ArrayList<RPNToken> rpnTokens;
 
 			/**
 			 * Searches a set of LibraryResources for resources matching a search phrase.
@@ -3604,9 +3636,9 @@ public class LibraryBrowser extends JPanel {
 			}
 
 			class RPNToken {
-				private String value;
-				private int mode;
-				private int pt;
+				String value;
+				int mode;
+				int pt;
 
 				RPNToken(int mode, String value, int pt) {
 					this.mode = mode;
@@ -3661,7 +3693,7 @@ public class LibraryBrowser extends JPanel {
 				protected RPN() {
 				}
 
-				private String parse(String search) {
+				String parse(String search) {
 					ArrayList<RPNToken> tokens = rpnTokens = new ArrayList<>();
 					char op = NOOP;
 					int pt2;
@@ -3802,7 +3834,7 @@ public class LibraryBrowser extends JPanel {
 					return null;
 				}
 
-				private Set<LibraryResource> process(ArrayList<RPNToken> rpnTokens, LibraryCollection collection) {
+				Set<LibraryResource> process(ArrayList<RPNToken> rpnTokens, LibraryCollection collection) {
 					this.collection = collection;
 					for (int n = rpnTokens.size(), i = 0; i < n; i++) {
 						RPNToken t = rpnTokens.get(i);
@@ -3925,7 +3957,7 @@ public class LibraryBrowser extends JPanel {
 
 			}
 
-			private Set<LibraryResource> searchCollectionText(String text, LibraryCollection collection) {
+			Set<LibraryResource> searchCollectionText(String text, LibraryCollection collection) {
 				// no AND OR NOT ( )
 				Set<LibraryResource> found = new TreeSet<>();
 				if (collection == null || text.length() == 0) {
@@ -3950,7 +3982,7 @@ public class LibraryBrowser extends JPanel {
 				return found;
 			}
 
-			private void addWithAllChildren(LibraryResource resource, Set<LibraryResource> found) {
+			void addWithAllChildren(LibraryResource resource, Set<LibraryResource> found) {
 				ArrayList<LibraryResource> children = resource.getResources();
 				// BH TEST for now, skipping the Collection itself
 				if (resource.getResourceCount() == 0)
@@ -3969,7 +4001,7 @@ public class LibraryBrowser extends JPanel {
 		 * those collections NOT in the library.noSearchSet. Once a collection is added
 		 * to the map it stays.
 		 */
-		private void loadSearchResourceMap() {
+		void loadSearchResourceMap() {
 			loadSearchPathMap();
 			// add local search cache files first when running in Java
 			/** @j2sIgnore */
@@ -4321,7 +4353,7 @@ public class LibraryBrowser extends JPanel {
 		 * @param path the path
 		 * @return the resource, or null if failed
 		 */
-		private LibraryResource loadResourcePvt(String path) {
+		LibraryResource loadResourcePvt(String path) {
 			isResourcePathXML = false;
 
 			// BH moving this forward; Java was looking at an "https://..." file

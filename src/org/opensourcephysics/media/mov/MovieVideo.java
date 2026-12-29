@@ -72,7 +72,7 @@ public abstract class MovieVideo extends VideoAdapter {
 	 * 
 	 * 
 	 */
-	private String sourcePlatform;
+	String sourcePlatform;
 
 	protected String path;
 

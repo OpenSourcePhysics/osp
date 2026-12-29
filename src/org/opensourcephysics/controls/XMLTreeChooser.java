@@ -34,9 +34,9 @@ import javax.swing.SwingUtilities;
 public class XMLTreeChooser extends JDialog {
 	// instance fields
 	private JPanel scrollPane;
-	private XMLTree tree;
+	XMLTree tree;
 	private JLabel textLabel;
-	private boolean applyChanges = false;
+	boolean applyChanges = false;
 
 	private Class<?> classType;
 	private Runnable whenClosed;

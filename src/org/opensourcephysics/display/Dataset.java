@@ -163,7 +163,7 @@ public class Dataset extends DataTable.DataModel implements Measurable, LogMeasu
 	protected double[] ypoints = new double[initialSize];
 	// array of y points\
 
-	protected double shift;
+	public double shift;
 
 	protected GeneralPath generalPath;
 	// path used to draw line plots

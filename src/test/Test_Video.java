@@ -65,7 +65,7 @@ public class Test_Video {
 		}
 	}
 
-	private static String getMP4Codec(String fname, String name) {
+	static String getMP4Codec(String fname, String name) {
 		try {
 			VideoReader vr = new VideoReader(fname);
 			vr.getContents(true);
@@ -77,13 +77,13 @@ public class Test_Video {
 		}
 	}
 
-	private HTML5Video jsvideo;
-	private JLabel imageLabel;
-	private BufferedImage image;
-	private int w;
-	private int h;
-	private int vw;
-	private int vh;
+	HTML5Video jsvideo;
+	JLabel imageLabel;
+	BufferedImage image;
+	int w;
+	int h;
+	int vw;
+	int vh;
 
 	boolean isJS = /**@j2sNative true || */
 			false;
@@ -107,7 +107,7 @@ public class Test_Video {
 		}
 		
 	}
-	private VideoFrame main;
+	VideoFrame main;
 
 	@SuppressWarnings("unused")
 	public Test_Video() {
@@ -172,7 +172,7 @@ public class Test_Video {
 		showAllProperties();
 	}
 
-	private void createDialog() {
+	void createDialog() {
 		if (dialog != null) {
 			dialog.dispose();
 		}
@@ -188,7 +188,7 @@ public class Test_Video {
 	}
 
 	JLabel label = new JLabel((String) null);
-	private void createVideoLabel(File file, URL videoURL, String video) {
+	void createVideoLabel(File file, URL videoURL, String video) {
 		boolean asBytes = (file != null);
 		ImageIcon icon;
 		if (!isJS && file != null) {
@@ -276,18 +276,18 @@ public class Test_Video {
 	}
 
 	@SuppressWarnings("unused")
-	private void describeVideo(String resource, String name) throws IOException {
+	void describeVideo(String resource, String name) throws IOException {
 		VideoReader vr = new VideoReader(resource);
 		//List<Map<String, Object>> contents = vr.getContents(true);
 		System.out.println("codec = " + vr.getCodec());
 		main.setTitle(name + " " + vr.getFileType() + "|" + vr.getCodec());
 	}
 
-	private void showProperty(String key) {
+	void showProperty(String key) {
 		System.out.println(key + "=" + HTML5Video.getProperty(jsvideo, key));
 	}
 
-	private void showAllProperties() {
+	void showAllProperties() {
 		if (!isJS)
 			return;
 		for (int i = 0; i < allprops.length; i++)
@@ -318,7 +318,7 @@ public class Test_Video {
 	}
 
 
-	private static String[] allprops = { "audioTracks", //
+	static String[] allprops = { "audioTracks", //
 			"autoplay", //
 			"buffered", //
 			"controller", //
@@ -370,7 +370,7 @@ public class Test_Video {
 	Timer timer;
 	Object[] playListener;
 
-	private void playVideoDiscretely(HTML5Video v) {
+	void playVideoDiscretely(HTML5Video v) {
 		vt0 = vt = HTML5Video.getCurrentTime(v);
 		if (vt0 == 0)
 			frameCount = 0;
@@ -421,21 +421,21 @@ public class Test_Video {
 		playListener = null;
 	}
 
-	private JLayeredPane layerPane;
-	private JPanel drawLayer;
+	JLayeredPane layerPane;
+	JPanel drawLayer;
 
-	private List<Point> points = new ArrayList<Point>();
+	List<Point> points = new ArrayList<Point>();
 
 	protected boolean isDiscrete;
 
 	protected boolean playing;
 
-	private JCheckBox cbCapture;
+	JCheckBox cbCapture;
 
-	private JCheckBox cbDiscrete;
-	//private StateHelper helper;
+	JCheckBox cbDiscrete;
+	//StateHelper helper;
 
-	private JPanel getLayerPane(Dimension dim) {
+	JPanel getLayerPane(Dimension dim) {
 		lockDim(label, dim);
 		label.setBounds(0, 0, dim.width, dim.height);
 
@@ -484,13 +484,13 @@ public class Test_Video {
 		return p;
 	}
 
-	private void lockDim(JComponent c, Dimension dim) {
+	void lockDim(JComponent c, Dimension dim) {
 		c.setPreferredSize(dim);
 		c.setMinimumSize(dim);
 		c.setMaximumSize(dim);
 	}
 
-	private JPanel getControls() {
+	JPanel getControls() {
 
 		cbCapture = new JCheckBox("capture");
 		cbCapture.addActionListener(new ActionListener() {
@@ -662,9 +662,9 @@ public class Test_Video {
 
 		boolean expanding = true;
 
-		private double[] results;
+		double[] results;
 
-		private int pt;
+		int pt;
 		
 		protected void getRate(int n) {
 			results = new double[n];

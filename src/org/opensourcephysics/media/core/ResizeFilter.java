@@ -59,15 +59,15 @@ public class ResizeFilter extends Filter {
 	// instance fields
 	private Graphics2D gOut;
 	// inspector fields
-	private Inspector inspector;
-	private JLabel widthLabel;
-	private JLabel heightLabel;
-	private JLabel inputLabel;
-	private JLabel outputLabel;
-	private IntegerField widthInField;
-	private IntegerField heightInField;
-	private IntegerField widthOutField;
-	private IntegerField heightOutField;
+	Inspector inspector;
+	JLabel widthLabel;
+	JLabel heightLabel;
+	JLabel inputLabel;
+	JLabel outputLabel;
+	IntegerField widthInField;
+	IntegerField heightInField;
+	IntegerField widthOutField;
+	IntegerField heightOutField;
 
 	/**
 	 * Constructs a ResizeFilter.

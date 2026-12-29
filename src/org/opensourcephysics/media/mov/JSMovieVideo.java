@@ -77,11 +77,11 @@ public class JSMovieVideo extends MovieVideo implements AsyncVideoI {
 		return super.getProperty(name);
 	}
 
-	private int frame;
+	int frame;
 
-	private HTML5Video jsvideo;	
+	HTML5Video jsvideo;	
 	
-	private JDialog videoDialog;
+	JDialog videoDialog;
 
 	protected int progress;
 
@@ -255,7 +255,7 @@ public class JSMovieVideo extends MovieVideo implements AsyncVideoI {
 
 		
 		
-		private StateHelper helper;
+		StateHelper helper;
 		private double t;
 		/**
 		 * offset to add to all frame times when sending setCurrentTime
@@ -289,9 +289,9 @@ public class JSMovieVideo extends MovieVideo implements AsyncVideoI {
 
 		private String playThroughOrSeeked = "canplaythrough";
 
-		private XMLControl control;
+		XMLControl control;
 
-		private JSMovieVideo v;
+		JSMovieVideo v;
 
 		
 		State(JSMovieVideo v, XMLControl control) {
@@ -393,11 +393,7 @@ public class JSMovieVideo extends MovieVideo implements AsyncVideoI {
 
 						@Override
 						public Void apply(HTML5Video video) {
-							v.jsvideo = video;
-							canSeek = (DOMNode.getAttr(v.jsvideo, "seekToNextFrame") != null);
-							if (!canSeek) {
-								playThroughOrSeeked = "seeked";
-							}
+							applyLoadVideo(video);
 							next(STATE_LOAD_VIDEO_READY);
 							return null;
 						}
@@ -579,6 +575,14 @@ public class JSMovieVideo extends MovieVideo implements AsyncVideoI {
 			}
 			return false;
 
+		}
+
+		protected void applyLoadVideo(HTML5Video video) {
+			v.jsvideo = video;
+			canSeek = (DOMNode.getAttr(v.jsvideo, "seekToNextFrame") != null);
+			if (!canSeek) {
+				playThroughOrSeeked = "seeked";
+			}
 		}
 
 		protected void processVideoFrameCallback(Object metadata) {

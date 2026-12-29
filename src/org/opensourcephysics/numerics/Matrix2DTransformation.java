@@ -15,9 +15,9 @@ import org.opensourcephysics.controls.XMLLoader;
  * Matrix2DTransformation implements 2D affine transformations
  */
 public class Matrix2DTransformation implements MatrixTransformation {
-  private double[] origin = new double[] {0, 0};
+  double[] origin = new double[] {0, 0};
   private AffineTransform originTransform = new AffineTransform();
-  private AffineTransform internalTransform = new AffineTransform();
+  AffineTransform internalTransform = new AffineTransform();
   private AffineTransform originInverseTransform = new AffineTransform();
   private AffineTransform totalTransform = new AffineTransform();
 

@@ -461,7 +461,7 @@ public abstract class AbstractAutoloadManager extends JDialog {
 		 * 
 		 * @param identifier the function identifier
 		 */
-		private AutoloadFunctionCheckbox(AutoloadFileCheckbox fileCheckbox, String[] f) {
+		AutoloadFunctionCheckbox(AutoloadFileCheckbox fileCheckbox, String[] f) {
 			fileCheckBox = fileCheckbox;
 			function = f;
 			fileCheckBox.functionCheckBoxes.add(this);
@@ -503,7 +503,7 @@ public abstract class AbstractAutoloadManager extends JDialog {
 		 * 
 		 * @param identifier the file identifier
 		 */
-		private AutoloadFileCheckbox(String dir, String name) {
+		AutoloadFileCheckbox(String dir, String name) {
 			fileName = name;
 			File file = new File(dir, fileName);
 			filePath = XML.forwardSlash(file.getAbsolutePath());
@@ -630,7 +630,7 @@ public abstract class AbstractAutoloadManager extends JDialog {
 		 * @param parent a component to own the file chooser
 		 * @return the chosen file
 		 */
-		private File chooseSearchDirectory(Component parent) {
+		File chooseSearchDirectory(Component parent) {
 			JFileChooser chooser = new JFileChooser(searchPathChooserDir);
 			if (OSPRuntime.isMac)
 				chooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);

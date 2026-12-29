@@ -70,12 +70,12 @@ public class GrayScaleFilter extends Filter {
 	private double redWt, greenWt, blueWt;
 	// inspector fields
 	private Inspector inspector;
-	private JRadioButton vidButton, flatButton, customButton;
+	JRadioButton vidButton, flatButton, customButton;
 	private ButtonGroup buttons;
-	private JLabel[] colorLabels = new JLabel[3];
-	private NumberField[] colorFields = new NumberField[3];
-	private JComponent typePanel;
-	private JComponent rgbPanel;
+	JLabel[] colorLabels = new JLabel[3];
+	NumberField[] colorFields = new NumberField[3];
+	JComponent typePanel;
+	JComponent rgbPanel;
 	private double rgbWt;
 
 	/**
@@ -182,7 +182,7 @@ public class GrayScaleFilter extends Filter {
 		rgbWt = redWt + greenWt + blueWt;
 	}
 
-	private double[] getWeights() {
+	double[] getWeights() {
 		return new double[] { redWt, greenWt, blueWt };
 	}
 
