@@ -39,7 +39,7 @@ public class Test_Dialog2 extends JFrame {
 
 	JLabel status;
 
-	private JButton colorButton;
+	JButton colorButton;
 
 	public Test_Dialog2() {
 		super();

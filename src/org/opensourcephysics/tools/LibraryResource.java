@@ -48,8 +48,8 @@ public class LibraryResource implements Comparable<LibraryResource> {
 		private Node node;
 		private String type;
 		private String url;
-		private String filename;
-		private int size;
+		String filename;
+		int size;
 		
 		Attachment(Node node, String type, String url, String filename, int size) {
 			this.node = node;
@@ -141,16 +141,16 @@ public class LibraryResource implements Comparable<LibraryResource> {
 	}
 
 	// instance fields
-	private String name = ""; //$NON-NLS-1$
-	private String description = ""; //$NON-NLS-1$
-	private String basePath = ""; // base path for target and/or HTML //$NON-NLS-1$
-	private String htmlPath = ""; // rel or abs path to HTML page that describes this resource //$NON-NLS-1$
+	String name = ""; //$NON-NLS-1$
+	String description = ""; //$NON-NLS-1$
+	String basePath = ""; // base path for target and/or HTML //$NON-NLS-1$
+	String htmlPath = ""; // rel or abs path to HTML page that describes this resource //$NON-NLS-1$
 	protected String target = ""; // rel or abs path to target //$NON-NLS-1$
-	private String type = UNKNOWN_TYPE;
+	String type = UNKNOWN_TYPE;
 	protected String displayName;
 	private String thumbnail;
 	private Map<String, String> properties = new TreeMap<String, String>();
-	private TreeSet<Metadata> metadata;
+	TreeSet<Metadata> metadata;
 	protected String[][] loaderMetadata;
 	protected LibraryCollection parent;
 	protected String collectionPath; // used to open source collection of resources found in searches
@@ -974,7 +974,7 @@ public class LibraryResource implements Comparable<LibraryResource> {
 	 */
 	protected static class Metadata implements Comparable<Metadata> {
 
-		private String[] data;
+		String[] data;
 
 		public Metadata() {
 			data = new String[] { "", "" }; //$NON-NLS-1$ //$NON-NLS-2$

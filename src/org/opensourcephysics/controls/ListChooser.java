@@ -46,10 +46,10 @@ public class ListChooser extends JDialog {
 	// instance fields
 	private JPanel checkPane = new JPanel();
 	private Object[] objects;
-	private boolean[] selections;
-	private JCheckBox[] checkBoxes;
+	boolean[] selections;
+	JCheckBox[] checkBoxes;
 	private JLabel instructions;
-	private boolean applyChanges;
+	boolean applyChanges;
 	private String separator = ":  "; //$NON-NLS-1$
 	private Font lightFont;
 	private ActionListener actionListener;

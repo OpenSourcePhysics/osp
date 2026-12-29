@@ -3031,7 +3031,7 @@ public class LaunchBuilder extends Launcher {
 	protected static class NodeSet {
 		ArrayList<Object[]> nodes;
 
-		private NodeSet(ArrayList<LaunchNode> list) {
+		NodeSet(ArrayList<LaunchNode> list) {
 			nodes = new ArrayList<Object[]>();
 			for (LaunchNode next : list) {
 				Object[] data = new Object[] { next, next.getFileName() };
@@ -3039,7 +3039,7 @@ public class LaunchBuilder extends Launcher {
 			}
 		}
 
-		private NodeSet(XMLControl control) {
+		NodeSet(XMLControl control) {
 			nodes = new ArrayList<Object[]>();
 			ArrayList<?> input = (ArrayList<?>) control.getObject("nodes"); //$NON-NLS-1$
 			if (input != null) {

@@ -30,7 +30,7 @@ import javajs.async.SwingJSUtils.StateMachine;
  */
 public abstract class AbstractAnimation implements Animation, Runnable, StateMachine {
   protected OSPFrame mainFrame;                                        // the main frame that closed the program
-  protected Control control;                                           // the model's control
+  public Control control;                                           // the model's control
   protected volatile Thread animationThread;
   protected int delayTime = 100;                                       // time between animation steps in milliseconds
   long t0 = System.currentTimeMillis();                                // system clock at start of last time step

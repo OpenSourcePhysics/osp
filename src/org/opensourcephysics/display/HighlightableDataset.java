@@ -28,7 +28,7 @@ import org.opensourcephysics.controls.XMLLoader;
 @SuppressWarnings("serial")
 public class HighlightableDataset extends Dataset implements Interactive {
 	// instance fields
-	private BitSet highlighted;
+	BitSet highlighted;
 	private BitSet previous;
 	private Color highlightColor = new Color(255, 255, 0, 128);
 	private Rectangle2D.Double[] hitShapes = new Rectangle2D.Double[16];
@@ -312,6 +312,10 @@ public class HighlightableDataset extends Dataset implements Interactive {
 	 * A class to save and load Dataset data in an XMLControl.
 	 */
 	private static class Loader extends XMLLoader {
+		public Loader() {
+			// TODO Auto-generated constructor stub
+		}
+
 		@Override
 		public void saveObject(XMLControl control, Object obj) {
 			XML.getLoader(Dataset.class).saveObject(control, obj);

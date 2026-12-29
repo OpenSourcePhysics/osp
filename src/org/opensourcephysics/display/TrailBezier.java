@@ -214,7 +214,11 @@ public double getYMax() {
    * A class to save and load Dataset data in an XMLControl.
    */
   private static class Loader extends XMLLoader {
-    @Override
+    public Loader() {
+		// TODO Auto-generated constructor stub
+	}
+
+	@Override
 	public void saveObject(XMLControl control, Object obj) {
       TrailBezier trail = (TrailBezier) obj;
       control.setValue("closed", trail.closed);        //$NON-NLS-1$

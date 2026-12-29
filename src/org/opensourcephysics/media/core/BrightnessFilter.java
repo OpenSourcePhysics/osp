@@ -68,13 +68,13 @@ public class BrightnessFilter extends Filter {
 	private double offset1;
 	private double offset2;
 	// used by inspector
-	private Inspector inspector;
-	private JLabel brightnessLabel;
-	private IntegerField brightnessField;
-	private JSlider brightnessSlider;
-	private JLabel contrastLabel;
-	private NumberField contrastField;
-	private JSlider contrastSlider;
+	Inspector inspector;
+	JLabel brightnessLabel;
+	IntegerField brightnessField;
+	JSlider brightnessSlider;
+	JLabel contrastLabel;
+	NumberField contrastField;
+	JSlider contrastSlider;
 
 	/**
 	 * Constructs a default BrightnessFilter object.
@@ -269,7 +269,7 @@ public class BrightnessFilter extends Filter {
 				public void windowLostFocus(java.awt.event.WindowEvent e) {
 					if (isChanged() && previousState != null) {
 						changed = false;
-						firePropertyChange(Video.PROPERTY_VIDEO_FILTERCHANGED, previousState, BrightnessFilter.this); //$NON-NLS-1$
+						notifyFilterChanged(previousState);
 						previousState = null;
 					}
 				}
@@ -398,6 +398,10 @@ public class BrightnessFilter extends Filter {
 			contentPane.add(panel, BorderLayout.NORTH);
 			setContentPane(contentPane);
 			contentPane.add(buttonbar, BorderLayout.SOUTH);
+		}
+
+		protected void notifyFilterChanged(String previousState) {
+			firePropertyChange(Video.PROPERTY_VIDEO_FILTERCHANGED, previousState, BrightnessFilter.this); //$NON-NLS-1$
 		}
 
 		/**

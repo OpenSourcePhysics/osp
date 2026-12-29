@@ -21,7 +21,7 @@ import org.opensourcephysics.display.OSPRuntime;
  * @author Douglas Brown
  */
 public class LauncherUndo extends UndoManager {
-	private Launcher launcher;
+	Launcher launcher;
 
 	/**
 	 * Constructor.
@@ -109,8 +109,7 @@ public class LauncherUndo extends UndoManager {
 			launcher.postEdits = false;
 			launcher.open(prev);
 			if (args[0] == null) {
-				int n = LauncherUndo.this.edits.size() - 1;
-				LauncherUndo.this.trimEdits(n, n);
+				undoEdits();
 			}
 			launcher.refreshGUI();
 			launcher.postEdits = true;
@@ -208,6 +207,11 @@ public class LauncherUndo extends UndoManager {
 			return "Navigation"; //$NON-NLS-1$
 		}
 
+	}
+
+	public void undoEdits() {
+		int n = edits.size() - 1;
+		trimEdits(n, n);
 	}
 
 }

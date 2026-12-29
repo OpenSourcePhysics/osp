@@ -123,7 +123,11 @@ void projectPoints() {
   }
 
   static private class Loader extends org.opensourcephysics.display3d.core.ElementArrow.Loader {
-    @Override
+    public Loader() {
+		// TODO Auto-generated constructor stub
+	}
+
+	@Override
 	public Object createObject(XMLControl control) {
       return new ElementArrow();
     }
