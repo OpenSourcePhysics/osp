@@ -120,8 +120,8 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 	protected boolean squareAspect = false; // adjust xAspect and yAspect so the drawing aspect ratio is unity
 	protected boolean autoscaleX = true;
 	protected boolean autoscaleY = true;
-	protected boolean autoscaleXMin = true, autoscaleXMax = true;
-	protected boolean autoscaleYMin = true, autoscaleYMax = true;
+	public boolean autoscaleXMin = true, autoscaleXMax = true;
+	public boolean autoscaleYMin = true, autoscaleYMax = true;
 	protected double autoscaleMargin = 0.0; // used to increase the autoscale range
 	// x and y scale in world units
 	protected double xminPreferred = -10.0, xmaxPreferred = 10.0;
@@ -572,7 +572,7 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 	 * @return <code>true <\code> if the offscreen image matches the panel;
 	 *         <code>false <\code> otherwise
 	 */
-	private boolean workingImage() {
+	boolean workingImage() {
 		Rectangle r = getBounds();
 		int width = (int) r.getWidth();
 		int height = (int) r.getHeight();
@@ -615,8 +615,8 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 		return false;
 	}
 
-	private Rectangle visibleRect = new Rectangle();
-	private boolean popupmenuIsEnabled = true;
+	Rectangle visibleRect = new Rectangle();
+	boolean popupmenuIsEnabled = true;
 
 	/**
 	 * Paints all drawables onto an offscreen image buffer and copies this image
@@ -2673,6 +2673,10 @@ public class DrawingPanel extends JPanel implements Disposable, ActionListener, 
 	 * coordinates in the mouse box.
 	 */
 	private class CMController extends MouseInputAdapter {
+		public CMController() {
+			// TODO Auto-generated constructor stub
+		}
+
 		/**
 		 * Handle the mouse pressed event.
 		 * 

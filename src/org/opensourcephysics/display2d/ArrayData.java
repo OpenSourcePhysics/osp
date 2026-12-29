@@ -491,7 +491,11 @@ public int yToIndex(double y) {
    * A class to save and load Dataset data in an XMLControl.
    */
   private static class Loader extends XMLLoader {
-    @Override
+    public Loader() {
+		// TODO Auto-generated constructor stub
+	}
+
+	@Override
 	public void saveObject(XMLControl control, Object obj) {
       ArrayData gpd = (ArrayData) obj;
       control.setValue("left", gpd.left);             //$NON-NLS-1$

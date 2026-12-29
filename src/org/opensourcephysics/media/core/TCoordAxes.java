@@ -246,7 +246,11 @@ protected Shape getShape(VideoPanel vidPanel) {
    * Inner class used to set the origin.
    */
   private class Origin extends TPoint {
-    /**
+    public Origin() {
+		// TODO Auto-generated constructor stub
+	}
+
+	/**
      * Overrides TPoint setXY method.
      *
      * @param x the x position

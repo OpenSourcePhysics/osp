@@ -21,7 +21,7 @@ public class CubicSpline implements Function {
    * First derivative at last point.
    */
   private double endDerivative = Double.NaN;
-  private int guessIndex = 1;
+  int guessIndex = 1;
 
   /** Data */
   double[] xd, yd;

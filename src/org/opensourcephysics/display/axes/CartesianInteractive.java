@@ -523,7 +523,7 @@ public class CartesianInteractive extends CartesianType1 implements Selectable {
 		};
 		Dimension fieldDim = scaleField.getPreferredSize();
 
-		private ScaleSetter() {
+		ScaleSetter() {
 			super(new BorderLayout());
 			scaleAction = new AbstractAction() {
 				@Override

@@ -236,8 +236,8 @@ public class JarTool implements Tool, Runnable {
 	}
 
 	static class ExportItem implements Comparable<ExportItem> {
-		private File originFile;
-		private String localPath;
+		File originFile;
+		String localPath;
 
 		public ExportItem(File file, String localPath) {
 			originFile = file;

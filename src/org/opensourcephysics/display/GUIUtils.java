@@ -135,7 +135,7 @@ public class GUIUtils {
 			attachStateListeners(c, window);
 		}
 
-		private static void attachThisAndChildHierarchy(Component comp, Window w) {
+		static void attachThisAndChildHierarchy(Component comp, Window w) {
 			if (comp == null)
 				return;
 	

@@ -66,7 +66,7 @@ public class ControlRadioButton extends ControlSwingElement {
 		}
 	}
 
-	private void setInternalValue(boolean _state) {
+	void setInternalValue(boolean _state) {
 		internalValue.setValue(_state);
 		if (parent != null) {
 			parent.informRadioGroup(mySelf, _state);

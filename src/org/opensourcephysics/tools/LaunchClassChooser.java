@@ -74,8 +74,8 @@ public class LaunchClassChooser extends JDialog {
 	private JScrollPane scroller;
 	private JList<String> choices; // list of search results (class names)
 	private LaunchableClassMap classMap; // map of available launchable classes
-	private boolean applyChanges = false;
-	private JButton okButton;
+	boolean applyChanges = false;
+	JButton okButton;
 
 	/**
 	 * Constructs an empty LaunchClassChooser dialog.
@@ -110,13 +110,7 @@ public class LaunchClassChooser extends JDialog {
 		searchField.addKeyListener(new KeyAdapter() {
 			@Override
 			public void keyReleased(KeyEvent e) {
-				Object obj = choices.getSelectedValue();
-				if ("model".equals(searchField.getName())) { //$NON-NLS-1$
-					searchForModel();
-				} else {
-					search();
-				}
-				choices.setSelectedValue(obj, true);
+				doSearchFieldEvent();
 			}
 
 		});
@@ -154,6 +148,16 @@ public class LaunchClassChooser extends JDialog {
 		int x = (dim.width - this.getBounds().width) / 2;
 		int y = (dim.height - this.getBounds().height) / 2;
 		setLocation(x, y);
+	}
+
+	protected void doSearchFieldEvent() {
+		Object obj = choices.getSelectedValue();
+		if ("model".equals(searchField.getName())) { //$NON-NLS-1$
+			searchForModel();
+		} else {
+			search();
+		}
+		choices.setSelectedValue(obj, true);
 	}
 
 	/**

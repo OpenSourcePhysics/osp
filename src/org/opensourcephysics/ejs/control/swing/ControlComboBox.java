@@ -26,10 +26,12 @@ public class ControlComboBox extends ControlSwingElement {
 	protected JComboBox<String> combo;
 	private java.awt.Component editorComponent;
 	private String optionsString;
-	private StringValue internalValue;
-	private boolean defaultValueSet, defaultEditable, doNotUpdate = false;
+	StringValue internalValue;
+	private boolean defaultValueSet, defaultEditable;
+	boolean doNotUpdate = false;
 	private String defaultValue;
-	private Color defaultColor, editingColor;
+	Color defaultColor;
+	Color editingColor;
 
 	// ------------------------------------------------
 	// Visual component
@@ -79,7 +81,7 @@ public class ControlComboBox extends ControlSwingElement {
 		setColor(defaultColor);
 	}
 
-	private void setInternalValue(String _value) {
+	void setInternalValue(String _value) {
 		internalValue.value = _value;
 		variableChanged(VARIABLE, internalValue);
 		invokeActions();
@@ -258,7 +260,7 @@ public class ControlComboBox extends ControlSwingElement {
 	// -------------------------------------
 	// Private methods and inner classes
 	// -------------------------------------
-	private void setColor(Color aColor) {
+	void setColor(Color aColor) {
 		if (combo.isEditable()) {
 			editorComponent.setBackground(aColor);
 		}
@@ -277,6 +279,10 @@ public class ControlComboBox extends ControlSwingElement {
 	}
 
 	private class MyActionListener implements java.awt.event.ActionListener {
+		public MyActionListener() {
+			// TODO Auto-generated constructor stub
+		}
+
 		@Override
 		public void actionPerformed(java.awt.event.ActionEvent _e) {
 			if (doNotUpdate) {
@@ -289,6 +295,10 @@ public class ControlComboBox extends ControlSwingElement {
 	}
 
 	private class MyKeyListener implements java.awt.event.KeyListener {
+		public MyKeyListener() {
+			// TODO Auto-generated constructor stub
+		}
+
 		@Override
 		public void keyPressed(java.awt.event.KeyEvent _e) {
 			processKeyEvent(_e, 0);

@@ -442,6 +442,10 @@ public class JREFinder {
 	 * JavaFilter class identifies java executable files.
 	 */
 	private static class JavaFilter implements FilenameFilter {
+		public JavaFilter() {
+			// TODO Auto-generated constructor stub
+		}
+
 		@Override
 		public boolean accept(File dir, String name) {
 			if (!dir.getPath().endsWith("bin")) //$NON-NLS-1$

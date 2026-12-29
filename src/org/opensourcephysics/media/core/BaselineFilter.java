@@ -61,16 +61,24 @@ import org.opensourcephysics.tools.ResourceLoader;
  */
 public class BaselineFilter extends Filter {
 	// instance fields
-	private BufferedImage baseline, baselineCopy, thumbnail;
+	BufferedImage baseline;
+
+	BufferedImage baselineCopy;
+
+	private BufferedImage thumbnail;
 
 	private int[] baselinePixels;
 	private Inspector inspector;
-	private String imagePath;
-	private JButton loadButton, captureButton, saveButton;
-	private JLabel imageLabel;
-	private JPanel contentPane;
-	private Border imageBorder, emptyBorder;
-	private JPanel nullBaselinePanel;
+	String imagePath;
+	JButton loadButton;
+
+	JButton captureButton;
+
+	JButton saveButton;
+	JLabel imageLabel;
+    JPanel contentPane;
+	Border imageBorder, emptyBorder;
+	JPanel nullBaselinePanel;
 
 	/**
 	 * Constructs a default BaselineFilter.
@@ -412,7 +420,6 @@ public class BaselineFilter extends Filter {
 			SwingUtilities.invokeLater(() -> {
 				setBaselineImage(baselineCopy); // may be null
 			});			
-//			refresh();
 		}
 
 	}

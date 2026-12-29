@@ -1039,8 +1039,8 @@ public class OSPRuntime {
 
 		}
 
-		private String text;
-		private Font font;
+		String text;
+		Font font;
 		
 		private java.awt.font.TextLayout tl;
 
@@ -2234,6 +2234,10 @@ public class OSPRuntime {
 	static private class ExtensionFileFilter extends javax.swing.filechooser.FileFilter {
 		private String description = ""; //$NON-NLS-1$
 		private java.util.ArrayList<String> extensions = new java.util.ArrayList<String>();
+
+		public ExtensionFileFilter() {
+			// TODO Auto-generated constructor stub
+		}
 
 		/**
 		 * Adds an extension that this file filter recognizes.

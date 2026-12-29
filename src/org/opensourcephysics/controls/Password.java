@@ -6,6 +6,7 @@
  */
 
 package org.opensourcephysics.controls;
+
 import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Dimension;
@@ -38,143 +39,159 @@ import org.opensourcephysics.display.OSPRuntime;
 public class Password extends JDialog {
 
 	// instance fields
-  private JLabel messageLabel;
-  private JPasswordField passwordField;
-  private String password;
-  private boolean pass;
+	private JLabel messageLabel;
+	private JPasswordField passwordField;
+	private String password;
+	private boolean pass;
 
-  /**
-   * Shows a dialog and verifies user entry of the password.
-   *
-   * @param password the password
-   * @param filename the name of the password-protected file (may be null).
-   * @return true if password is null, "", or correctly verified
-   */
-  public static boolean verify(String password, String fileName) {
-    if((password==null)||password.equals("")) {//$NON-NLS-1$
-      return true; 
-    }
-	  Password dialog = new Password();
-    dialog.password = password;
-    if((fileName==null)||fileName.equals("")) {                                     //$NON-NLS-1$
-      dialog.messageLabel.setText(ControlsRes.getString("Password.Message.Short")); //$NON-NLS-1$
-    } else {
-      dialog.messageLabel.setText(ControlsRes.getString("Password.Message.File")    //$NON-NLS-1$
-                                  +" \""+XML.getName(fileName)+"\".");               //$NON-NLS-1$ //$NON-NLS-2$
-    }
-    dialog.pack();
-    // center on screen
-    Dimension dim = Toolkit.getDefaultToolkit().getScreenSize();
-    int x = (dim.width-dialog.getBounds().width)/2;
-    int y = (dim.height-dialog.getBounds().height)/2;
-    dialog.setLocation(x, y);
-    dialog.pass = false;
-    dialog.passwordField.setText(""); //$NON-NLS-1$
-    dialog.setVisible(true);
-    dialog.dispose();
-    return dialog.pass;
-  }
+	/**
+	 * Shows a dialog and verifies user entry of the password.
+	 *
+	 * @param password the password
+	 * @param filename the name of the password-protected file (may be null).
+	 * @return true if password is null, "", or correctly verified
+	 */
+	public static boolean verify(String password, String fileName) {
+		if ((password == null) || password.equals("")) {//$NON-NLS-1$
+			return true;
+		}
+		Password dialog = new Password();
+		dialog.password = password;
+		if ((fileName == null) || fileName.equals("")) { //$NON-NLS-1$
+			dialog.messageLabel.setText(ControlsRes.getString("Password.Message.Short")); //$NON-NLS-1$
+		} else {
+			dialog.messageLabel.setText(ControlsRes.getString("Password.Message.File") //$NON-NLS-1$
+					+ " \"" + XML.getName(fileName) + "\"."); //$NON-NLS-1$ //$NON-NLS-2$
+		}
+		dialog.pack();
+		// center on screen
+		Dimension dim = Toolkit.getDefaultToolkit().getScreenSize();
+		int x = (dim.width - dialog.getBounds().width) / 2;
+		int y = (dim.height - dialog.getBounds().height) / 2;
+		dialog.setLocation(x, y);
+		dialog.pass = false;
+		dialog.passwordField.setText(""); //$NON-NLS-1$
+		dialog.setVisible(true);
+		dialog.dispose();
+		return dialog.pass;
+	}
 
-  /**
-   * Private constructor.
-   */
-  private Password() {
-    super((JFrame) null, true); // modal with no owner
-    setTitle(ControlsRes.getString("Password.Title")); //$NON-NLS-1$
-    createGUI();
-    setResizable(false);
-    passwordField.requestFocusInWindow();
-  }
+	/**
+	 * Private constructor.
+	 */
+	private Password() {
+		super((JFrame) null, true); // modal with no owner
+		setTitle(ControlsRes.getString("Password.Title")); //$NON-NLS-1$
+		createGUI();
+		setResizable(false);
+		passwordField.requestFocusInWindow();
+	}
 
-  /**
-   * Creates the visible components.
-   */
-  private void createGUI() {
-    // create input panel
-    GridBagLayout gridbag = new GridBagLayout();
-    JPanel inputPanel = new JPanel(gridbag);
-    // create components
-    messageLabel = new JLabel();
-    JLabel fieldLabel = new JLabel(ControlsRes.getString("Password.Label")); //$NON-NLS-1$
-    passwordField = new JPasswordField(20);
-    passwordField.setToolTipText(ControlsRes.getString("Password.Tooltip")); //$NON-NLS-1$
-    passwordField.addActionListener(new ActionListener() {
-      @Override
-	public void actionPerformed(ActionEvent e) {
-        String input = String.copyValueOf(passwordField.getPassword());
-        if((password!=null)&&!input.equals(password)) {
-          	OSPRuntime.beep("Password failure");
-          passwordField.setText("");                                         //$NON-NLS-1$
-        } else {
-          pass = true;
-          setVisible(false);
-        }
-      }
+	/**
+	 * Creates the visible components.
+	 */
+	private void createGUI() {
+		// create input panel
+		GridBagLayout gridbag = new GridBagLayout();
+		JPanel inputPanel = new JPanel(gridbag);
+		// create components
+		messageLabel = new JLabel();
+		JLabel fieldLabel = new JLabel(ControlsRes.getString("Password.Label")); //$NON-NLS-1$
+		passwordField = new JPasswordField(20);
+		passwordField.setToolTipText(ControlsRes.getString("Password.Tooltip")); //$NON-NLS-1$
+		passwordField.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				doPasswordAction();
+			}
 
-    });
-    passwordField.addKeyListener(new KeyAdapter() {
-      @Override
-	public void keyPressed(KeyEvent e) {
-        if(e.getKeyCode()==KeyEvent.VK_ESCAPE) {
-          passwordField.requestFocusInWindow();
-          setVisible(false);
-        }
-      }
+		});
+		passwordField.addKeyListener(new KeyAdapter() {
+			@Override
+			public void keyPressed(KeyEvent e) {
+				if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+					doPasswordEscape(e);
+				}
+			}
 
-    });
-    // create buttons
-    JButton cancelButton = new JButton(ControlsRes.getString("Password.Button.Cancel")); //$NON-NLS-1$
-    cancelButton.addActionListener(new ActionListener() {
-      @Override
-	public void actionPerformed(ActionEvent e) {
-        passwordField.requestFocusInWindow();
-        setVisible(false);
-      }
+		});
+		// create buttons
+		JButton cancelButton = new JButton(ControlsRes.getString("Password.Button.Cancel")); //$NON-NLS-1$
+		cancelButton.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				doCancelAction();
+			}
 
-    });
-    JButton okButton = new JButton(ControlsRes.getString("Password.Button.Enter")); //$NON-NLS-1$
-    okButton.addActionListener(new ActionListener() {
-      @Override
-	public void actionPerformed(ActionEvent e) {
-        String input = String.copyValueOf(passwordField.getPassword());
-        if((password!=null)&&!input.equals(password)) {
-          OSPRuntime.beep("Password failure");
-          passwordField.setText(""); //$NON-NLS-1$
-          passwordField.requestFocusInWindow();
-        } else {
-          pass = true;
-          setVisible(false);
-        }
-      }
+		});
+		JButton okButton = new JButton(ControlsRes.getString("Password.Button.Enter")); //$NON-NLS-1$
+		okButton.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				doOKAction();
+			}
 
-    });
-    // input panel in center
-    Container contentPane = this.getContentPane();
-    contentPane.add(inputPanel, BorderLayout.CENTER);
-    GridBagConstraints c = new GridBagConstraints();
-    // add message to input panel
-    c.insets = new Insets(20, 15, 10, 15);
-    gridbag.setConstraints(messageLabel, c);
-    inputPanel.add(messageLabel);
-    // add label and password field to input panel
-    JPanel entry = new JPanel();
-    entry.add(fieldLabel);
-    entry.add(passwordField);
-    c.gridy = 1;
-    c.insets = new Insets(0, 10, 10, 10);
-    gridbag.setConstraints(entry, c);
-    inputPanel.add(entry);
-    // button pane at bottom
-    JPanel buttonPane = new JPanel();
-    contentPane.add(buttonPane, BorderLayout.SOUTH);
-    buttonPane.setLayout(new BoxLayout(buttonPane, BoxLayout.X_AXIS));
-    buttonPane.setBorder(BorderFactory.createEmptyBorder(0, 10, 4, 4));
-    buttonPane.add(Box.createHorizontalGlue());
-    buttonPane.add(okButton);
-    buttonPane.add(Box.createRigidArea(new Dimension(4, 0)));
-    buttonPane.add(cancelButton);
-  }
-  
+		});
+		// input panel in center
+		Container contentPane = this.getContentPane();
+		contentPane.add(inputPanel, BorderLayout.CENTER);
+		GridBagConstraints c = new GridBagConstraints();
+		// add message to input panel
+		c.insets = new Insets(20, 15, 10, 15);
+		gridbag.setConstraints(messageLabel, c);
+		inputPanel.add(messageLabel);
+		// add label and password field to input panel
+		JPanel entry = new JPanel();
+		entry.add(fieldLabel);
+		entry.add(passwordField);
+		c.gridy = 1;
+		c.insets = new Insets(0, 10, 10, 10);
+		gridbag.setConstraints(entry, c);
+		inputPanel.add(entry);
+		// button pane at bottom
+		JPanel buttonPane = new JPanel();
+		contentPane.add(buttonPane, BorderLayout.SOUTH);
+		buttonPane.setLayout(new BoxLayout(buttonPane, BoxLayout.X_AXIS));
+		buttonPane.setBorder(BorderFactory.createEmptyBorder(0, 10, 4, 4));
+		buttonPane.add(Box.createHorizontalGlue());
+		buttonPane.add(okButton);
+		buttonPane.add(Box.createRigidArea(new Dimension(4, 0)));
+		buttonPane.add(cancelButton);
+	}
+
+	protected void doPasswordEscape(KeyEvent e) {
+		passwordField.requestFocusInWindow();
+		setVisible(false);
+	}
+
+	protected void doCancelAction() {
+		passwordField.requestFocusInWindow();
+		setVisible(false);
+	}
+
+	protected void doOKAction() {
+		String input = String.copyValueOf(passwordField.getPassword());
+		if ((password != null) && !input.equals(password)) {
+			OSPRuntime.beep("Password failure");
+			passwordField.setText(""); //$NON-NLS-1$
+			passwordField.requestFocusInWindow();
+		} else {
+			pass = true;
+			setVisible(false);
+		}
+	}
+
+	protected void doPasswordAction() {
+		String input = String.copyValueOf(passwordField.getPassword());
+		if ((password != null) && !input.equals(password)) {
+			OSPRuntime.beep("Password failure");
+			passwordField.setText(""); //$NON-NLS-1$
+		} else {
+			pass = true;
+			setVisible(false);
+		}
+	}
+
 }
 
 /*

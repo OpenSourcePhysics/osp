@@ -383,7 +383,7 @@ public abstract class Filter extends OSPRuntime.Supported {
 		return menu;
 	}
 
-	private void createButtons() {
+	void createButtons() {
 		closeButton = new JButton();
 		closeButton.addActionListener(new ActionListener() {
 			@Override

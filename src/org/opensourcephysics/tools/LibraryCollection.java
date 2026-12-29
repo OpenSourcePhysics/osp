@@ -23,7 +23,7 @@ import org.opensourcephysics.controls.XMLControl;
  */
 public class LibraryCollection extends LibraryResource {
 
-	private ArrayList<LibraryResource> resources = new ArrayList<LibraryResource>();
+	ArrayList<LibraryResource> resources = new ArrayList<LibraryResource>();
 
 	/**
 	 * Constructor.

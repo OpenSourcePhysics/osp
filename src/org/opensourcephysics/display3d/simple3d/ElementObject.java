@@ -50,7 +50,11 @@ public String getObjectFile() {
   }
 
   static private class Loader extends org.opensourcephysics.display3d.core.ElementObject.Loader {
-    @Override
+    public Loader() {
+		// TODO Auto-generated constructor stub
+	}
+
+	@Override
 	public Object createObject(XMLControl control) {
       return new ElementObject();
     }

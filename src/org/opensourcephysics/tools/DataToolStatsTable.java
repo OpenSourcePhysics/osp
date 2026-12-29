@@ -161,8 +161,8 @@ public class DataToolStatsTable extends JTable {
 	private Object[] getStatistics(double[] data) {
 		double max = -Double.MAX_VALUE;
 		double min = Double.MAX_VALUE;
-		double sum = 0.0;
-		double squareSum = 0.0;
+		// Accumulate the mean incrementally so the sum cannot overflow for large values.
+		double mean = 0.0;
 		int count = 0;
 		for (int i = data.length; --i >= 0;) {
 			double d = data[i];
@@ -172,16 +172,53 @@ public class DataToolStatsTable extends JTable {
 			count++;
 			max = Math.max(max, d);
 			min = Math.min(min, d);
-			sum += d;
-			squareSum += d * d;
+			double diff = d - mean;
+			if (Double.isInfinite(diff)) {
+				mean = mean * ((count - 1) / (double) count) + d / count;
+			} else {
+				mean += diff / count;
+			}
 		}
-		double mean = sum / count;
-		double sd = (count < 2) ? Double.NaN : Math.sqrt((squareSum - count * mean * mean) / (count - 1));
 		if (max == -Double.MAX_VALUE) {
 			max = Double.NaN;
 		}
 		if (min == Double.MAX_VALUE) {
 			min = Double.NaN;
+		}
+		double sd = Double.NaN;
+		if (count >= 2 && !Double.isNaN(mean) && !Double.isInfinite(mean)) {
+			// Scale deviations to O(1) before squaring so large values do not overflow
+			// and small values do not underflow. A power-of-two scale only changes the
+			// floating-point exponent, so rescaling introduces no extra rounding error.
+			double spread = max - min;
+			double magnitude = Double.isInfinite(spread)
+					? Math.max(Math.abs(max), Math.abs(min)) : spread;
+			double scale = 1.0;
+			while (magnitude > 2.0) {
+				scale *= 2.0;
+				magnitude /= 2.0;
+			}
+			while (magnitude > 0.0 && magnitude < 0.5) {
+				scale /= 2.0;
+				magnitude *= 2.0;
+			}
+			// Welford's algorithm on the scaled deviations avoids the catastrophic
+			// cancellation of the single-pass (squareSum - count * mean * mean) formula.
+			double zMean = 0.0;
+			double m2 = 0.0;
+			int zCount = 0;
+			for (int i = data.length; --i >= 0;) {
+				double d = data[i];
+				if (Double.isNaN(d)) {
+					continue;
+				}
+				zCount++;
+				double z = (d - mean) / scale;
+				double delta = z - zMean;
+				zMean += delta / zCount;
+				m2 += delta * (z - zMean);
+			}
+			sd = scale * Math.sqrt(m2 / (count - 1));
 		}
 		return new Object[] { Double.valueOf(max), Double.valueOf(min), 
 				Double.valueOf(mean), Double.valueOf(sd),

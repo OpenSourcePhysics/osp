@@ -163,7 +163,7 @@ public class Dataset extends DataTable.DataModel implements Measurable, LogMeasu
 	protected double[] ypoints = new double[initialSize];
 	// array of y points\
 
-	protected double shift;
+	public double shift;
 
 	protected GeneralPath generalPath;
 	// path used to draw line plots
@@ -214,37 +214,37 @@ public class Dataset extends DataTable.DataModel implements Measurable, LogMeasu
 	private int markerShape = SQUARE;
 	// the type of marker
 
-	private Color lineColor;
+	Color lineColor;
 	// the color of the line
 
-	private Color fillColor;
+	Color fillColor;
 	// the fill color of the marker
 
-	private Color edgeColor;
+	Color edgeColor;
 	// the edge color of the marker
 
-	private Color errorBarColor;
+	Color errorBarColor;
 	// the error bar color of the marker
 
 	private boolean connected;
 	// whether the points are connected
 
-	private String name = null;
+	String name = null;
 	// an optional name that can used to identify this dataset
 
-	private String xColumnName;
+	String xColumnName;
 	// the name of the x data
 
-	private String yColumnName;
+	String yColumnName;
 	// the name of the y data
 
-	protected String xColumnDescription;
+	String xColumnDescription;
 	// a description of the y data
 
-	protected String yColumnDescription;
+	String yColumnDescription;
 	// a description of the y data
 
-	private BitSet bsColVis = new BitSet();
+	BitSet bsColVis = new BitSet();
 	// column visibilities for table view
 
 	protected boolean visible = true;

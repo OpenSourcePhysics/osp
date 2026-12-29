@@ -94,25 +94,27 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	public static final String PROPERTY_PERSPECTIVEFILTER_PERSPECTIVE = "perspective";
 	
 	// static fields
-	private static Color defaultColor = Color.RED;
+	static Color defaultColor = Color.RED;
 	// instance fields
 	private double[][] matrix = new double[3][3]; // perspective transform matrix
 	private double[][] temp1 = new double[3][3]; // intermediate matrix
 	private double[][] temp2 = new double[3][3]; // intermediate matrix
 	private double[] xOut, yOut, xIn, yIn; // pixel positions on input and output images
 	private int interpolation = 2; // neighborhood size for color interpolation
-	private Quadrilateral quad;
-	private QuadEditor inputEditor, outputEditor;
-	private Point2D.Double[][] inCornerPoints = new Point2D.Double[10][];
-	private Point2D.Double[][] outCornerPoints = new Point2D.Double[10][];
-	private BitSet inKeyFrames = new BitSet();
-	private BitSet outKeyFrames = new BitSet();
-	private boolean fixedIn = false, fixedOut = true;
+	Quadrilateral quad;
+	QuadEditor inputEditor;
+	QuadEditor outputEditor;
+	Point2D.Double[][] inCornerPoints = new Point2D.Double[10][];
+	Point2D.Double[][] outCornerPoints = new Point2D.Double[10][];
+	BitSet inKeyFrames = new BitSet();
+	BitSet outKeyFrames = new BitSet();
+	boolean fixedIn = false;
+	boolean fixedOut = true;
 	private int fixedKey = 0;
 
 	// inspector fields
 	private Inspector inspector;
-	private boolean disposing = false;
+	boolean disposing = false;
 
 	/**
 	 * Constructs a PerspectiveFilter object.
@@ -612,7 +614,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		matrix[2][2] = m1[0][2] * m2[2][0] + m1[1][2] * m2[2][1] + m1[2][2] * m2[2][2];
 	}
 
-	private double[][] getCornerData(Point2D.Double[] cornerPoints) {
+	double[][] getCornerData(Point2D.Double[] cornerPoints) {
 		double[][] data = new double[4][2];
 		for (int i = 0; i < 4; i++) {
 			data[i][0] = cornerPoints[i].x;
@@ -621,7 +623,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		return data;
 	}
 
-	private void refreshCorners(int frameNumber) {
+	void refreshCorners(int frameNumber) {
 //		// gIn can be null if memory limit was exceeded when trying to instantiate with
 //		// large images
 //		
@@ -639,7 +641,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		}
 	}
 
-	private void saveCorners(int frameNumber, boolean in) {
+	void saveCorners(int frameNumber, boolean in) {
 		if (isFixed(in))
 			frameNumber = fixedKey;
 		ensureCornerCapacity(frameNumber);
@@ -658,7 +660,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		}
 	}
 
-	private void loadCornerData(double[][][] cornerData, boolean in) {
+	void loadCornerData(double[][][] cornerData, boolean in) {
 		ensureCornerCapacity(cornerData.length);
 		BitSet keyFrames = in ? inKeyFrames : outKeyFrames;
 		keyFrames.clear();
@@ -694,7 +696,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		}
 	}
 
-	private void trimCornerPoints() {
+	void trimCornerPoints() {
 		int length = inCornerPoints.length;
 		for (int i = length; i > 0; i--) {
 			if (inCornerPoints[i - 1] != null) {
@@ -789,7 +791,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 							(newColor) -> {
 								if (newColor != null) {
 									quad.color = newColor;
-									firePropertyChange(PROPERTY_FILTER_COLOR, null, newColor);
+									notifyColor(newColor);
 								}
 							});
 				}
@@ -817,6 +819,10 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 			buttonbar.add(closeButton);
 			contentPane.add(buttonbar, BorderLayout.SOUTH);
 			contentPane.add(tabbedPane, BorderLayout.CENTER);
+		}
+
+		protected void notifyColor(Color newColor) {
+			firePropertyChange(PROPERTY_FILTER_COLOR, null, newColor);
 		}
 
 		/**
@@ -923,8 +929,8 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	 */
 	private class Quadrilateral implements Trackable, Interactive, PropertyChangeListener {
 
-		private Corner[] inCorners = new Corner[4]; // input image corner positions (image units)
-		private Corner[] outCorners = new Corner[4]; // output image corner positions
+		Corner[] inCorners = new Corner[4]; // input image corner positions (image units)
+		Corner[] outCorners = new Corner[4]; // output image corner positions
 		private Point2D.Double[] screenPts = new Point2D.Double[4];
 		private GeneralPath path = new GeneralPath();
 		private Stroke stroke = new BasicStroke(2);
@@ -938,7 +944,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		private TextLayout[] textLayouts = new TextLayout[4];
 		private Font font = new JTextField().getFont();
 		private Point p = new Point();
-		private Color color = defaultColor;
+		Color color = defaultColor;
 
 		public Quadrilateral() {
 			for (int i = 0; i < inCorners.length; i++) {

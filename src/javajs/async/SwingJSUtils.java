@@ -232,10 +232,10 @@ public class SwingJSUtils {
 		public static final int UNCHANGED = Integer.MIN_VALUE;
 
 		private StateMachine machine;
-		private int state;
-		private int level;
+		int state;
+		int level;
 
-		private boolean interrupted;
+		boolean interrupted;
 
 		public StateHelper(StateMachine machine) {
 			this.machine = machine;
@@ -327,7 +327,7 @@ public class SwingJSUtils {
 			return nextStatePriv(this, state, level);
 		}
 
-		private static boolean nextStatePriv(Object oThis, int state, int level) {
+		static boolean nextStatePriv(Object oThis, int state, int level) {
 			StateHelper me = (StateHelper) oThis;
 			if (me.interrupted)
 				return false;

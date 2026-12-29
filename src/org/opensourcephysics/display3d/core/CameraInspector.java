@@ -38,15 +38,15 @@ import org.opensourcephysics.tools.ToolsRes;
  * @see Camera
  */
 public class CameraInspector extends JPanel implements InteractionListener {
-  private DrawingPanel3D panel = null;
-  private Camera camera = null;
-  private NumberFormat format = new java.text.DecimalFormat("0.000"); //$NON-NLS-1$
+  DrawingPanel3D panel = null;
+  Camera camera = null;
+  NumberFormat format = new java.text.DecimalFormat("0.000"); //$NON-NLS-1$
   private JTextField xField, yField, zField;
   private JTextField focusxField, focusyField, focuszField;
   private JTextField azimuthField, altitudeField;
   private JTextField rotationField, distanceField;
   private JRadioButton perspectiveRB, noperspectiveRB, planarxyRB, planarxzRB, planaryzRB;
-  private java.util.AbstractList<ActionListener> listeners = new java.util.ArrayList<ActionListener>();
+  java.util.AbstractList<ActionListener> listeners = new java.util.ArrayList<ActionListener>();
 
   /**
    * Creates a frame and, inside it, a CameraInspector.

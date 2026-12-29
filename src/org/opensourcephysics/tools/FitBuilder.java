@@ -53,10 +53,10 @@ public class FitBuilder extends FunctionTool {
 
 	private final static java.io.FileFilter xmlFilter;
 	private final static Collection<String> initialAutoloadSearchPaths = new TreeSet<String>();
-	private final static Map<String, String[]> autoloadExclusionsMap = new TreeMap<String, String[]>();
+	final static Map<String, String[]> autoloadExclusionsMap = new TreeMap<String, String[]>();
 
-	private static String[] preferredAutoloadSearchPaths;
-	private static AsyncFileChooser chooser;
+	static String[] preferredAutoloadSearchPaths;
+	static AsyncFileChooser chooser;
 
 	static {
 		xmlFilter = new java.io.FileFilter() {
@@ -288,7 +288,7 @@ public class FitBuilder extends FunctionTool {
 	 * 
 	 * @return the path to the file opened, or null if none
 	 */
-	private File loadFits() {
+	File loadFits() {
 		if (chooser == null) {
 			chooser = OSPRuntime.getChooser();
 			for (FileFilter filter : chooser.getChoosableFileFilters()) {
@@ -317,7 +317,7 @@ public class FitBuilder extends FunctionTool {
 	 * @param loadAll true to load all fit functions defined in the file, false to
 	 *                let the user choose
 	 */
-	private void loadFits(File path, boolean loadAll) {
+	void loadFits(File path, boolean loadAll) {
 		if (path == null) {
 			loadFits();
 			return;
@@ -358,7 +358,7 @@ public class FitBuilder extends FunctionTool {
 	 * 
 	 * @return the path to the file saved, or null if cancelled or failed
 	 */
-	private void saveFits() {
+	void saveFits() {
 		XMLControl control = new XMLControlElement(this);
 		// choose fits to save
 		chooseFitFunctions(control, "Save", new ActionListener() {
@@ -402,7 +402,7 @@ public class FitBuilder extends FunctionTool {
 	 * @param path    the file path
 	 * @param control a FitBuilder XMLControl
 	 */
-	private void saveFits(String path, XMLControl control) {
+	void saveFits(String path, XMLControl control) {
 		if (path == null) {
 			saveFits();
 			return;
@@ -435,7 +435,7 @@ public class FitBuilder extends FunctionTool {
 	 * 
 	 * @param dirPath the directory path
 	 */
-	private void autoloadFits(String dirPath) {
+	void autoloadFits(String dirPath) {
 		if (dirPath == null)
 			return;
 
@@ -472,7 +472,7 @@ public class FitBuilder extends FunctionTool {
 	 * @param dirPath the directory path
 	 * @return a map of filePath to list of fit functions
 	 */
-	private Map<String, ArrayList<String[]>> findFitFunctions(String dirPath) {
+	Map<String, ArrayList<String[]>> findFitFunctions(String dirPath) {
 		Map<String, ArrayList<String[]>> results = new TreeMap<String, ArrayList<String[]>>();
 		if (dirPath == null)
 			return results;

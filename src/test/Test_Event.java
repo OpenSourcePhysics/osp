@@ -68,7 +68,7 @@ public class Test_Event extends JFrame {
 	}
 
 	private static boolean allowLogging = true;
-	private static boolean allowEventInfo = true;
+	static boolean allowEventInfo = true;
 
 	private void setLogging() {
 		if ((/**@j2sNative false && */

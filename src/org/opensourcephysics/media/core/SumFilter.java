@@ -62,17 +62,17 @@ public class SumFilter extends Filter {
 	// instance fields
 	protected int[] rsums, gsums, bsums;
 	private int imageCount = 1;
-	private double brightness = 1; // fraction of full
-	private boolean mean;
+	double brightness = 1; // fraction of full
+	boolean mean;
 	private boolean skipSum = true;
 	// inspector fields
 	private Inspector inspector;
-	private JLabel percentLabel;
-	private DecimalField percentField;
-	private JSlider percentSlider;
-	private JCheckBox showMeanCheckBox;
-	private JLabel frameCountLabel;
-	private IntegerField frameCountField;
+	JLabel percentLabel;
+	DecimalField percentField;
+	JSlider percentSlider;
+	JCheckBox showMeanCheckBox;
+	JLabel frameCountLabel;
+	IntegerField frameCountField;
 
 	/**
 	 * Constructs a SumFilter.
