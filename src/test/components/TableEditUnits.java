@@ -11,7 +11,6 @@ import javax.swing.DefaultCellEditor;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenuBar;
-import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -37,7 +36,8 @@ public class TableEditUnits extends JFrame {
         getContentPane().setBackground(Color.magenta);
         
     	JMenuBar m = new JMenuBar() {
-    		public Dimension getPreferredSize() {
+    		@Override
+			public Dimension getPreferredSize() {
     			Dimension d = super.getPreferredSize();
     			d.height = 50;
     			return d;
@@ -57,7 +57,8 @@ public class TableEditUnits extends JFrame {
 
         model = new DefaultTableModel(data, columns);
         table = new JTable(model) {
-        	public void paintComponent(Graphics g) {
+        	@Override
+			public void paintComponent(Graphics g) {
         		super.paintComponent(g);
         		
         	}
