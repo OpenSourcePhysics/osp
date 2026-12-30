@@ -249,12 +249,12 @@ public class DatasetCurveFitter extends JPanel {
 	// instance fields
 
 	private DataToolTab tab;
-	private FitBuilder fitBuilder;
+	protected FitBuilder fitBuilder;
 	private Fitter fitter;
 	private Dataset dataset; // the data to be fit
 	private Map<String, KnownFunction> fitMap = new TreeMap<String, KnownFunction>();
 
-	private KnownFunction selectedFit;
+	protected KnownFunction selectedFit;
 	private BitSet bsUserFixed;
 
 	private boolean refreshing;
@@ -264,14 +264,13 @@ public class DatasetCurveFitter extends JPanel {
 	 */
 	private boolean isActive;
 
-	private boolean autofit;
+	protected boolean autofit;
 
 	private int fontLevel;
 
 	// GUI (see below, after Fitter class definition)
 
 	private UncertainFunctionDrawer drawer;
-	private ParamTableModel paramModel;
 
 	private PropertyChangeListener fitListener;
 
@@ -285,8 +284,6 @@ public class DatasetCurveFitter extends JPanel {
 	private JTextField eqnField;
 	private DCFNumberField rmsField;
 	private ParamTable paramTable;
-	private ParamCellRenderer cellRenderer;
-	private SpinCellEditor spinCellEditor; // uses number-crawler spinner
 	private JButton fitBuilderButton;
 	protected JSplitPane splitPane;
 	private JDialog colorDialog;
@@ -351,7 +348,7 @@ public class DatasetCurveFitter extends JPanel {
 		/**
 		 * only used within Hessianminimize
 		 */
-		final private MinimizeUserFunction minFunc = new MinimizeUserFunction();
+		final private MinimizeUserFunction minFunc;
 
 		final private DatasetCurveFitter gui;
 		final private UserFunction fit;
@@ -372,12 +369,7 @@ public class DatasetCurveFitter extends JPanel {
 		/**
 		 * the curve
 		 */
-		private double[] x, y;
-
-		/**
-		 * passed from the GUI
-		 */
-		final private boolean guiAutoFit;
+		private double[] fx, fy;
 
 		/**
 		 * The only constructor, private to DatasetCurveFitter.java
@@ -388,7 +380,7 @@ public class DatasetCurveFitter extends JPanel {
 		 */
 		private Fitter(DatasetCurveFitter datasetCurveFitter, KnownFunction f) {
 			gui = datasetCurveFitter;
-			guiAutoFit = gui.autofit;
+			minFunc = new MinimizeUserFunction(this);
 			fit = (f instanceof KnownPolynomial ? UserFunction.wrapPolynomial((KnownPolynomial) f) : (UserFunction) f);
 			state = new FitState(fit, gui.getUserFixedParams());
 		}
@@ -400,27 +392,27 @@ public class DatasetCurveFitter extends JPanel {
 		 *
 		 */
 		private static class FitState {
-			final private UserFunction uf;
+			final UserFunction uf;
 			/**
 			 * direct reference to uf.dvals
 			 */
-			final private DVal[] params;
+			final DVal[] params;
 			/**
 			 * working copy of the dvals parameter values
 			 */
-			final private double[] values;
+			final double[] values;
 			/**
 			 * indicates which parameters are fixed; generally empty
 			 */
-			final private BitSet bsFixed;
+			final BitSet bsFixed;
 			/**
 			 * the total number of parameters, (presumed) unmutable
 			 */
-			final private int paramCount;
+			final int paramCount;
 			/**
 			 * the unfixed parameter count
 			 */
-			private int dim;
+			int dim;
 			/**
 			 * a saved copy of bsFixed and values[], which can be restored; used during
 			 * uncertainty calculation fitting
@@ -621,8 +613,8 @@ public class DatasetCurveFitter extends JPanel {
 		 * @return the rms deviation
 		 */
 		private double fitFromGUI(double[] x, double[] y, boolean isAutofitAction) {
-			this.x = x;
-			this.y = y;
+			this.fx = x;
+			this.fy = y;
 			if (isAutofitAction && gui.getUserFixedParams().isEmpty()) {
 				initializeState();
 			}
@@ -633,7 +625,7 @@ public class DatasetCurveFitter extends JPanel {
 			if (nothingToTest) {
 				setUncertainties(null);
 				gui.updateFitNothingToTest();
-			} else if (guiAutoFit) {
+			} else if (gui.autofit) {
 				// get deviation before fitting
 				double prevDevSq = getDevSquared(false);
 				// autofit if checkbox is selected
@@ -647,7 +639,7 @@ public class DatasetCurveFitter extends JPanel {
 			if (devSq < 0)
 				devSq = getDevSquared(true);
 			setLinearCorrelation(null);
-			double rmsDev = (state.paramCount > x.length && guiAutoFit ? Double.NaN : Math.sqrt(devSq / x.length));
+			double rmsDev = (state.paramCount > x.length && gui.autofit ? Double.NaN : Math.sqrt(devSq / x.length));
 			if (Double.isNaN(rmsDev))
 				setUncertainties(null);
 			return rmsDev;
@@ -666,16 +658,16 @@ public class DatasetCurveFitter extends JPanel {
 		 */
 		public void setLinearCorrelation(Dataset dataset) {
 			if (dataset != null) {
-				x = dataset.getValidXPoints();
-				y = dataset.getValidYPoints();
+				fx = dataset.getValidXPoints();
+				fy = dataset.getValidYPoints();
 			}
 			// return if less than 3 data points
-			if (x.length < 3) {
+			if (fx.length < 3) {
 				// maybe cannot get here because of earlier canFit check
 				correlation = Double.NaN;
 				// intentinally not setting uncertainties null?
 			} else {
-				correlation = linearlyRegress(x, y);
+				correlation = linearlyRegress(fx, fy);
 				if (Double.isNaN(correlation))
 					uncertainties = null;
 			}
@@ -709,11 +701,11 @@ public class DatasetCurveFitter extends JPanel {
 			KnownPolynomial poly = (state.hasFixedParameters() ? null : state.getPolynomial());
 			if (poly != null) {
 				// this will set the state dvalues but not the state values
-				poly.fitData(x, y);
+				poly.fitData(fx, fy);
 				state.updateValues();
 				devSq = getDevSquared(false);
 			} else {
-				devSq = hessianMinimize(x, y, minFunc, prevDevSq);
+				devSq = hessianMinimize(fx, fy, minFunc, prevDevSq);
 			}
 			return devSq;
 		}
@@ -779,9 +771,6 @@ public class DatasetCurveFitter extends JPanel {
 		 * Get parameter estimates from scratch based on the fit function and data. May
 		 * return null.
 		 * 
-		 * @param f the function
-		 * @param x
-		 * @param y
 		 * @return array of parameter values, or null if unable to estimate
 		 */
 		@SuppressWarnings("null")
@@ -789,7 +778,7 @@ public class DatasetCurveFitter extends JPanel {
 			if (state.getPolynomial() != null)
 				return null;
 			double[] params = state.values;
-			int dataLen = x.length;
+			int dataLen = fx.length;
 
 			// make arrays of sorted data and find min/max
 			double ymax = -Double.MAX_VALUE;
@@ -798,7 +787,7 @@ public class DatasetCurveFitter extends JPanel {
 			double xmin = Double.MAX_VALUE;
 			Set<FitPoint> set = new TreeSet<FitPoint>();
 			for (int i = 0; i < dataLen; i++) {
-				set.add(new FitPoint(x[i], y[i]));
+				set.add(new FitPoint(fx[i], fy[i]));
 			}
 			int nSorted = set.size();
 			FitPoint[] points = set.toArray(new FitPoint[nSorted]);
@@ -1054,7 +1043,7 @@ public class DatasetCurveFitter extends JPanel {
 		 * @return the estimated uncertainty in the parameter
 		 */
 		public double getUncertainty(int paramIndex) {
-			if (uncertainties != null && paramIndex < uncertainties.length && guiAutoFit) {
+			if (uncertainties != null && paramIndex < uncertainties.length && gui.autofit) {
 				return uncertainties[paramIndex];
 			}
 			return Double.NaN;
@@ -1066,8 +1055,8 @@ public class DatasetCurveFitter extends JPanel {
 		 * 
 		 * @param original the original fit function with all parameters
 		 * @param fitted   the function to determine uncertainties
-		 * @param x        the x data
-		 * @param y        the y data
+		 * @param fx        the x data
+		 * @param fy        the y data
 		 * 
 		 * @return double[][] {{param uncertainties}, {fit params 1}, {fit params 2},
 		 *         ...}
@@ -1075,13 +1064,13 @@ public class DatasetCurveFitter extends JPanel {
 		private double[][] getUncertainties() {
 
 			int fitCount = state.dim;
-			if (fitCount == 0 || x.length - fitCount <= 0)
+			if (fitCount == 0 || fx.length - fitCount <= 0)
 				return null;
 			ArrayList<double[]> results = new ArrayList<double[]>();
 
 			// set sigma so that chi squared is x.length - paramCount
 			int paramCount = state.dim;
-			double minChiSquared = x.length - paramCount;
+			double minChiSquared = fx.length - paramCount;
 			sigma_y_squared = getChiSquared() / minChiSquared;
 
 			int allParamCount = state.paramCount;
@@ -1124,7 +1113,7 @@ public class DatasetCurveFitter extends JPanel {
 				}
 			}
 			results.add(0, sigmas);
-			if (testing) {
+			if (true || testing) {
 				for (int i = 0; i < results.size(); i++)
 					System.err.println(Arrays.toString(results.get(i)));
 
@@ -1143,6 +1132,7 @@ public class DatasetCurveFitter extends JPanel {
 		 */
 		private double runUncertaintyCheck(int i, double val, double delta, ArrayList<double[]> results) {
 			// offset fixed parameter by +/- sigma and save test parameters for drawer
+			System.err.println("Unck " + i + " " + val + " " + delta);
 			double chiSq = 0;
 			for (int j = 0; j < 2; j++) {
 				double paramVal = j == 0 ? val - delta : val + delta;
@@ -1190,13 +1180,13 @@ public class DatasetCurveFitter extends JPanel {
 		private double getDevSquared(boolean doNotify) {
 			fitEvaluatedToNaN = false;
 			double total = 0;
-			for (int i = 0; i < x.length; i++) {
-				double next = state.evaluate(x[i]);
+			for (int i = 0; i < fx.length; i++) {
+				double next = state.evaluate(fx[i]);
 				if (fit.evaluatedToNaN()) {
 					fitEvaluatedToNaN = true;
 					break;
 				}
-				double dev = (next - y[i]);
+				double dev = (next - fy[i]);
 				total += dev * dev;
 			}
 			if (doNotify) {
@@ -1209,8 +1199,8 @@ public class DatasetCurveFitter extends JPanel {
 		 * Gets chi squared between function and data based on existing calibration
 		 * 
 		 * @param f a Function
-		 * @param x the x data
-		 * @param y the y data
+		 * @param fx the x data
+		 * @param fy the y data
 		 * @return chi squared
 		 */
 		private double getChiSquared() {
@@ -1223,17 +1213,22 @@ public class DatasetCurveFitter extends JPanel {
 		 * 
 		 * This function is minimized by the HessianMinimize class.
 		 */
-		public class MinimizeUserFunction implements MultiVarFunction {
+		private static class MinimizeUserFunction implements MultiVarFunction {
 			private double value;
+			private Fitter f;
+			
+			MinimizeUserFunction(Fitter fitter) {
+				this.f = fitter;
+			}
 
 			@Override
 			public double evaluate(double[] params) {
 				// set the unfixed parameter values of the user function
-				state.setUnfixedParameterValues(params);
+				f.state.setUnfixedParameterValues(params);
 				double sum = 0;
-				for (int i = 0; i < x.length; i++) {
+				for (int i = 0; i < f.fx.length; i++) {
 					// evaluate the user function and find deviation
-					double dev = y[i] - state.uf.evaluate(x[i]);
+					double dev = f.fy[i] - f.state.uf.evaluate(f.fx[i]);
 					// sum the squares of the deviations
 					sum += dev * dev;
 				}
@@ -1467,8 +1462,9 @@ public class DatasetCurveFitter extends JPanel {
 			public void addItem(String obj) {
 				if (obj == null)
 					return;
-				String line = getPolyFitNameOfDegree(1);
-				String parabola = getPolyFitNameOfDegree(2);
+				DatasetCurveFitter curveFitter = DatasetCurveFitter.this;
+				String line = curveFitter.getPolyFitNameOfDegree(1);
+				String parabola = curveFitter.getPolyFitNameOfDegree(2);
 				String name = FitBuilder.localize((String) obj);
 				int count = getItemCount();
 				// add in alphabetical order, ignoring case
@@ -1493,7 +1489,6 @@ public class DatasetCurveFitter extends JPanel {
 					removeItem(obj);
 					insertItemAt(obj, 0);
 				}
-
 			}
 		};
 
@@ -1577,21 +1572,7 @@ public class DatasetCurveFitter extends JPanel {
 		eqnField.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(MouseEvent e) {
-				// create clone or open user function if double-clicked
-				if (e.getClickCount() == 2) {
-					String name = fitDropDown.getSelectedItem().toString();
-					if (fitBuilder.getPanelNames().contains(name)) {
-						fitBuilder.setSelectedPanel(name);
-					} else {
-						UserFunction uf = createClone(selectedFit, name);
-						UserFunctionEditor editor = new UserFunctionEditor();
-						editor.setMainFunctions(new UserFunction[] { uf });
-						FitFunctionPanel panel = new FitFunctionPanel(editor);
-						fitBuilder.addPanel(uf.getName(), panel);
-						fitDropDown.setSelectedItem(uf.getName());
-					}
-					fitBuilder.setVisible(true);
-				}
+				doEqnClick(e);
 			}
 		});
 		// create dataBuilder button
@@ -1600,10 +1581,7 @@ public class DatasetCurveFitter extends JPanel {
 		colorButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				JDialog dialog = getColorDialog();
-				closeButton.setText(ToolsRes.getString("Button.OK")); //$NON-NLS-1$
-				dialog.setTitle(ToolsRes.getString("DatasetCurveFitter.Dialog.Color.Title")); //$NON-NLS-1$
-				dialog.setVisible(true);
+				doCloseAction();
 			}
 
 		});
@@ -1620,10 +1598,7 @@ public class DatasetCurveFitter extends JPanel {
 		rmsField.setEnabled(true);
 		rmsField.setBackground(Color.white);
 		// create table
-		cellRenderer = new ParamCellRenderer();
-		spinCellEditor = new SpinCellEditor();
-		paramModel = new ParamTableModel();
-		paramTable = new ParamTable(paramModel);
+		paramTable = new ParamTable(this, new ParamTableModel(this));
 		paramTable.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mousePressed(MouseEvent e) {
@@ -1637,8 +1612,8 @@ public class DatasetCurveFitter extends JPanel {
 		JScrollPane scroller = new JScrollPane(paramTable) {
 			@Override
 			public Dimension getMinimumSize() {
-				Dimension dim = spinCellEditor.spinner.getPreferredSize();
-				dim.width += cellRenderer.fieldFont.getSize() * 7;
+				Dimension dim = paramTable.spinCellEditor.spinner.getPreferredSize();
+				dim.width += paramTable.cellRenderer.fieldFont.getSize() * 7;
 				return dim;
 			}
 		};
@@ -1727,6 +1702,31 @@ public class DatasetCurveFitter extends JPanel {
 //    refreshFitDropDown();
 	}
 
+	protected void doCloseAction() {
+		JDialog dialog = getColorDialog();
+		closeButton.setText(ToolsRes.getString("Button.OK")); //$NON-NLS-1$
+		dialog.setTitle(ToolsRes.getString("DatasetCurveFitter.Dialog.Color.Title")); //$NON-NLS-1$
+		dialog.setVisible(true);
+	}
+
+	protected void doEqnClick(MouseEvent e) {
+		// create clone or open user function if double-clicked
+		if (e.getClickCount() == 2) {
+			String name = fitDropDown.getSelectedItem().toString();
+			if (fitBuilder.getPanelNames().contains(name)) {
+				fitBuilder.setSelectedPanel(name);
+			} else {
+				UserFunction uf = createClone(selectedFit, name);
+				UserFunctionEditor editor = new UserFunctionEditor();
+				editor.setMainFunctions(new UserFunction[] { uf });
+				FitFunctionPanel panel = new FitFunctionPanel(editor);
+				fitBuilder.addPanel(uf.getName(), panel);
+				fitDropDown.setSelectedItem(uf.getName());
+			}
+			fitBuilder.setVisible(true);
+		}
+	}
+
 	protected void doFitSelectAction() {
 		DatasetCurveFitter f;
 		if (refreshing || (f = fitBuilder.getSelectedCurveFitter()) == null || f != DatasetCurveFitter.this)
@@ -1753,7 +1753,7 @@ public class DatasetCurveFitter extends JPanel {
 
 	protected void doAutofitAction() {
 		autofit = autofitCheckBox.isSelected();
-		spinCellEditor.stopCellEditing();
+		paramTable.spinCellEditor.stopCellEditing();
 		paramTable.clearSelection();
 		if (autofit) {
 			doCheckFit(true);
@@ -1849,8 +1849,8 @@ public class DatasetCurveFitter extends JPanel {
 	 * Refreshes the decimal separators.
 	 */
 	protected void refreshDecimalSeparators() {
+		paramTable.refresh();
 		repaint();
-		spinCellEditor.field.setValue(spinCellEditor.field.getValue());
 	}
 
 	/**
@@ -1860,36 +1860,40 @@ public class DatasetCurveFitter extends JPanel {
 		Runnable runner = new Runnable() {
 			@Override
 			public synchronized void run() {
-
-				refreshFitMap();
-				String line = getPolyFitNameOfDegree(1);
-				String parabola = getPolyFitNameOfDegree(2);
-				fitBuilder.defaultFitName = line;
-				String toSelect = fitBuilder.defaultFitName;
-
-				refreshing = true;
-				fitDropDown.removeAllItems();
-				for (String name : fitMap.keySet()) {
-					if (selectedFit != null && name.equals(selectedFit.getName())) {
-						toSelect = name;
-					}
-					if (!name.equals(line) && !name.equals(parabola)) {
-						if (toSelect == name) {
-							String localized = ToolsRes.getString("Function." + name + ".Name");
-							if (!localized.startsWith("!"))
-								toSelect = name = localized;
-						}
-						fitDropDown.addItem(name);
-					}
-				}
-				fitDropDown.addItem(parabola); // placed at top
-				fitDropDown.addItem(line); // placed at top, pushes parabola to second
-				fitDropDown.setSelectedItem(toSelect);
-				refreshing = false;
+				doSelectFit();
 			}
 		};
 		// invoke later so UI responds
 		SwingUtilities.invokeLater(runner);
+	}
+
+	protected void doSelectFit() {
+
+		refreshFitMap();
+		String line = getPolyFitNameOfDegree(1);
+		String parabola = getPolyFitNameOfDegree(2);
+		fitBuilder.defaultFitName = line;
+		String toSelect = fitBuilder.defaultFitName;
+
+		refreshing = true;
+		fitDropDown.removeAllItems();
+		for (String name : fitMap.keySet()) {
+			if (selectedFit != null && name.equals(selectedFit.getName())) {
+				toSelect = name;
+			}
+			if (!name.equals(line) && !name.equals(parabola)) {
+				if (toSelect == name) {
+					String localized = ToolsRes.getString("Function." + name + ".Name");
+					if (!localized.startsWith("!"))
+						toSelect = name = localized;
+				}
+				fitDropDown.addItem(name);
+			}
+		}
+		fitDropDown.addItem(parabola); // placed at top
+		fitDropDown.addItem(line); // placed at top, pushes parabola to second
+		fitDropDown.setSelectedItem(toSelect);
+		refreshing = false;
 	}
 
 	/**
@@ -2046,13 +2050,12 @@ public class DatasetCurveFitter extends JPanel {
 	protected JDialog getColorDialog() {
 		if (colorDialog == null) {
 			// create color dialog
-			final JFrame frame = GUIUtils.getFrameForComponent(this);
-			final JColorChooser cc = new JColorChooser();
+			JFrame frame = GUIUtils.getFrameForComponent(this);
+			JColorChooser cc = new JColorChooser();
 			cc.getSelectionModel().addChangeListener(new ChangeListener() {
 				@Override
 				public void stateChanged(ChangeEvent e) {
-					color = cc.getColor();
-					setColor(color);
+					setColor(cc.getColor());
 					frame.repaint();
 				}
 
@@ -2221,11 +2224,7 @@ public class DatasetCurveFitter extends JPanel {
 	}
 
 	public double[] getParamValues() {
-		double[] params = new double[paramModel.getRowCount()];
-		for (int i = 0; i < params.length; i++) {
-			params[i] = ((Double) paramModel.getValueAt(i, 2)).doubleValue();
-		}
-		return params;
+		return paramTable.getParamValues();
 	}
 
 	/**
@@ -2244,8 +2243,7 @@ public class DatasetCurveFitter extends JPanel {
 			eqnField.setText("y = " + eqn);
 			setAutoFit(false);
 			autofitCheckBox.setEnabled(false);
-			spinCellEditor.stopCellEditing();
-			paramTable.setEnabled(false);
+			paramTable.init();
 			rmsField.setText(ToolsRes.getString("DatasetCurveFitter.RMSField.NoData")); //$NON-NLS-1$
 			rmsField.setForeground(Color.RED);
 			return false;
@@ -2383,14 +2381,327 @@ public class DatasetCurveFitter extends JPanel {
 	/**
 	 * A table to display and edit parameters.
 	 */
-	class ParamTable extends JTable {
+	static class ParamTable extends JTable {
+
+		/**
+		 * A cell renderer for the parameter table.
+		 */
+		static class ParamCellRenderer extends JLabel implements TableCellRenderer {
+
+			private Color lightBlue = new Color(204, 204, 255);
+			private Color lightGray = javax.swing.UIManager.getColor("Panel.background"); //$NON-NLS-1$
+			private Font fieldFont = new JTextField().getFont();
+			private Font labelFont = getFont();
+			private DatasetCurveFitter gui;
+			private boolean notApplicable;
+			private SpinCellEditor spinCellEditor;
+
+
+			/**
+			 * Constructor ParamCellRenderer
+			 * @param spinCellEditor 
+			 */
+			public ParamCellRenderer(DatasetCurveFitter curveFitter, SpinCellEditor spinCellEditor) {
+				super();
+				this.gui = curveFitter;
+				this.spinCellEditor = spinCellEditor;
+				
+				setOpaque(true); // make background visible
+				setBorder(BorderFactory.createEmptyBorder(2, 1, 2, 2));
+			}
+
+			private boolean isApplicable() {
+				return !(gui.autofit && notApplicable);
+			}
+
+			public void setNotApplicable(boolean b) {
+				notApplicable = b;
+			}
+
+			// Returns a label for the specified cell.
+			@Override
+			public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus,
+					int row, int col) {
+				setHorizontalAlignment(SwingConstants.LEFT);
+				setBorder(new CellBorder(new Color(240, 240, 240)));
+				String tooltip = ""; //$NON-NLS-1$
+				if (value instanceof String) { // parameter name string
+					setFont(labelFont);
+					setBackground(isSelected ? Color.LIGHT_GRAY : lightGray);
+					setForeground(Color.black);
+					setText(value.toString());
+					if (col == 0) { // parameter name: tooltip is description
+						tooltip = gui.selectedFit.getParameterDescription(row);
+					}
+				} else if (value instanceof Double) { // Double value
+					setFont(fieldFont);
+					setBackground(!isApplicable() ? Color.YELLOW : isSelected ? lightBlue : Color.white);
+					setForeground(isSelected ? Color.red : table.isEnabled() ? Color.black : Color.gray);
+					DecimalFormat format = spinCellEditor.field.getFormat();
+					format.setDecimalFormatSymbols(OSPRuntime.getDecimalFormatSymbols());
+					double uncertainty = gui.getUncertainty(row);
+					String[] uncert = gui.formatUncertainParameter((double) value, uncertainty, 0, format);
+					if (Double.isNaN((Double) value)) {
+						tooltip = ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"); //$NON-NLS-1$ //$NON-NLS-2$
+					} else if (!gui.autofit) {
+						tooltip = ToolsRes.getString("DatasetCurveFitter.SE.Name") + " "
+								+ ToolsRes.getString("DatasetCurveFitter.SE.Autofit"); //$NON-NLS-1$ //$NON-NLS-2$
+					} else {
+						if (uncert != null) {
+							String desc = gui.selectedFit.getParameterDescription(row);
+							String val = gui.selectedFit.getParameterName(row) + " = " + uncert[1];
+							tooltip = desc == null ? val : desc + " " + val;
+						} else
+							tooltip = ToolsRes.getString("DatasetCurveFitter.SE.Name") + " "
+									+ ToolsRes.getString("DatasetCurveFitter.SE.Unknown"); //$NON-NLS-1$ //$NON-NLS-2$
+					}
+					String s = isApplicable() ? uncert != null ? uncert[0] : format.format(value) : "     ---------------";
+					if (s.endsWith("E0"))
+						s = s.substring(0, s.length() - 2);
+					setText(s);
+				}
+				setToolTipText(tooltip);
+				return this;
+			}
+
+		}
+
+		/**
+		 * A cell editor that uses a JSpinner with a number crawler model.
+		 */
+		static class SpinCellEditor extends AbstractCellEditor implements TableCellEditor {
+
+			private JPanel panel = new JPanel(new BorderLayout());
+			private UncertainFunctionDrawer functionDrawer;
+			
+			private SpinnerNumberCrawlerModel crawlerModel = new SpinnerNumberCrawlerModel(1);
+			private JSpinner spinner;
+			private DCFNumberField field;
+			private int rowNumber;
+			private JLabel stepSizeLabel = new JLabel("10%"); //$NON-NLS-1$
+			private DatasetCurveFitter gui;
+			private AbstractTableModel paramModel;
+
+			// Constructor.
+			SpinCellEditor(DatasetCurveFitter curveFitter, AbstractTableModel paramModel) {
+				this.gui = curveFitter;
+				this.paramModel = paramModel;
+				functionDrawer = curveFitter.drawer;
+				panel.setOpaque(false);
+				spinner = new JSpinner(crawlerModel);
+				spinner.setToolTipText(ToolsRes.getString("Table.Spinner.ToolTip")); //$NON-NLS-1$
+				spinner.addChangeListener(new ChangeListener() {
+					@Override
+					public void stateChanged(ChangeEvent e) {
+						doStateChanged();
+					}
+
+				});
+				field = new DCFNumberField(10);
+				field.applyDefaultPattern(!isFixedDecimalFormat); // $NON-NLS-1$
+				field.setBorder(BorderFactory.createEmptyBorder(1, 1, 0, 0));
+				spinner.setBorder(BorderFactory.createEmptyBorder(0, 1, 1, 0));
+				spinner.setEditor(field);
+				stepSizeLabel.addMouseListener(new MouseInputAdapter() {
+					@Override
+					public void mousePressed(MouseEvent e) {
+						doMousePressed(e);
+					}
+
+				});
+				field.addKeyListener(new KeyAdapter() {
+					@Override
+					public void keyPressed(KeyEvent e) {
+						doKeyPressed(e);
+					}
+
+				});
+				panel.add(spinner, BorderLayout.CENTER);
+				panel.add(stepSizeLabel, BorderLayout.EAST);
+			}
+
+			public void refresh() {
+				field.setValue(field.getValue());
+			}
+
+			protected void doMousePressed(MouseEvent e) {
+				JPopupMenu popup = new JPopupMenu();
+				ActionListener listener = new ActionListener() {
+					@Override
+					public void actionPerformed(ActionEvent e) {
+						// set the percent delta
+						doItemAction(e);
+					}
+
+				};
+				for (int i = 0; i < 3; i++) {
+					String val = (i == 0) ? "10" : (i == 1) ? "1.0" : "0.1"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+					JMenuItem item = new JMenuItem(val + "%"); //$NON-NLS-1$
+					item.setActionCommand(val);
+					item.addActionListener(listener);
+					popup.add(item);
+				}
+				// show the popup
+				popup.show(stepSizeLabel, 0, stepSizeLabel.getHeight());
+			}
+
+			protected void doItemAction(ActionEvent e) {
+				double percent = Double.parseDouble(e.getActionCommand());
+				crawlerModel.setPercentDelta(percent);
+				crawlerModel.refreshDelta();
+				stepSizeLabel.setText(e.getActionCommand() + "%"); //$NON-NLS-1$
+			}
+
+			protected void doKeyPressed(KeyEvent e) {
+				JComponent comp = (JComponent) e.getSource();
+				if (e.getKeyCode() == KeyEvent.VK_ENTER) {
+					spinner.setValue(Double.valueOf(field.getValue()));
+					comp.setBackground(Color.white);
+					crawlerModel.refreshDelta();
+				} else {
+					comp.setBackground(Color.yellow);
+				}
+			}
+
+			protected void doStateChanged() {
+				BitSet fixed = gui.getUserFixedParams();
+				if (!fixed.get(rowNumber))
+					gui.setAutoFit(false);
+				double val = ((Double) spinner.getValue()).doubleValue();
+				field.setValue(val);
+				gui.selectedFit.setParameterValue(rowNumber, val);
+				if (gui.selectedFit instanceof UserFunction) {
+					// get dependent parameter values from fit builder
+					UserFunction f = (UserFunction) gui.selectedFit;
+					String name = f.getName();
+					FitFunctionPanel panel = (FitFunctionPanel) gui.fitBuilder.getPanel(name);
+					if (panel != null) {
+						name = f.getParameterName(rowNumber);
+						Parameter seed = new Parameter(name, field.getText());
+						Iterator<?> it = panel.getParamEditor().evaluateDependents(seed).iterator();
+						while (it.hasNext()) {
+							Parameter p = (Parameter) it.next();
+							// find row number, set value in fit
+							for (int i = 0; i < f.getParameterCount(); i++) {
+								if (f.getParameterName(i).equals(p.getName())) {
+									f.setParameterValue(i, p.getValue());
+									paramModel.fireTableCellUpdated(i, 1);
+									break;
+								}
+							}
+						}
+						panel.getFitFunctionEditor().parametersValid = false;
+						f.updateReferenceParameters();
+					}
+				}
+				functionDrawer.functionChanged = true;
+				gui.doCheckFit(false);
+				gui.firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
+			}
+
+			// Gets the component to be displayed while editing.
+			@Override
+			public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row,
+					int column) {
+				spinner.setValue(value);
+				crawlerModel.refreshDelta();
+				return panel;
+			}
+
+			// Determines when editing starts.
+			@Override
+			public boolean isCellEditable(EventObject e) {
+				return (e instanceof MouseEvent || e instanceof ActionEvent);
+			}
+
+			// Called when editing is completed.
+			@Override
+			public Object getCellEditorValue() {
+				if (field.getBackground() == Color.yellow) {
+					gui.selectedFit.setParameterValue(rowNumber, field.getValue());
+					functionDrawer.functionChanged = true;
+					// no such listener?
+					gui.firePropertyChange(PROPERTY_DATASETCURVEFITTER_FIT, null, null); // $NON-NLS-1$
+					field.setBackground(Color.white);
+					gui.firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
+				}
+				return null;
+			}
+
+		}
+
+		/**
+		 * A number spinner model with a settable delta.
+		 */
+		static class SpinnerNumberCrawlerModel extends AbstractSpinnerModel {
+			double val = 0;
+			double delta;
+			double percentDelta = 10;
+
+			/**
+			 * Constructor SpinnerNumberCrawlerModel
+			 * 
+			 * @param initialDelta
+			 */
+			public SpinnerNumberCrawlerModel(double initialDelta) {
+				delta = initialDelta;
+			}
+
+			@Override
+			public Object getValue() {
+				return Double.valueOf(val);
+			}
+
+			@Override
+			public Object getNextValue() {
+				return Double.valueOf(val + delta);
+			}
+
+			@Override
+			public Object getPreviousValue() {
+				return Double.valueOf(val - delta);
+			}
+
+			@Override
+			public void setValue(Object value) {
+				if (value != null) {
+					val = ((Double) value).doubleValue();
+					fireStateChanged();
+				}
+			}
+
+			public void setPercentDelta(double percent) {
+				percentDelta = percent;
+			}
+
+			public double getPercentDelta() {
+				return percentDelta;
+			}
+
+			// refresh delta based on current value and percent
+			public void refreshDelta() {
+				if (val != 0) {
+					delta = Math.abs(val * percentDelta / 100);
+				}
+			}
+
+		}
+
+		private ParamCellRenderer cellRenderer;
+		private SpinCellEditor spinCellEditor;
+		private ParamTableModel paramModel;
+
 		/**
 		 * Constructor ParamTable
 		 * 
 		 * @param model
 		 */
-		public ParamTable(ParamTableModel model) {
+		public ParamTable(DatasetCurveFitter curveFitter, ParamTableModel model) {
 			super(model);
+			spinCellEditor = new SpinCellEditor(curveFitter, model);
+			cellRenderer = new ParamCellRenderer(curveFitter, spinCellEditor);
+			paramModel = model;
+
 			setGridColor(Color.blue);
 			JTableHeader header = getTableHeader();
 			header.setForeground(Color.blue);
@@ -2405,13 +2716,28 @@ public class DatasetCurveFitter extends JPanel {
 			header.addMouseListener(listener);
 		}
 
+		public void init() {
+			spinCellEditor.stopCellEditing();
+			setEnabled(false);
+		}
+
+		public double[] getParamValues() {
+			double[] params = new double[paramModel.getRowCount()];
+			for (int i = 0; i < params.length; i++) {
+				params[i] = ((Double) paramModel.getValueAt(i, 2)).doubleValue();
+			}
+			return params;
+		}
+
+		public void refresh() {
+			spinCellEditor.refresh();
+		}
+
 		public void showPopup(MouseEvent e) {
 			JPopupMenu popup = new JPopupMenu();
 			JMenuItem item = new JMenuItem(ToolsRes.getString("DatasetCurveFitter.Menuitem.CopyParameters")); //$NON-NLS-1$
 			item.addActionListener((ev) -> {
-				selectAll();
-				ActionEvent event = new ActionEvent(paramTable, ActionEvent.ACTION_PERFORMED, null);
-				getActionMap().get("copy").actionPerformed(event);
+				doCopyParams();
 			});
 			popup.add(item);
 			popup.addSeparator();
@@ -2426,6 +2752,11 @@ public class DatasetCurveFitter extends JPanel {
 			popup.add(scientificNotationItem);
 			FontSizer.setFonts(popup);
 			popup.show(e.getComponent(), e.getX(), e.getY() - popup.getPreferredSize().height);
+		}
+		
+		private void doCopyParams() {
+			selectAll();
+			getActionMap().get("copy").actionPerformed(new ActionEvent(this, ActionEvent.ACTION_PERFORMED, null));
 		}
 
 		@Override
@@ -2481,7 +2812,13 @@ public class DatasetCurveFitter extends JPanel {
 	 * A class to provide model data for the parameters table. Table columns: name,
 	 * fixed checkbox, value with uncert
 	 */
-	class ParamTableModel extends AbstractTableModel {
+	static class ParamTableModel extends AbstractTableModel {
+		private DatasetCurveFitter gui;
+
+		public ParamTableModel(DatasetCurveFitter datasetCurveFitter) {
+			this.gui = datasetCurveFitter;
+		}
+
 		@Override
 		public String getColumnName(int col) {
 			return (col == 0) ? ToolsRes.getString("Table.Heading.Parameter") : //$NON-NLS-1$
@@ -2491,7 +2828,7 @@ public class DatasetCurveFitter extends JPanel {
 
 		@Override
 		public int getRowCount() {
-			return (selectedFit == null) ? 0 : selectedFit.getParameterCount();
+			return (gui.selectedFit == null) ? 0 : gui.selectedFit.getParameterCount();
 		}
 
 		@Override
@@ -2499,29 +2836,15 @@ public class DatasetCurveFitter extends JPanel {
 			return 3;
 		}
 
-		@SuppressWarnings("null")
 		@Override
 		public Object getValueAt(int row, int col) {
-
-			BitSet bsFixed = (col == 0 ? null : getUserFixedParams());
-			switch (col) {
-			case 0:
-				return selectedFit.getParameterName(row);
-			case 1:
-				return bsFixed.get(row);
-			default:
-				// if insufficient points to do fit return NaN
-				return Double.valueOf(dataset == null //
-						|| !bsFixed.get(row) && (fitter != null && fitter.fitEvaluatedToNaN //
-								|| (autofit && !canFit())) ? Double.NaN //
-										: selectedFit.getParameterValue(row));
-			}
+			return gui.getValueAt(row, col);
 		}
 
 		@Override
 		public void setValueAt(Object value, int row, int col) {
 			if (col == 1) {
-				setUserFixedParam(row, ((Boolean) value).booleanValue());
+				gui.setUserFixedParam(row, ((Boolean) value).booleanValue());
 			}
 		}
 
@@ -2543,280 +2866,21 @@ public class DatasetCurveFitter extends JPanel {
 
 	}
 
-	/**
-	 * A cell renderer for the parameter table.
-	 */
-	class ParamCellRenderer extends JLabel implements TableCellRenderer {
-		Color lightBlue = new Color(204, 204, 255);
-		Color lightGray = javax.swing.UIManager.getColor("Panel.background"); //$NON-NLS-1$
-		Font fieldFont = new JTextField().getFont();
-		Font labelFont = getFont();
-
-		// Constructor
-
-		/**
-		 * Constructor ParamCellRenderer
-		 */
-		public ParamCellRenderer() {
-			super();
-			setOpaque(true); // make background visible
-			setBorder(BorderFactory.createEmptyBorder(2, 1, 2, 2));
-		}
-
-		private boolean notApplicable;
-
-		private boolean isApplicable() {
-			return !(autofit && notApplicable);
-		}
-
-		public void setNotApplicable(boolean b) {
-			notApplicable = b;
-		}
-
-		// Returns a label for the specified cell.
-		@Override
-		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus,
-				int row, int col) {
-			setHorizontalAlignment(SwingConstants.LEFT);
-			setBorder(new CellBorder(new Color(240, 240, 240)));
-			String tooltip = ""; //$NON-NLS-1$
-			if (value instanceof String) { // parameter name string
-				setFont(labelFont);
-				setBackground(isSelected ? Color.LIGHT_GRAY : lightGray);
-				setForeground(Color.black);
-				setText(value.toString());
-				if (col == 0) { // parameter name: tooltip is description
-					tooltip = selectedFit.getParameterDescription(row);
-				}
-			} else if (value instanceof Double) { // Double value
-				setFont(fieldFont);
-				setBackground(!isApplicable() ? Color.YELLOW : isSelected ? lightBlue : Color.white);
-				setForeground(isSelected ? Color.red : table.isEnabled() ? Color.black : Color.gray);
-				DecimalFormat format = spinCellEditor.field.getFormat();
-				format.setDecimalFormatSymbols(OSPRuntime.getDecimalFormatSymbols());
-				double uncertainty = getUncertainty(row);
-				String[] uncert = formatUncertainParameter((double) value, uncertainty, 0, format);
-				if (Double.isNaN((Double) value)) {
-					tooltip = ToolsRes.getString("DatasetCurveFitter.InsufficientData.ToolTip"); //$NON-NLS-1$ //$NON-NLS-2$
-				} else if (!autofit) {
-					tooltip = ToolsRes.getString("DatasetCurveFitter.SE.Name") + " "
-							+ ToolsRes.getString("DatasetCurveFitter.SE.Autofit"); //$NON-NLS-1$ //$NON-NLS-2$
-				} else {
-					if (uncert != null) {
-						String desc = selectedFit.getParameterDescription(row);
-						String val = selectedFit.getParameterName(row) + " = " + uncert[1];
-						tooltip = desc == null ? val : desc + " " + val;
-					} else
-						tooltip = ToolsRes.getString("DatasetCurveFitter.SE.Name") + " "
-								+ ToolsRes.getString("DatasetCurveFitter.SE.Unknown"); //$NON-NLS-1$ //$NON-NLS-2$
-				}
-				String s = isApplicable() ? uncert != null ? uncert[0] : format.format(value) : "     ---------------";
-				if (s.endsWith("E0"))
-					s = s.substring(0, s.length() - 2);
-				setText(s);
-			}
-			setToolTipText(tooltip);
-			return this;
-		}
-
-	}
-
-	/**
-	 * A cell editor that uses a JSpinner with a number crawler model.
-	 */
-	class SpinCellEditor extends AbstractCellEditor implements TableCellEditor {
-		JPanel panel = new JPanel(new BorderLayout());
-		SpinnerNumberCrawlerModel crawlerModel = new SpinnerNumberCrawlerModel(1);
-		JSpinner spinner;
-		DCFNumberField field;
-		int rowNumber;
-		JLabel stepSizeLabel = new JLabel("10%"); //$NON-NLS-1$
-
-		// Constructor.
-		SpinCellEditor() {
-			panel.setOpaque(false);
-			spinner = new JSpinner(crawlerModel);
-			spinner.setToolTipText(ToolsRes.getString("Table.Spinner.ToolTip")); //$NON-NLS-1$
-			spinner.addChangeListener(new ChangeListener() {
-				@Override
-				public void stateChanged(ChangeEvent e) {
-					BitSet fixed = getUserFixedParams();
-					if (!fixed.get(rowNumber))
-						setAutoFit(false);
-					double val = ((Double) spinner.getValue()).doubleValue();
-					field.setValue(val);
-					selectedFit.setParameterValue(rowNumber, val);
-					if (selectedFit instanceof UserFunction) {
-						// get dependent parameter values from fit builder
-						UserFunction f = (UserFunction) selectedFit;
-						String name = f.getName();
-						FitFunctionPanel panel = (FitFunctionPanel) fitBuilder.getPanel(name);
-						if (panel != null) {
-							name = f.getParameterName(rowNumber);
-							Parameter seed = new Parameter(name, field.getText());
-							Iterator<?> it = panel.getParamEditor().evaluateDependents(seed).iterator();
-							while (it.hasNext()) {
-								Parameter p = (Parameter) it.next();
-								// find row number, set value in fit
-								for (int i = 0; i < f.getParameterCount(); i++) {
-									if (f.getParameterName(i).equals(p.getName())) {
-										f.setParameterValue(i, p.getValue());
-										paramModel.fireTableCellUpdated(i, 1);
-										break;
-									}
-								}
-							}
-							panel.getFitFunctionEditor().parametersValid = false;
-							f.updateReferenceParameters();
-						}
-					}
-					drawer.functionChanged = true;
-					doCheckFit(false);
-					firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
-
-				}
-
-			});
-			field = new DCFNumberField(10);
-			field.applyDefaultPattern(!isFixedDecimalFormat); // $NON-NLS-1$
-			field.setBorder(BorderFactory.createEmptyBorder(1, 1, 0, 0));
-			spinner.setBorder(BorderFactory.createEmptyBorder(0, 1, 1, 0));
-			spinner.setEditor(field);
-			stepSizeLabel.addMouseListener(new MouseInputAdapter() {
-				@Override
-				public void mousePressed(MouseEvent e) {
-					JPopupMenu popup = new JPopupMenu();
-					ActionListener listener = new ActionListener() {
-						@Override
-						public void actionPerformed(ActionEvent e) {
-							// set the percent delta
-							double percent = Double.parseDouble(e.getActionCommand());
-							crawlerModel.setPercentDelta(percent);
-							crawlerModel.refreshDelta();
-							stepSizeLabel.setText(e.getActionCommand() + "%"); //$NON-NLS-1$
-						}
-
-					};
-					for (int i = 0; i < 3; i++) {
-						String val = (i == 0) ? "10" : (i == 1) ? "1.0" : "0.1"; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-						JMenuItem item = new JMenuItem(val + "%"); //$NON-NLS-1$
-						item.setActionCommand(val);
-						item.addActionListener(listener);
-						popup.add(item);
-					}
-					// show the popup
-					popup.show(stepSizeLabel, 0, stepSizeLabel.getHeight());
-				}
-
-			});
-			field.addKeyListener(new KeyAdapter() {
-				@Override
-				public void keyPressed(KeyEvent e) {
-					JComponent comp = (JComponent) e.getSource();
-					if (e.getKeyCode() == KeyEvent.VK_ENTER) {
-						spinner.setValue(Double.valueOf(field.getValue()));
-						comp.setBackground(Color.white);
-						crawlerModel.refreshDelta();
-					} else {
-						comp.setBackground(Color.yellow);
-					}
-				}
-
-			});
-			panel.add(spinner, BorderLayout.CENTER);
-			panel.add(stepSizeLabel, BorderLayout.EAST);
-		}
-
-		// Gets the component to be displayed while editing.
-		@Override
-		public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row,
-				int column) {
-			spinner.setValue(value);
-			crawlerModel.refreshDelta();
-			return panel;
-		}
-
-		// Determines when editing starts.
-		@Override
-		public boolean isCellEditable(EventObject e) {
-			return (e instanceof MouseEvent || e instanceof ActionEvent);
-		}
-
-		// Called when editing is completed.
-		@Override
-		public Object getCellEditorValue() {
-			if (field.getBackground() == Color.yellow) {
-				selectedFit.setParameterValue(rowNumber, field.getValue());
-				drawer.functionChanged = true;
-				// no such listener?
-				firePropertyChange(PROPERTY_DATASETCURVEFITTER_FIT, null, null); // $NON-NLS-1$
-				field.setBackground(Color.white);
-				firePropertyChange(PROPERTY_DATASETCURVEFITTER_CHANGED, null, null); // $NON-NLS-1$
-			}
-			return null;
-		}
-
-	}
-
-	/**
-	 * A number spinner model with a settable delta.
-	 */
-	class SpinnerNumberCrawlerModel extends AbstractSpinnerModel {
-		double val = 0;
-		double delta;
-		double percentDelta = 10;
-
-		/**
-		 * Constructor SpinnerNumberCrawlerModel
-		 * 
-		 * @param initialDelta
-		 */
-		public SpinnerNumberCrawlerModel(double initialDelta) {
-			delta = initialDelta;
-		}
-
-		@Override
-		public Object getValue() {
-			return Double.valueOf(val);
-		}
-
-		@Override
-		public Object getNextValue() {
-			return Double.valueOf(val + delta);
-		}
-
-		@Override
-		public Object getPreviousValue() {
-			return Double.valueOf(val - delta);
-		}
-
-		@Override
-		public void setValue(Object value) {
-			if (value != null) {
-				val = ((Double) value).doubleValue();
-				fireStateChanged();
-			}
-		}
-
-		public void setPercentDelta(double percent) {
-			percentDelta = percent;
-		}
-
-		public double getPercentDelta() {
-			return percentDelta;
-		}
-
-		// refresh delta based on current value and percent
-		public void refreshDelta() {
-			if (val != 0) {
-				delta = Math.abs(val * percentDelta / 100);
-			}
-		}
-
-	}
-
 	public KnownFunction getSelectedFit() {
 		return selectedFit;
+	}
+
+	public Object getValueAt(int row, int col) {
+		if (col == 0)
+			return selectedFit.getParameterName(row);
+		BitSet bsFixed = getUserFixedParams();
+		if (col == 1)
+			return bsFixed.get(row);
+		// if insufficient points to do fit return NaN
+		return Double.valueOf(dataset == null //
+				|| !bsFixed.get(row) && (fitter != null && fitter.fitEvaluatedToNaN //
+						|| (autofit && !canFit())) ? Double.NaN //
+								: selectedFit.getParameterValue(row));
 	}
 
 	public BitSet getUserFixedParams() {
