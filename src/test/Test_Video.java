@@ -199,7 +199,7 @@ public class Test_Video {
 			System.out.println(file.getAbsolutePath());
 			System.out.println(getMP4Codec(file.getAbsolutePath(), file.getName()));
 			return;
-		} else if (asBytes) {
+		} else if (asBytes && file != null) {
 			try {
 				byte[] bytes;
 //				if (testRemote) {

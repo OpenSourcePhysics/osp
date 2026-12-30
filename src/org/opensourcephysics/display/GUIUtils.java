@@ -11,6 +11,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.HeadlessException;
@@ -26,6 +27,7 @@ import java.awt.event.ContainerAdapter;
 import java.awt.event.ContainerEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -322,6 +324,69 @@ public class GUIUtils {
 			}
 		}
 	
+	}
+
+	/**
+	 * A JTextField that accepts only numbers.
+	 * 
+	 * From DatasetCurveFilter but used by DataToolTab
+	 */
+	public static class DCFNumberField extends NumberField {
+		// instance fields
+		// protected DecimalFormat format = (DecimalFormat) NumberFormat.getInstance();
+		protected int preferredWidth;
+
+		/**
+		 * Constructor NumberField
+		 * 
+		 * @param columns
+		 */
+		public DCFNumberField(int columns) {
+			super(columns);
+			applyPattern("0");
+			setForeground(Color.black);
+		}
+
+		@Override
+		public double getValue() {
+			return super.getValue();
+		}
+
+		@Override
+		public void setValue(double value) {
+			super.setValue(value);
+		}
+
+		@Override
+		public void setText(String s) {
+			super.setText(s);
+		}
+
+		@Override
+		public void applyPattern(String pattern) {
+			super.applyPattern(pattern);
+		}
+
+		public void applyDefaultPattern(boolean sciNotation) {
+			if (sciNotation)
+				applyPattern("0.000E0"); //$NON-NLS-1$
+			else
+				applyPattern("0.###"); //$NON-NLS-1$
+		}
+
+		public void refreshPreferredWidth() {
+			// determine preferred width of field
+			Rectangle2D rect = getFont().getStringBounds(getText(), OSPRuntime.frc);
+			preferredWidth = (int) rect.getWidth() + 8;
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension dim = super.getPreferredSize();
+			dim.width = Math.max(dim.width, preferredWidth);
+			return dim;
+		}
+
 	}
 
 	/**

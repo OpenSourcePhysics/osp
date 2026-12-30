@@ -3242,7 +3242,6 @@ public class ResourceLoader {
 		// Note: You cannot use InputStream.available() to reliably read
 		// zip data from the web.
 
-		boolean toOut = (out != null);
 		int buflen = (n > 0 && n < 1024 ? (int) n : 1024);
 		byte[] buf = new byte[buflen];
 		byte[] bytes = (out == null ? new byte[n < 0 ? 4096 : (int) n] : null);
@@ -3252,7 +3251,7 @@ public class ResourceLoader {
 			n = Integer.MAX_VALUE;
 		while (totalLen < n && (len = is.read(buf, 0, buflen)) > 0) {
 			totalLen += len;
-			if (toOut) {
+			if (out != null) {
 				out.write(buf, 0, len);
 			} else {
 				if (bytes != null && totalLen > bytes.length)
@@ -3269,7 +3268,7 @@ public class ResourceLoader {
 				// ignore
 			}
 		}
-		if (toOut)
+		if (out != null)
 			return null;
 		if (bytes != null && totalLen == bytes.length)
 			return bytes;

@@ -779,7 +779,7 @@ public class ImageVideo extends VideoAdapter {
 			return;
 		int len = length();
 		index = Math.min(index, len); // in case some prev images not successfully loaded
-		int n = readOnly? imagePaths.length: newImages.length;
+		int n = (readOnly && imagePaths != null ? imagePaths.length: newImages.length);
 		// convert new images to BufferedImage if nec
 		if (newImages != null) {
 			BufferedImage[] buf = new BufferedImage[n];
@@ -806,7 +806,7 @@ public class ImageVideo extends VideoAdapter {
 			images = newArray;
 		}
 		// create empty paths if null
-		if (imagePaths == null) {
+		if (imagePaths == null && newImages != null) {
 			// newImages must be non-null
 			imagePaths = new String[newImages.length];
 			for (int i = 0; i < imagePaths.length; i++) {
@@ -814,7 +814,7 @@ public class ImageVideo extends VideoAdapter {
 			}
 		}
 		// insert new paths
-		n = imagePaths.length;
+		n = (imagePaths == null ? 0 : imagePaths.length);
 		String[] newPaths = new String[len + n];
 		System.arraycopy(paths, 0, newPaths, 0, index);
 		System.arraycopy(imagePaths, 0, newPaths, index, n);

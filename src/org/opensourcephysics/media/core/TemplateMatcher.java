@@ -342,10 +342,8 @@ public class TemplateMatcher {
 	 * @return the optimized template location at which the best match, if any, is
 	 *         found
 	 */
-	@SuppressWarnings("null")
 	public TPoint getMatchLocation(BufferedImage target, Rectangle searchRect, int[][] searchPts, double x0, double y0,
 			double theta) {
-		boolean isLinear = searchPts != null;
 		wTarget = target.getWidth();
 		hTarget = target.getHeight();
 
@@ -391,7 +389,8 @@ public class TemplateMatcher {
 		int yMatch = -1;
 		double avgDiffSq = 0.0;
 		int n = 0;
-		if (isLinear) {
+		if (searchPts != null) {
+			// is linear
 			for (int i = 0; i < searchPts.length; i++) {
 				int px = searchPts[i][0];
 				int py = searchPts[i][1];
@@ -445,7 +444,7 @@ public class TemplateMatcher {
 		double dx = 0.0;
 		double dy = 0.0;
 		if (peakHeight > 0.0 && !Double.isInfinite(peakHeight)) {
-			if (isLinear && matchIndex > 0 && matchIndex < searchPts.length - 1) {
+			if (searchPts != null && matchIndex > 0 && matchIndex < searchPts.length - 1) {
 				int xPrev = searchPts[matchIndex - 1][0];
 				int yPrev = searchPts[matchIndex - 1][1];
 				int xNext = searchPts[matchIndex + 1][0];

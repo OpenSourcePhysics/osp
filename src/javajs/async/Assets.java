@@ -615,19 +615,19 @@ public class Assets {
 		// Note: You cannot use InputStream.available() to reliably read
 		// zip data from the web.
 
-		boolean toOut = (out != null);
 		int buflen = (n > 0 && n < 1024 ? (int) n : 1024);
 		byte[] buf = new byte[buflen];
 		byte[] bytes = (out == null ? new byte[n < 0 ? 4096 : (int) n] : null);
+		int byteLength = (bytes == null ? 0 : bytes.length);
 		int len = 0;
 		int totalLen = 0;
 		if (n < 0)
 			n = Integer.MAX_VALUE;
 		while (totalLen < n && (len = is.read(buf, 0, buflen)) > 0) {
 			totalLen += len;
-			if (toOut) {
+			if (out != null) {
 				out.write(buf, 0, len);
-			} else {
+			} else if (bytes != null) {
 				if (totalLen > bytes.length)
 					bytes = Arrays.copyOf(bytes, totalLen * 2);
 				System.arraycopy(buf, 0, bytes, totalLen - len, len);
@@ -635,9 +635,9 @@ public class Assets {
 					buflen = bytes.length - totalLen;
 			}
 		}
-		if (toOut)
+		if (out != null)
 			return null;
-		if (totalLen == bytes.length)
+		if (totalLen == byteLength)
 			return bytes;
 		buf = new byte[totalLen];
 		System.arraycopy(bytes, 0, buf, 0, totalLen);

@@ -406,13 +406,13 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	public String getString(String name) {
 		XMLProperty prop = getXMLProperty(name);
 		int type = (prop == null ? XMLProperty.TYPE_UNKNOWN : prop.getPropertyType());		
-		if (type == XMLProperty.TYPE_STRING) {
+		if (type == XMLProperty.TYPE_STRING && prop != null) {
 			return (String) prop.getPropertyContent().get(0);
 		} 
 		if (name.equals("basepath") && (getRootControl() != null)) { //$NON-NLS-1$
 			return getRootControl().basepath;
 		} 
-		if (type == XMLProperty.TYPE_OBJECT) {
+		if (type == XMLProperty.TYPE_OBJECT && prop != null) {
 			XMLControl control = (XMLControl) prop.getPropertyContent().get(0);
 			if (control.getObjectClass() == OSPCombo.class) {
 				OSPCombo combo = (OSPCombo) control.loadObject(null);
@@ -1014,7 +1014,6 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 	 * @param importAll  true to import all importable data
 	 * @return the loaded object
 	 */
-	@SuppressWarnings("null")
 	public Object loadObject(Object obj, boolean autoImport, boolean importAll) {
 		Class<?> myType = getObjectClass();
 		Class<?> oclass = (obj == null ? null : obj.getClass());
@@ -1024,7 +1023,7 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 			if (oclass == null) {
 				return null;
 			}
-			if (!autoImport) {
+			if (!autoImport && obj != null) {
 				int result = JOptionPane.showConfirmDialog(null,
 						ControlsRes.getString("XMLControlElement.Dialog.UnknownClass.Message") + " \"" + className //$NON-NLS-1$ //$NON-NLS-2$
 								+ "\"" + XML.NEW_LINE //$NON-NLS-1$
@@ -1081,10 +1080,14 @@ public final class XMLControlElement extends XMLNode implements XMLControl {
 			loader = XML.getLoader(myType = oclass);
 		}
 		if (obj == null) { // if obj is null, try to create a new one
-			obj = (object == null ? loader.createObject(this) : object);
-			if (obj == null || !myType.isInstance(obj)) {
+			obj = (object == null && loader != null ? loader.createObject(this) : object);
+			if (obj == null || myType != null && !myType.isInstance(obj)) {
 				return obj;
 			}
+		}
+		if (loader == null) {
+			// actually not possible
+			return null;
 		}
 		obj = loader.loadObject(this, obj);
 		//System.out.println("XMLControlElement loading " + data + " " + className);

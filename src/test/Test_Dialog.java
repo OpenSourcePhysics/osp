@@ -29,10 +29,10 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.plaf.UIResource;
 
+import org.opensourcephysics.display.GUIUtils;
+import org.opensourcephysics.display.GUIUtils.DCFNumberField;
 import org.opensourcephysics.display.OSPFrame;
 import org.opensourcephysics.media.core.NumberField;
-import org.opensourcephysics.tools.DatasetCurveFitter;
-import org.opensourcephysics.tools.DatasetCurveFitter.DCFNumberField;
 
 @SuppressWarnings("deprecation")
 public class Test_Dialog extends OSPFrame implements PropertyChangeListener {
@@ -260,7 +260,7 @@ public class Test_Dialog extends OSPFrame implements PropertyChangeListener {
 		NumberField f = new NumberField(4);
 		p.add(f);
 		
-		DCFNumberField df = new DatasetCurveFitter.DCFNumberField(4);
+		GUIUtils.DCFNumberField df = new GUIUtils.DCFNumberField(4);
 		p.add(df);
 		
 		pack();
