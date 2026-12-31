@@ -372,19 +372,18 @@ public class HighlightableDataset extends Dataset implements Interactive {
 		if (bsDataFrames == null) {
 			bsDataHighlights.or(bsFrameHighlights);
 		} else {
+			// For each set bit in bsFrameHighlights, 
+			// count the number of set bits in bsDataFrames up to 
+			// but not including that bit and set the highlighted bit to that number. 
+			
+			// So:
+			// bsFrameHighlights = {3 5}
+			// bsDataFrames = {1 3 5}
+			// .................1.
+			// ...................2. 
+			// bsDataHighlighted will be {1 2}
 			
 			for (int i = bsFrameHighlights.nextSetBit(0); i >= 0; i = bsFrameHighlights.nextSetBit(i + 1)) {
-				// for each set bit in bsFrameHighlights, 
-				// count the number of set bits in bsDataFrames up to 
-				// but not including that bit and set the highlighted bit to that number. 
-				
-				// So:
-				// bsFrameHighlights = {3 5}
-				// bsDataFrames = {1 3 5}
-				// .................1.
-				// ...................2. 
-				// highlighted will be {1 2}
-
 				bsDataHighlights.set(bsDataFrames.get(0, i).cardinality());
 			}
 		}
