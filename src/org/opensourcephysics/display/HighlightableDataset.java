@@ -27,9 +27,20 @@ import org.opensourcephysics.controls.XMLLoader;
  */
 @SuppressWarnings("serial")
 public class HighlightableDataset extends Dataset implements Interactive {
-	// instance fields
-	private BitSet highlighted;
-	private BitSet previous;
+
+	/**
+	 * indicates the points highlighted only with the set of frames with data, 
+	 * skipping any frames that have no data
+	 * 
+	 */
+	private BitSet bsDataHighlights;
+
+	/**
+	 * for restoring highlights
+	 * 
+	 */
+	private BitSet bsPreviousDataHighlights;
+	
 	private Color highlightColor = new Color(255, 255, 0, 128);
 	private Rectangle2D.Double[] hitShapes = new Rectangle2D.Double[16];
 	private int hitIndex = -1;
@@ -59,23 +70,23 @@ public class HighlightableDataset extends Dataset implements Interactive {
 	public void clear() {
 		previousLen = xpoints.length;
 		super.clear();
-		if (previous == null) {
+		if (bsPreviousDataHighlights == null) {
 			// when called from super()
-			previous = new BitSet();
-			highlighted = new BitSet();
+			bsPreviousDataHighlights = new BitSet();
+			bsDataHighlights = new BitSet();
 		}
-		previous.clear();
-		previous.or(highlighted);
-		highlighted.clear();
+		bsPreviousDataHighlights.clear();
+		bsPreviousDataHighlights.or(bsDataHighlights);
+		bsDataHighlights.clear();
 	}
 
 	/**
 	 * Restores previous highlights.
 	 */
 	public void restoreHighlights() {
-		if (previous != null && previousLen == xpoints.length) {
-			highlighted.clear();
-			highlighted.or(previous);
+		if (bsPreviousDataHighlights != null && previousLen == xpoints.length) {
+			bsDataHighlights.clear();
+			bsDataHighlights.or(bsPreviousDataHighlights);
 		}
 	}
 
@@ -83,7 +94,7 @@ public class HighlightableDataset extends Dataset implements Interactive {
 	 * Clears highlights.
 	 */
 	public void clearHighlights() {
-		highlighted.clear();
+		bsDataHighlights.clear();
 	}
 
 	/**
@@ -93,7 +104,7 @@ public class HighlightableDataset extends Dataset implements Interactive {
 	 * @param highlight true to highlight the point
 	 */
 	public void setHighlighted(int i, boolean highlight) {
-		highlighted.set(i, highlight);
+		bsDataHighlights.set(i, highlight);
 	}
 
 	/**
@@ -103,7 +114,7 @@ public class HighlightableDataset extends Dataset implements Interactive {
 	 * @return true if point is highlighted
 	 */
 	public boolean isHighlighted(int n) {
-		return highlighted.get(n);
+		return bsDataHighlights.get(n);
 	}
 
 	/**
@@ -132,7 +143,7 @@ public class HighlightableDataset extends Dataset implements Interactive {
 		drawClip(g2, drawingPanel, offset);
 		super.drawData(drawingPanel, g2);
 		g2.setColor(highlightColor);
-		for (int i = highlighted.nextSetBit(0); i >= 0; i = highlighted.nextSetBit(i + 1)) {
+		for (int i = bsDataHighlights.nextSetBit(0); i >= 0; i = bsDataHighlights.nextSetBit(i + 1)) {
 			if (i >= hitShapes.length) {
 				//System.out.println("HighlightableDataset.draw Danger, Will Robinson!");
 			} else if (hitShapes[i] != null) {
@@ -316,7 +327,7 @@ public class HighlightableDataset extends Dataset implements Interactive {
 		public void saveObject(XMLControl control, Object obj) {
 			XML.getLoader(Dataset.class).saveObject(control, obj);
 			HighlightableDataset data = (HighlightableDataset) obj;
-			control.setValue("highlighted", toArray(data.highlighted)); //$NON-NLS-1$
+			control.setValue("highlighted", toArray(data.bsDataHighlights)); //$NON-NLS-1$
 		}
 
 		protected boolean[] toArray(BitSet bs) {
@@ -339,7 +350,7 @@ public class HighlightableDataset extends Dataset implements Interactive {
 			boolean[] highlighted = (boolean[]) control.getObject("highlighted"); //$NON-NLS-1$
 			if (highlighted != null) {
 				for (int i = highlighted.length; --i >= 0;)
-				data.highlighted.set(i, highlighted[i]);
+				data.bsDataHighlights.set(i, highlighted[i]);
 			}
 			return data;
 		}
@@ -347,28 +358,45 @@ public class HighlightableDataset extends Dataset implements Interactive {
 	}
 
 	/**
-	 * Set the highlighted BitSet, optionally anding it with a bsDataFrames BitSet.
+	 * Set the highlighted BitSet, which tracks the actual step, not the frame.
+	 * Missing data will be skipped in the resultant bitset.
 	 * 
-	 * Return the result
+	 * Note that this method allows highlighting more than one data point
 	 * 
-	 * @param bs
-	 * @param bsData
+	 * @param bsFrameHighlights 
+	 * @param bsDataFrames
 	 * @return this.highlighted
 	 */
-	public BitSet setHighlights(BitSet bs, BitSet bsDataFrames) {
-		highlighted.clear();
-		highlighted.or(bs);
-		if (bsDataFrames != null)
-			highlighted.and(bsDataFrames);
-		return highlighted;
+	public BitSet setHighlights(BitSet bsFrameHighlights, BitSet bsDataFrames) {
+		bsDataHighlights.clear();
+		if (bsDataFrames == null) {
+			bsDataHighlights.or(bsFrameHighlights);
+		} else {
+			
+			for (int i = bsFrameHighlights.nextSetBit(0); i >= 0; i = bsFrameHighlights.nextSetBit(i + 1)) {
+				// for each set bit in bsFrameHighlights, 
+				// count the number of set bits in bsDataFrames up to 
+				// but not including that bit and set the highlighted bit to that number. 
+				
+				// So:
+				// bsFrameHighlights = {3 5}
+				// bsDataFrames = {1 3 5}
+				// .................1.
+				// ...................2. 
+				// highlighted will be {1 2}
+
+				bsDataHighlights.set(bsDataFrames.get(0, i).cardinality());
+			}
+		}
+		return bsDataHighlights;
 	}
 
 	public BitSet getHighlightedBS() {
-		return highlighted;
+		return bsDataHighlights;
 	}
 
 	public int getHighlightCount() {
-		return highlighted.cardinality();
+		return bsDataHighlights.cardinality();
 	}
 
 	public int getValidYCount() {
