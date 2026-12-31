@@ -185,10 +185,10 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 
 	// GUI
 
-	protected Table table;
-	protected TableModel tableModel = new TableModel();
-	protected CellEditor tableCellEditor = new CellEditor();
-	protected CellRenderer tableCellRenderer = new CellRenderer();
+	protected FTable table;
+	final protected TableModel tableModel;
+	final protected CellEditor tableCellEditor;
+	final protected CellRenderer tableCellRenderer;
 
 	private JButton newButton;
 	private JButton cutButton;
@@ -207,6 +207,10 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 	 */
 	public FunctionEditor() {
 		super(new BorderLayout());
+		tableModel = new TableModel(this);
+		tableCellEditor = new CellEditor(this);
+		tableCellRenderer = new CellRenderer(this);
+
 		// createGUI();
 		// refreshGUI();
 //		OSPLog.debug("???Temp FunctionEditor.checkGUI");
@@ -229,7 +233,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 	 *
 	 * @return the table
 	 */
-	public Table getTable() {
+	public FTable getTable() {
 		checkGUI();
 		return table;
 	}
@@ -591,7 +595,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				}
 			}
 		}
-		return new DefaultEdit(type, redo, redoRow, redoCol, undo, undoRow, undoCol, name);
+		return new DefaultEdit(this, type, redo, redoRow, redoCol, undo, undoRow, undoCol, name);
 	}
 
 	/**
@@ -841,7 +845,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		titledBorder = BorderFactory.createTitledBorder(""); //$NON-NLS-1$
 		setBorder(titledBorder);
 		// create table and scroller
-		table = new Table(tableModel);
+		table = new FTable(this, tableModel);
 		JScrollPane tableScroller = new JScrollPane(table);
 		tableScroller.createHorizontalScrollBar();
 		add(tableScroller, BorderLayout.CENTER);
@@ -1360,12 +1364,14 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 	 * Class description
 	 *
 	 */
-	public class Table extends JTable {
+	public static class FTable extends JTable {
 		public boolean selectOnFocus = true;
 		int rowToSelect, columnToSelect;
+		private FunctionEditor editor;
 
 		// constructor
-		Table(TableModel model) {
+		FTable(FunctionEditor functionEditor, TableModel model) {
+			this.editor = functionEditor;
 			setModel(model);
 			setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 			setColumnSelectionAllowed(false);
@@ -1374,61 +1380,13 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			addMouseListener(new MouseAdapter() {
 				@Override
 				public void mousePressed(MouseEvent e) {
-					int row = rowAtPoint(e.getPoint());
-					int col = columnAtPoint(e.getPoint());
-					if (OSPRuntime.isPopupTrigger(e)) {
-						String name = getValueAt(row, 0).toString();
-						if (name.contains(THETA) || name.contains(OMEGA)) {
-							JPopupMenu popup = new JPopupMenu();
-							JMenuItem item = new JMenuItem();
-							item.setText(anglesInDegrees
-									? ToolsRes.getString("FunctionEditor.Popup.MenuItem.SwitchToRadians") //$NON-NLS-1$
-									: ToolsRes.getString("FunctionEditor.Popup.MenuItem.SwitchToDegrees")); //$NON-NLS-1$
-							item.addActionListener(new ActionListener() {
-								@Override
-								public void actionPerformed(ActionEvent e) {
-									setAnglesInDegrees(!anglesInDegrees);
-									FunctionEditor.this.firePropertyChange(PROPERTY_FUNCTIONEDITOR_ANGLESINRADIANS,
-											null, !anglesInDegrees); // $NON-NLS-1$
-								}
-							});
-							popup.add(item);
-							popup.show(table, e.getX(), e.getY());
-						}
-					}
-					table.rowToSelect = row;
-					table.columnToSelect = col;
-					if (!tableModel.isCellEditable(row, col)) {
-						functionPanel.clearSelection();
-						selectOnFocus = false;
-					} else if (e.getClickCount() == 1) {
-						functionPanel.refreshInstructions(FunctionEditor.this, col);
-						selectOnFocus = table.hasFocus();
-					}
+					doMousePressed(e);
 				}
 
 				@Override
 				public void mouseClicked(MouseEvent e) {
 					if (OSPRuntime.isPopupTrigger(e)) {
-						int col = columnAtPoint(e.getPoint());
-						if (col != 0)
-							return;
-						int row = rowAtPoint(e.getPoint());
-						if (tableModel.isCellEditable(row, col)) {
-							String name = (String) table.getValueAt(row, col);
-							FObject obj = getObject(name);
-							String desc = getDescription(obj);
-							String message = ToolsRes.getString("FunctionEditor.Dialog.SetDescription.Message"); //$NON-NLS-1$
-							message += " \"" + name + "\""; //$NON-NLS-1$ //$NON-NLS-2$
-							String input = GUIUtils.showInputDialog(FunctionEditor.this, message,
-									ToolsRes.getString("FunctionEditor.Dialog.SetDescription.Title"), //$NON-NLS-1$
-									JOptionPane.PLAIN_MESSAGE, desc);
-							if (input == null || input.equals(desc)) {
-								return;
-							}
-							desc = input;
-							setDescription(obj, desc);
-						}
+						doMouseClicked(e);
 					}
 				}
 
@@ -1436,17 +1394,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			addFocusListener(new FocusAdapter() {
 				@Override
 				public void focusGained(FocusEvent e) {
-					firePropertyChange("focus", null, null); //$NON-NLS-1$
-					if (getRowCount() == 0) {
-						functionPanel.tabToNext(FunctionEditor.this);
-						return;
-					}
-					if (selectOnFocus && (getRowCount() > 0)) {
-						selectCell(rowToSelect, columnToSelect);
-						int col = table.getSelectedColumn();
-						functionPanel.refreshInstructions(FunctionEditor.this, col);
-					}
-					selectOnFocus = true;
+					doFocusGained();
 				}
 
 				@Override
@@ -1461,13 +1409,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			Action enterAction = new AbstractAction() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					// start editing
-					JTable table = (JTable) e.getSource();
-					int row = table.getSelectedRow();
-					int column = table.getSelectedColumn();
-					table.editCellAt(row, column, e);
-					FunctionEditor.this.tableCellEditor.field.requestFocus();
-					FunctionEditor.this.tableCellEditor.field.selectAll();
+					doEnterAction(e);
 				}
 
 			};
@@ -1478,30 +1420,115 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			Action tabAction = new AbstractAction() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					int rowCount = table.getRowCount();
-					int row = table.rowToSelect;
-					int col = table.columnToSelect;
-					boolean atEnd = ((col == 1) && (row == rowCount - 1));
-					// determine next cell row and column
-					col = (col == 0) ? 1 : 0;
-					row = (col == 0) ? ((row == getRowCount() - 1) ? 0 : row + 1) : row;
-					if (table.isEditing()) {
-						table.rowToSelect = row;
-						table.columnToSelect = col;
-						tableCellEditor.stopCellEditing();
-					}
-					if (atEnd) {
-						functionPanel.tabToNext(FunctionEditor.this);
-						table.clearSelection();
-					} else {
-						table.requestFocusInWindow();
-						selectCell(row, col);
-						functionPanel.refreshInstructions(FunctionEditor.this, col);
-					}
+					doTabAction();
 				}
 
 			};
 			getActionMap().put(im.get(tab), tabAction);
+		}
+
+		protected void doTabAction() {
+			int rowCount = getRowCount();
+			int row = rowToSelect;
+			int col = columnToSelect;
+			boolean atEnd = ((col == 1) && (row == rowCount - 1));
+			// determine next cell row and column
+			col = (col == 0) ? 1 : 0;
+			row = (col == 0) ? ((row == getRowCount() - 1) ? 0 : row + 1) : row;
+			if (isEditing()) {
+				rowToSelect = row;
+				columnToSelect = col;
+				editor.tableCellEditor.stopCellEditing();
+			}
+			if (atEnd) {
+				editor.functionPanel.tabToNext(editor);
+				clearSelection();
+			} else {
+				requestFocusInWindow();
+				selectCell(row, col);
+				editor.functionPanel.refreshInstructions(editor, col);
+			}
+		}
+
+		protected void doEnterAction(ActionEvent e) {
+			// start editing
+			JTable table = (JTable) e.getSource();
+			int row = table.getSelectedRow();
+			int column = table.getSelectedColumn();
+			table.editCellAt(row, column, e);
+			editor.tableCellEditor.field.requestFocus();
+			editor.tableCellEditor.field.selectAll();			
+		}
+
+		protected void doFocusGained() {
+			firePropertyChange("focus", null, null); //$NON-NLS-1$
+			if (getRowCount() == 0) {
+				editor.functionPanel.tabToNext(editor);
+				return;
+			}
+			if (selectOnFocus && (getRowCount() > 0)) {
+				selectCell(rowToSelect, columnToSelect);
+				int col = getSelectedColumn();
+				editor.functionPanel.refreshInstructions(editor, col);
+			}
+			selectOnFocus = true;
+		}
+
+		protected void doMouseClicked(MouseEvent e) {
+			int col = columnAtPoint(e.getPoint());
+			if (col != 0)
+				return;
+			int row = rowAtPoint(e.getPoint());
+			if (editor.tableModel.isCellEditable(row, col)) {
+				String name = (String) getValueAt(row, col);
+				FObject obj = editor.getObject(name);
+				String desc = editor.getDescription(obj);
+				String message = ToolsRes.getString("FunctionEditor.Dialog.SetDescription.Message"); //$NON-NLS-1$
+				message += " \"" + name + "\""; //$NON-NLS-1$ //$NON-NLS-2$
+				String input = GUIUtils.showInputDialog(editor, message,
+						ToolsRes.getString("FunctionEditor.Dialog.SetDescription.Title"), //$NON-NLS-1$
+						JOptionPane.PLAIN_MESSAGE, desc);
+				if (input == null || input.equals(desc)) {
+					return;
+				}
+				desc = input;
+				editor.setDescription(obj, desc);
+			}
+		}
+
+		protected void doMousePressed(MouseEvent e) {
+			int row = rowAtPoint(e.getPoint());
+			int col = columnAtPoint(e.getPoint());
+			if (OSPRuntime.isPopupTrigger(e)) {
+				String name = getValueAt(row, 0).toString();
+				if (name.contains(THETA) || name.contains(OMEGA)) {
+					JPopupMenu popup = new JPopupMenu();
+					JMenuItem item = new JMenuItem();
+					item.setText(editor.anglesInDegrees
+							? ToolsRes.getString("FunctionEditor.Popup.MenuItem.SwitchToRadians") //$NON-NLS-1$
+							: ToolsRes.getString("FunctionEditor.Popup.MenuItem.SwitchToDegrees")); //$NON-NLS-1$
+					item.addActionListener(new ActionListener() {
+						@Override
+						public void actionPerformed(ActionEvent e) {
+							
+							editor.setAnglesInDegrees(!editor.anglesInDegrees);
+							editor.firePropertyChange(PROPERTY_FUNCTIONEDITOR_ANGLESINRADIANS,
+									null, !editor.anglesInDegrees); // $NON-NLS-1$
+						}
+					});
+					popup.add(item);
+					popup.show(this, e.getX(), e.getY());
+				}
+			}
+			rowToSelect = row;
+			columnToSelect = col;
+			if (!editor.tableModel.isCellEditable(row, col)) {
+				editor.functionPanel.clearSelection();
+				selectOnFocus = false;
+			} else if (e.getClickCount() == 1) {
+				editor.functionPanel.refreshInstructions(editor, col);
+				selectOnFocus = hasFocus();
+			}
 		}
 
 		public void selectCell(int row, int col) {
@@ -1527,32 +1554,32 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 					break;
 				}
 			}
-			table.rowToSelect = row;
-			table.columnToSelect = col;
-			table.changeSelection(row, col, false, false);
+			rowToSelect = row;
+			columnToSelect = col;
+			changeSelection(row, col, false, false);
 		}
 
 		// gets the cell editor
 		@Override
 		public TableCellEditor getCellEditor(int row, int column) {
-			tableCellEditor.isExpression = column == 1;
-			return tableCellEditor;
+			editor.tableCellEditor.isExpression = column == 1;
+			return editor.tableCellEditor;
 		}
 
 		// gets the cell renderer
 		@Override
 		public TableCellRenderer getCellRenderer(int row, int column) {
-			return tableCellRenderer;
+			return editor.tableCellRenderer;
 		}
 
 		@Override
 		public void setFont(Font font) {
 			super.setFont(font);
 			getTableHeader().setFont(font);
-			tableCellRenderer.font = font;
-			tableCellEditor.field.setFont(font);
+			editor.tableCellRenderer.font = font;
+			editor.tableCellEditor.field.setFont(font);
 			int size = Math.max(font.getSize(), 24);
-			tableCellEditor.popupField.setFont(font.deriveFont((float) size));
+			editor.tableCellEditor.popupField.setFont(font.deriveFont((float) size));
 			setRowHeight(font.getSize() + 4);
 		}
 
@@ -1561,8 +1588,13 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 	/**
 	 * The table model.
 	 */
-	protected class TableModel extends AbstractTableModel {
+	protected static class TableModel extends AbstractTableModel {
 		boolean settingValue = false;
+		private FunctionEditor editor;
+
+		public TableModel(FunctionEditor functionEditor) {
+			this.editor = functionEditor;
+		}
 
 		// returns the number of columns in the table
 		@Override
@@ -1573,7 +1605,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		// returns the number of rows in the table
 		@Override
 		public int getRowCount() {
-			return objects.size();
+			return editor.objects.size();
 		}
 
 		// gets the name of the column
@@ -1586,13 +1618,13 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		// gets the value in a cell
 		@Override
 		public Object getValueAt(int row, int col) {
-			FObject obj = objects.get(row);
-			String name = getName(obj);
+			FObject obj = editor.objects.get(row);
+			String name = editor.getName(obj);
 			if (col == 0)
 				return name;
-			String expression = getExpression(obj);
+			String expression = editor.getExpression(obj);
 			// for angles in degrees, convert
-			if (anglesInDegrees && (name.indexOf(THETA) >= 0 || name.indexOf(OMEGA) >= 0)) {
+			if (editor.anglesInDegrees && (name.indexOf(THETA) >= 0 || name.indexOf(OMEGA) >= 0)) {
 				// use periods as decimal separators for parsing
 				// but don't make substitutions in "if" statements since they use commas
 				String express = expression;
@@ -1636,68 +1668,68 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				// get previous state for undoable edit
 				String prev = null;
 				int type = 0;
-				FObject obj = objects.get(row);
+				FObject obj = editor.objects.get(row);
 				if (col == 0) { // name
-					prev = getName(obj);
+					prev = editor.getName(obj);
 					type = NAME_EDIT;
 					settingValue = true;
 					if (!val.equals(prev)) {
-						obj = createUniqueObject(obj, val, true);
+						obj = editor.createUniqueObject(obj, val, true);
 						// name may have changed
-						val = getName(obj);
+						val = editor.getName(obj);
 					}
 					settingValue = false;
 					if (obj == null || val.equals(prev)) {
-						functionPanel.refreshInstructions(FunctionEditor.this, 0);
+						editor.functionPanel.refreshInstructions(editor, 0);
 						return;
 					}
-					objects.remove(row);
-					objects.add(row, obj);
+					editor.objects.remove(row);
+					editor.objects.add(row, obj);
 				} else { // expression
-					prev = getExpression(obj);
+					prev = editor.getExpression(obj);
 					type = EXPRESSION_EDIT;
 					if (val.equals(prev)) {
-						functionPanel.refreshInstructions(FunctionEditor.this, 1);
+						editor.functionPanel.refreshInstructions(editor, 1);
 						return;
 					}
 					if (val.equals("")) { //$NON-NLS-1$
 						val = SuryonoParser.NULL;
 					}
-					String name = getName(obj);
-					if (anglesInDegrees && (name.indexOf(THETA) >= 0 || name.indexOf(OMEGA) >= 0)) {
+					String name = editor.getName(obj);
+					if (editor.anglesInDegrees && (name.indexOf(THETA) >= 0 || name.indexOf(OMEGA) >= 0)) {
 						double d = getNumber(val);
 						if (!Double.isNaN(d))
 							val = String.valueOf(d * Math.PI / 180);
 					}
-					obj = createObject(getName(obj), val, obj);
-					objects.remove(row);
-					objects.add(row, obj);
+					obj = editor.createObject(editor.getName(obj), val, obj);
+					editor.objects.remove(row);
+					editor.objects.add(row, obj);
 				}
-				evaluateAll();
-				table.repaint();
+				editor.evaluateAll();
+				editor.table.repaint();
 				UndoableEdit edit = null;
 				if (undoEditsEnabled) {
 					// create undoable edit
-					edit = getUndoableEdit(type, val, row, col, prev, row, col, getName(obj));
+					edit = editor.getUndoableEdit(type, val, row, col, prev, row, col, editor.getName(obj));
 				}
 				// inform listeners
-				firePropertyChange("edit", getName(obj), edit); //$NON-NLS-1$
-				functionPanel.refreshInstructions(FunctionEditor.this, col);
+				editor.firePropertyChange("edit", editor.getName(obj), edit); //$NON-NLS-1$
+				editor.functionPanel.refreshInstructions(editor, col);
 			}
 		}
 
 		// determines if a cell is editable
 		@Override
 		public boolean isCellEditable(int row, int col) {
-			FObject obj = objects.get(row);
-			return (col == 0 ? isNameEditable(obj) : isExpressionEditable(obj));
+			FObject obj = editor.objects.get(row);
+			return (col == 0 ? editor.isNameEditable(obj) : editor.isExpressionEditable(obj));
 		}
 
 	}
 
 	JDialog popupEditor;
 
-	private class CellEditor extends AbstractCellEditor implements TableCellEditor {
+	private static class CellEditor extends AbstractCellEditor implements TableCellEditor {
 		JPanel panel = new JPanel(new BorderLayout());
 		JTextField field = new JTextField();
 		boolean keyPressed = false;
@@ -1712,10 +1744,11 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		FObject prevObject;
 		String prevName, prevExpression;
 		boolean isExpression;
+		private FunctionEditor editor;
 
 		// Constructor.
-		CellEditor() {
-			// BH necessary for SwingJS
+		CellEditor(FunctionEditor functionEditor) {
+			this.editor = functionEditor;
 			panel.setFocusable(false);
 			panel.add(field, BorderLayout.CENTER);
 			panel.setOpaque(false);
@@ -1738,45 +1771,53 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			field.addFocusListener(new FocusAdapter() {
 				@Override
 				public void focusGained(FocusEvent e) {
-					stopCellEditing();
-					undoEditsEnabled = true;
-					mouseClicked = false;
-					table.clearSelection();
+					doFocusGained();
 				}
 
 				@Override
 				public void focusLost(FocusEvent e) {
-					if (!mouseClicked) {
-						stopCellEditing();
-					}
-					if (keyPressed) {
-						keyPressed = false;
-						table.requestFocusInWindow();
-					}
-					}
+					doFocusLost();
+				}
 
 			});
+		}
+
+		protected void doFocusLost() {
+			if (!mouseClicked) {
+				stopCellEditing();
+			}
+			if (keyPressed) {
+				keyPressed = false;
+				editor.requestFocusInWindow();
+			}
+		}
+
+		protected void doFocusGained() {
+			stopCellEditing();
+			undoEditsEnabled = true;
+			mouseClicked = false;
+			editor.table.clearSelection();
 		}
 
 		// Gets the component to be displayed while editing.
 		@Override
 		public Component getTableCellEditorComponent(JTable atable, Object value, boolean isSelected, int row,
 				int column) {
-			table.rowToSelect = row;
-			table.columnToSelect = column;
+			editor.table.rowToSelect = row;
+			editor.table.columnToSelect = column;
 			undoEditsEnabled = false;
 			JDialog popup = getPopupEditor();
-			if (functionPanel.functionTool != null) {
+			if (editor.functionPanel.functionTool != null) {
 				// set font level of popup editor
-				int level = functionPanel.functionTool.getFontLevel();
+				int level = editor.functionPanel.functionTool.getFontLevel();
 				FontSizer.setFonts(popup, level);
 			}
-			dragLabel.setText(ToolsRes.getString("FunctionEditor.DragLabel.Text")); //$NON-NLS-1$
+			editor.dragLabel.setText(ToolsRes.getString("FunctionEditor.DragLabel.Text")); //$NON-NLS-1$
 
-			prevObject = objects.get(row);
+			prevObject = editor.objects.get(row);
 			if (prevObject != null) {
-				prevName = getName(prevObject);
-				prevExpression = getExpression(prevObject);
+				prevName = editor.getName(prevObject);
+				prevExpression = editor.getExpression(prevObject);
 			}
 
 			// BH bug here after language change, this can popup with "4,000" not "4.000"
@@ -1796,7 +1837,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			popupField.selectAll();
 			popupField.setBackground(Color.WHITE);
 			if (column == 1) {
-				variablesPane.setText(getVariablesString(":\n")); //$NON-NLS-1$
+				variablesPane.setText(editor.getVariablesString(":\n")); //$NON-NLS-1$
 				StyledDocument doc = variablesPane.getStyledDocument();
 				Style blue = doc.getStyle("blue"); //$NON-NLS-1$
 				doc.setCharacterAttributes(0, variablesPane.getText().length(), blue, false);
@@ -1804,13 +1845,13 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			} else {
 				popup.getContentPane().remove(variablesPane);
 			}
-			Rectangle cell = table.getCellRect(row, column, true);
+			Rectangle cell = editor.table.getCellRect(row, column, true);
 			minPopupWidth = cell.width + 2;
 			boolean b = dragPane.isVisible();
 			dragPane.setVisible(true);
 			Dimension dim = resizePopupEditor();
 			dragPane.setVisible(b);
-			Point p = table.getLocationOnScreen();
+			Point p = editor.table.getLocationOnScreen();
 			popup.setLocation(p.x + cell.x + cell.width / 2 - dim.width / 2,
 					p.y + cell.y + cell.height / 2 - dim.height / 2);
 			popup.setVisible(true);
@@ -1836,10 +1877,10 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				popupField.setToolTipText(ToolsRes.getString("FunctionEditor.PopupField.Tooltip")); //$NON-NLS-1$
 				revertButton.setToolTipText(ToolsRes.getString("FunctionEditor.Button.Revert.Tooltip")); //$NON-NLS-1$
 				variablesPane.setToolTipText(ToolsRes.getString("FunctionEditor.VariablesPane.Tooltip")); //$NON-NLS-1$
-				int row = table.rowToSelect;
+				int row = editor.table.rowToSelect;
 				String tooltip = ToolsRes.getString("FunctionEditor.DragLabel.Tooltip"); //$NON-NLS-1$
-				dragLabel.setToolTipText(tooltip);
-				String name = (String) table.getValueAt(row, 0);
+				editor.dragLabel.setToolTipText(tooltip);
+				String name = (String) editor.table.getValueAt(row, 0);
 				if (!name.equals("t")) { //$NON-NLS-1$
 					dragPane.setVisible(true);
 				} else {
@@ -1856,7 +1897,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				return true;
 			}
 			if (e instanceof MouseEvent) {
-				firePropertyChange(PROPERTY_FUNCTIONEDITOR_FOCUS, null, null); // $NON-NLS-1$
+				editor.firePropertyChange(PROPERTY_FUNCTIONEDITOR_FOCUS, null, null); // $NON-NLS-1$
 				if (((MouseEvent) e).getClickCount() == 2) {
 					mouseClicked = true;
 					SwingUtilities.invokeLater(()-> {
@@ -1875,7 +1916,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			field.setBackground(Color.WHITE);
 			// revalidate table to keep cell widths correct (workaround)
 			SwingUtilities.invokeLater(() -> {
-				table.revalidate();
+				editor.table.revalidate();
 			});
 			return field.getText();
 		}
@@ -1887,7 +1928,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			Rectangle rect = font.getStringBounds(s, OSPRuntime.frc).getBounds();
 			int h = rect.height;
 			int w = Math.max(minPopupWidth, rect.width + 32);
-			if (table.columnToSelect == 1) {
+			if (editor.table.columnToSelect == 1) {
 				s = variablesPane.getText();
 				int n = s.indexOf("\n"); //$NON-NLS-1$
 				s = s.substring(n + 1);
@@ -1897,18 +1938,18 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			}
 			Dimension dim = new Dimension(w, h);
 			editorPane.setPreferredSize(dim);
-			popupEditor.pack();
-			dim.width = popupEditor.getWidth();
+			editor.popupEditor.pack();
+			dim.width = editor.popupEditor.getWidth();
 			return dim;
 		}
 
 		// Gets the popup editor
 		private JDialog getPopupEditor() {
-			if (popupEditor != null)
-				return popupEditor;
+			if (editor.popupEditor != null)
+				return editor.popupEditor;
 			popupField.setEditable(true);
 			Font font = popupField.getFont().deriveFont(24f);
-			int level = functionPanel.functionTool.getFontLevel();
+			int level = editor.functionPanel.functionTool.getFontLevel();
 			font = FontSizer.getResizedFont(font, level);
 			popupField.setFont(font);
 			popupField.addKeyListener(new KeyAdapter() {
@@ -1954,52 +1995,39 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			variablesPane.addMouseListener(new MouseAdapter() {
 				@Override
 				public void mousePressed(MouseEvent e) {
-					if (varEnd > 0) {
-						variablesPane.setCaretPosition(varBegin);
-						variablesPane.moveCaretPosition(varEnd);
-						popupField.replaceSelection(variablesPane.getSelectedText());
-						popupField.setBackground(Color.yellow);
-						setInitialValueAsync();
-					}
+					doVarPaneMousePressed();
 				}
 
 				@Override
 				public void mouseExited(MouseEvent e) {
-					StyledDocument doc = variablesPane.getStyledDocument();
-					doc.setCharacterAttributes(0, variablesPane.getText().length(), doc.getStyle("blue"), false); //$NON-NLS-1$
-					varBegin = varEnd = 0;
+					doVarPaneMouseExited();
 				}
 
 			});
 			variablesPane.addMouseMotionListener(new MouseMotionAdapter() {
 				@Override
 				public void mouseMoved(MouseEvent e) {
-					varBegin = varEnd = 0;
-					int[] ret = FunctionEditor.tempRange;
-					if (getVariablePoints(variablesPane, e.getPoint(), ret)) {
-						varBegin = ret[0];
-						varEnd = ret[1];
-					}
+					doVarPaneMouseMoved(e);
 				}
 			});
 
 			// create drag pane
 			dragPane = new JPanel(new BorderLayout());
 			dragPane.setBackground(new Color(240, 255, 240)); // very light green
-			dragLabel = new JLabel();
-			dragLabel.setHorizontalAlignment(JLabel.CENTER);
+			editor.dragLabel = new JLabel();
+			editor.dragLabel.setHorizontalAlignment(JLabel.CENTER);
 			Border line = BorderFactory.createLineBorder(LIGHT_BLUE);
 			Border space = BorderFactory.createEmptyBorder(2, 3, 2, 3);
-			dragLabel.setBorder(BorderFactory.createCompoundBorder(line, space));
+			editor.dragLabel.setBorder(BorderFactory.createCompoundBorder(line, space));
 			font = popupField.getFont().deriveFont(12f);
 			font = FontSizer.getResizedFont(font, level);
-			dragLabel.setFont(font);
-			dragLabel.setForeground(Color.green.darker().darker());
-			dragPane.add(dragLabel, BorderLayout.CENTER);
+			editor.dragLabel.setFont(font);
+			editor.dragLabel.setForeground(Color.green.darker().darker());
+			dragPane.add(editor.dragLabel, BorderLayout.CENTER);
 
-			valueMouseController = new ValueMouseControl(tableCellEditor);
-			dragLabel.addMouseListener(valueMouseController);
-			dragLabel.addMouseMotionListener(valueMouseController);
+			valueMouseController = new ValueMouseControl(editor);
+			editor.dragLabel.addMouseListener(valueMouseController);
+			editor.dragLabel.addMouseMotionListener(valueMouseController);
 
 			// make revert button
 			String imageFile = "/org/opensourcephysics/resources/tools/images/close.gif"; //$NON-NLS-1$
@@ -2011,36 +2039,16 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			revertButton.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					if (prevObject != null) {
-						// restore original value
-						if (table.columnToSelect == 1) {
-							table.setValueAt(prevExpression, table.rowToSelect, 1);
-							field.setText(prevExpression);
-						} else {
-							table.setValueAt(prevName, table.rowToSelect, 0);
-							field.setText(prevName);
-						}
-
-//	            objects.remove(row);
-//	            objects.add(row, prevObject);
-//	            if (table.getSelectedColumn()==1) {
-//	          		setExpression(prevName, prevExpression, false);
-//	          		field.setText(prevExpression);
-//	            }
-						stopCellEditing();
-						undoEditsEnabled = true;
-					}
-					popupField.setBackground(Color.WHITE);
-					popupEditor.setVisible(false);
+					doRevertAction();
 				}
 			});
 			// assemble components
-			JFrame frame = (JFrame) GUIUtils.getFrameForComponent(FunctionEditor.this);
-			popupEditor = new JDialog(frame, true);
-			popupEditor.setUndecorated(true);
-			popupEditor.getRootPane().setWindowDecorationStyle(JRootPane.NONE);
+			JFrame frame = (JFrame) GUIUtils.getFrameForComponent(editor);
+			editor.popupEditor = new JDialog(frame, true);
+			editor.popupEditor.setUndecorated(true);
+			editor.popupEditor.getRootPane().setWindowDecorationStyle(JRootPane.NONE);
 			JPanel contentPane = new JPanel(new BorderLayout());
-			popupEditor.setContentPane(contentPane);
+			editor.popupEditor.setContentPane(contentPane);
 			editorPane = new JPanel(new BorderLayout());
 			editorPane.setBackground(Color.WHITE);
 			editorPane.add(popupField, BorderLayout.CENTER);
@@ -2048,18 +2056,60 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			contentPane.add(editorPane, BorderLayout.NORTH);
 			contentPane.add(dragPane, BorderLayout.SOUTH);
 			// variablesPane and dragPane are added/removed from contentPane as needed
-			return popupEditor;
+			return editor.popupEditor;
+		}
+
+		protected void doVarPaneMouseExited() {
+			StyledDocument doc = variablesPane.getStyledDocument();
+			doc.setCharacterAttributes(0, variablesPane.getText().length(), doc.getStyle("blue"), false); //$NON-NLS-1$
+			varBegin = varEnd = 0;
+		}
+
+		protected void doVarPaneMouseMoved(MouseEvent e) {
+			varBegin = varEnd = 0;
+			int[] ret = FunctionEditor.tempRange;
+			if (getVariablePoints(variablesPane, e.getPoint(), ret)) {
+				varBegin = ret[0];
+				varEnd = ret[1];
+			}
+		}
+
+		protected void doRevertAction() {
+			if (prevObject != null) {
+				// restore original value
+				if (editor.table.columnToSelect == 1) {
+					editor.table.setValueAt(prevExpression, editor.table.rowToSelect, 1);
+					field.setText(prevExpression);
+				} else {
+					editor.table.setValueAt(prevName, editor.table.rowToSelect, 0);
+					field.setText(prevName);
+				}
+				stopCellEditing();
+				undoEditsEnabled = true;
+			}
+			popupField.setBackground(Color.WHITE);
+			editor.popupEditor.setVisible(false);
+		}
+
+		protected void doVarPaneMousePressed() {
+			if (varEnd > 0) {
+				variablesPane.setCaretPosition(varBegin);
+				variablesPane.moveCaretPosition(varEnd);
+				popupField.replaceSelection(variablesPane.getSelectedText());
+				popupField.setBackground(Color.yellow);
+				setInitialValueAsync();
+			}
 		}
 
 		protected void getPopupValue() {
 			String text = popupField.getText().trim();
 			char separator = sciFormat0000.getDecimalFormatSymbols().getDecimalSeparator();
 			// warn of if statements that fail if user expects comma separator to work
-			if (separator == ',' && tableCellEditor.isExpression) {
-				if (!isValidExpression(text)) {
+			if (separator == ',' && editor.tableCellEditor.isExpression) {
+				if (!editor.isValidExpression(text)) {
 					if (text.contains("if(") || text.contains("if (")) {
 						// warn that if statements can use only periods for separators
-						JOptionPane.showMessageDialog(FunctionEditor.this,
+						JOptionPane.showMessageDialog(editor,
 								ToolsRes.getString("FunctionEditor.Dialog.IfStatementError.Message1") //$NON-NLS-1$
 										+ "\n" //$NON-NLS-1$
 										+ ToolsRes.getString("FunctionEditor.Dialog.IfStatementError.Message2"), //$NON-NLS-1$
@@ -2072,22 +2122,22 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 
 			// restore previous name and expression for undoable edit
 			// in case they were changed with mouse
-			int row = table.rowToSelect;
-			objects.remove(row);
-			objects.add(row, prevObject);
-			if (table.columnToSelect == 1) {
+			int row = editor.table.rowToSelect;
+			editor.objects.remove(row);
+			editor.objects.add(row, prevObject);
+			if (editor.table.columnToSelect == 1) {
 //  		setExpression(prevName, prevExpression, false);
-				table.setValueAt(prevExpression, row, 1);
+				editor.table.setValueAt(prevExpression, row, 1);
 			}
 			// be sure editor field has correct text
 			field.setText(text);
 
 			undoEditsEnabled = true;
 			keyPressed = true;
-			popupEditor.setVisible(false);
-			if (table.columnToSelect == 1) {
+			editor.popupEditor.setVisible(false);
+			if (editor.table.columnToSelect == 1) {
 				// explicitly set value in case focus listener not triggered!
-				table.setValueAt(text, row, 1);
+				editor.table.setValueAt(text, row, 1);
 			}
 			field.requestFocusInWindow(); // triggers call to stopCellEditing()
 			field.selectAll();
@@ -2147,14 +2197,17 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		return true;
 	}
 
-	private class CellRenderer extends DefaultTableCellRenderer {
+	private static class CellRenderer extends DefaultTableCellRenderer {
 		Font font = new JTextField().getFont();
+		private FunctionEditor editor;
 
 		/**
 		 * Constructor CellRenderer
+		 * @param functionEditor 
 		 */
-		public CellRenderer() {
+		public CellRenderer(FunctionEditor functionEditor) {
 			super();
+			this.editor = functionEditor;
 			setOpaque(true); // make background visible
 			setFont(font);
 			setHorizontalAlignment(SwingConstants.LEFT);
@@ -2166,13 +2219,13 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus,
 				int row, int col) {
 			String val = value.toString();
-			if (col == 0 && (FunctionEditor.this.functionPanel instanceof FitFunctionPanel)) {
+			if (col == 0 && (editor.functionPanel instanceof FitFunctionPanel)) {
 				val = FitBuilder.localize(val);
 			}
 			setText(val);
 
-			FObject obj = objects.get(row);
-			String tooltip = getTooltip(obj);
+			FObject obj = editor.objects.get(row);
+			String tooltip = editor.getTooltip(obj);
 			String tooltipText = (col == 0 && tooltip != null) ? tooltip
 			: (col == 0) ? ToolsRes.getString("FunctionEditor.Table.Cell.Name.Tooltip") : //$NON-NLS-1$
 					ToolsRes.getString("FunctionEditor.Table.Cell.Value.Tooltip"); //$NON-NLS-1$
@@ -2181,7 +2234,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			}
 			setToolTipText(tooltipText);
 
-			if ((col == 1) && circularErrors.get(row)) {
+			if ((col == 1) && editor.circularErrors.get(row)) {
 				setToolTipText(ToolsRes.getString("FunctionEditor.Table.Cell.CircularErrors.Tooltip")); //$NON-NLS-1$
 				setForeground(DARK_RED);
 				if (isSelected) {
@@ -2189,7 +2242,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				} else {
 					setBackground(LIGHT_RED);
 				}
-			} else if ((col == 1) && isInvalidExpression(obj)) { // error condition
+			} else if ((col == 1) && editor.isInvalidExpression(obj)) { // error condition
 				setToolTipText(ToolsRes.getString("FunctionEditor.Table.Cell.Invalid.Tooltip")); //$NON-NLS-1$
 				setForeground(DARK_RED);
 				if (isSelected) {
@@ -2197,7 +2250,7 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 				} else {
 					setBackground(LIGHT_RED);
 				}
-			} else if (((col == 0) && !isNameEditable(obj)) || ((col == 1) && !isExpressionEditable(obj))) { // uneditable
+			} else if (((col == 0) && !editor.isNameEditable(obj)) || ((col == 1) && !editor.isExpressionEditable(obj))) { // uneditable
 																												// cell
 				setForeground(Color.BLACK);
 				setBackground(LIGHT_GRAY);
@@ -2210,8 +2263,8 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 					setBackground(Color.WHITE);
 				}
 			}
-			setFont(((col == 0) && isImportant(obj)) ? font.deriveFont(Font.BOLD) : font);
-			enableMenuButtons();
+			setFont(((col == 0) && editor.isImportant(obj)) ? font.deriveFont(Font.BOLD) : font);
+			editor.enableMenuButtons();
 			return this;
 		}
 
@@ -2221,20 +2274,22 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 	 * A MouseAdapter to change numerical values in a CellEditor by dragging a
 	 * mouse.
 	 */
-	private class ValueMouseControl extends MouseAdapter {
+	private static class ValueMouseControl extends MouseAdapter {
 
 		CellEditor cellEditor;
 		double prevValue, newValue;
 		Point startingPoint;
 		int logDelta; // log (base 10) of step size delta
+		private FunctionEditor editor;
 
 		/**
 		 * Constructor.
 		 * 
 		 * @param editor the CellEditor
 		 */
-		private ValueMouseControl(CellEditor editor) {
-			cellEditor = editor;
+		private ValueMouseControl(FunctionEditor functionEditor) {
+			editor = functionEditor;
+			cellEditor = functionEditor.tableCellEditor;
 		}
 
 		/**
@@ -2317,8 +2372,8 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 
 		@Override
 		public void mousePressed(MouseEvent e) {
-			int row = table.rowToSelect;
-			String name = (String) table.getValueAt(row, 0);
+			int row = editor.table.rowToSelect;
+			String name = (String) editor.table.getValueAt(row, 0);
 			// return if this control is not suitable for a variable (eg time)
 			if (name.equals("t")) { //$NON-NLS-1$
 				startingPoint = null;
@@ -2352,8 +2407,8 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			double delta = Math.pow(10, logDelta);
 			newValue = prevValue + d * delta;
 			String s = format(newValue, 0);
-			int row = table.rowToSelect;
-			table.setValueAt(s, row, 1);
+			int row = editor.table.rowToSelect;
+			editor.table.setValueAt(s, row, 1);
 			cellEditor.popupField.setText(s);
 			cellEditor.popupField.setBackground(Color.yellow);
 			cellEditor.popupField.requestFocusInWindow();
@@ -2383,16 +2438,17 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 	}
 
 	/**
-	 * A class to undo/redo edits.
+	 * A static class to undo/redo edits.
 	 */
-	public class DefaultEdit extends AbstractUndoableEdit {
+	public static class DefaultEdit extends AbstractUndoableEdit {
 		Object redoObj, undoObj;
 		int redoRow, redoCol, undoRow, undoCol, editType;
 		String name;
 		boolean isNew = true;
+		private FunctionEditor editor;
 
 		/**
-		 * A class to undo/redo edits.
+		 * A static class to undo/redo edits.
 		 *
 		 * @param type    may be ADD_EDIT, REMOVE_EDIT, NAME_EDIT, or EXPRESSION_EDIT
 		 * @param newVal  the new object, name or expression
@@ -2403,8 +2459,9 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 		 * @param prevCol the previous col selected
 		 * @param name    the name of the edited object
 		 */
-		public DefaultEdit(int type, Object newVal, int newRow, int newCol, Object prevVal, int prevRow, int prevCol,
+		public DefaultEdit(FunctionEditor functionEditor, int type, Object newVal, int newRow, int newCol, Object prevVal, int prevRow, int prevCol,
 				String name) {
+			this.editor = functionEditor;
 			editType = type;
 			redoObj = newVal;
 			undoObj = prevVal;
@@ -2426,41 +2483,41 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			undoEditsEnabled = false;
 			switch (editType) {
 			case ADD_EDIT: {
-				removeObject((FObject) undoObj, false);
+				editor.removeObject((FObject) undoObj, false);
 				break;
 			}
 			case REMOVE_EDIT: {
-				addObject((FObject) undoObj, undoRow, false, true);
+				editor.addObject((FObject) undoObj, undoRow, false, true);
 				break;
 			}
 			case NAME_EDIT: {
-				FObject obj = objects.get(undoRow);
-				String expression = getExpression(obj);
+				FObject obj = editor.objects.get(undoRow);
+				String expression = editor.getExpression(obj);
 				name = undoObj.toString();
 				String prevName = redoObj.toString();
-				obj = createObject(name, expression, obj);
-				objects.remove(undoRow);
-				objects.add(undoRow, obj);
-				evaluateAll();
-				firePropertyChange("edit", name, prevName); //$NON-NLS-1$
+				obj = editor.createObject(name, expression, obj);
+				editor.objects.remove(undoRow);
+				editor.objects.add(undoRow, obj);
+				editor.evaluateAll();
+				editor.firePropertyChange("edit", name, prevName); //$NON-NLS-1$
 				break;
 			}
 			case EXPRESSION_EDIT: {
-				FObject obj = objects.get(undoRow);
+				FObject obj = editor.objects.get(undoRow);
 				Object[] undoArray = (Object[]) undoObj; // array is {expression, buttons}
-				obj = createObject(name, undoArray[0].toString(), obj);
-				objects.remove(undoRow);
-				objects.add(undoRow, obj);
-				evaluateAll();
-				firePropertyChange("edit", name, this); //$NON-NLS-1$
+				obj = editor.createObject(name, undoArray[0].toString(), obj);
+				editor.objects.remove(undoRow);
+				editor.objects.add(undoRow, obj);
+				editor.evaluateAll();
+				editor.firePropertyChange("edit", name, this); //$NON-NLS-1$
 			}
 			}
 			// select cell and request keyboard focus
-			table.rowToSelect = undoRow;
-			table.columnToSelect = undoCol;
-			getTable().selectOnFocus = true;
-			getTable().requestFocusInWindow();
-			refreshGUI();
+			editor.table.rowToSelect = undoRow;
+			editor.table.columnToSelect = undoCol;
+			editor.table.selectOnFocus = true;
+			editor.table.requestFocusInWindow();
+			editor.refreshGUI();
 			undoEditsEnabled = true;
 		}
 
@@ -2472,27 +2529,27 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 			undoEditsEnabled = false;
 			switch (editType) {
 			case ADD_EDIT: {
-				addObject((FObject) redoObj, redoRow, false, true);
+				editor.addObject((FObject) redoObj, redoRow, false, true);
 				break;
 			}
 			case REMOVE_EDIT: {
-				removeObject((FObject) redoObj, false);
+				editor.removeObject((FObject) redoObj, false);
 				break;
 			}
 			case NAME_EDIT: {
-				FObject obj = objects.get(redoRow);
-				String expression = getExpression(obj);
+				FObject obj = editor.objects.get(redoRow);
+				String expression = editor.getExpression(obj);
 				name = redoObj.toString();
 				String prevName = undoObj.toString();
-				obj = createObject(name, expression, obj);
-				objects.remove(redoRow);
-				objects.add(redoRow, obj);
-				evaluateAll();
-				firePropertyChange("edit", name, prevName); //$NON-NLS-1$
+				obj = editor.createObject(name, expression, obj);
+				editor.objects.remove(redoRow);
+				editor.objects.add(redoRow, obj);
+				editor.evaluateAll();
+				editor.firePropertyChange("edit", name, prevName); //$NON-NLS-1$
 				break;
 			}
 			case EXPRESSION_EDIT: {
-				FObject obj = objects.get(redoRow);
+				FObject obj = editor.objects.get(redoRow);
 				Object[] redoArray = (Object[]) redoObj; // array is {expression, buttons}
 				ArrayList<?> buttons = (ArrayList<?>) redoArray[1];
 				for (Object next : buttons) {
@@ -2501,19 +2558,19 @@ public abstract class FunctionEditor extends JPanel implements PropertyChangeLis
 						b.doClick(0);
 					}
 				}
-				obj = createObject(name, redoArray[0].toString(), obj);
-				objects.remove(redoRow);
-				objects.add(redoRow, obj);
-				evaluateAll();
-				firePropertyChange("edit", name, this); //$NON-NLS-1$
+				obj = editor.createObject(name, redoArray[0].toString(), obj);
+				editor.objects.remove(redoRow);
+				editor.objects.add(redoRow, obj);
+				editor.evaluateAll();
+				editor.firePropertyChange("edit", name, this); //$NON-NLS-1$
 			}
 			}
 			// select cell and request keyboard focus
-			table.rowToSelect = redoRow;
-			table.columnToSelect = redoCol;
-			getTable().selectOnFocus = true;
-			getTable().requestFocusInWindow();
-			refreshGUI();
+			editor.table.rowToSelect = redoRow;
+			editor.table.columnToSelect = redoCol;
+			editor.table.selectOnFocus = true;
+			editor.table.requestFocusInWindow();
+			editor.refreshGUI();
 			undoEditsEnabled = true;
 		}
 

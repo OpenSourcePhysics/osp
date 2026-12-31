@@ -2203,7 +2203,7 @@ public class DatasetCurveFitter extends JPanel {
 		}
 		refreshStatusBar();
 		firePropertyChange(PROPERTY_DATASETCURVEFITTER_FIT, null, null);
-		if (tab != null && tab.areaVisible && tab.measureFit)
+		if (tab != null && tab.plot.areaVisible && tab.measureFit)
 			tab.plot.refreshArea();
 	}
 

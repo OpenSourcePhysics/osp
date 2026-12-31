@@ -85,6 +85,75 @@ import org.opensourcephysics.media.core.VideoIO;
  */
 @SuppressWarnings("serial")
 public class DataToolTable extends DataTable {
+
+	public /* static */ class DataToolTableModel extends OSPDataTableModel {
+		// This class cannot be static, because it extends an inner class
+		// of what its outer class extends.
+
+		private DataToolTab tab;
+		private DataToolTable table;
+
+		public DataToolTableModel(DataToolTable table) {
+			this.table = table;
+		}
+
+		public void setTab(DataToolTab tab) {
+			this.tab = tab;
+		}
+
+		@Override
+		public synchronized int getColumnCount() {
+			int n = columnCount;
+			if (n == 0) {
+				columnCount = n = table.dataManager.getColumnCount() + 1;
+			}
+			return n;
+		}
+
+		@Override
+		public Class<?> getColumnClass(int col) {
+			return (col == 0 ? Integer.class : Double.class);
+		}
+
+		/**
+		 * @param row    - an actual table row, zero-based
+		 * @param column - a logical column, zero-based, always the same number for a
+		 *               column no matter how the columns are sorted.
+		 */
+		@Override
+		public Object getValueAt(int row, int column) {
+			return (column >= getColumnCount() ? null
+					: column == 0 ? Integer.valueOf(getModelRow(row)) : super.getValueAt(row, column));
+		}
+
+		@Override
+		public String getColumnName(int col) {
+			if (col >= getColumnCount()) {
+				return "unknown";
+			}
+			if (col == 0) {
+				return rowName;
+			}
+			String name = tab.dataManager.getColumnName(col - 1);
+			if (tab.originShiftEnabled && tab.plot != null) {
+				name = name + DataTable.SHIFTED;
+			}
+			return name;
+		}
+
+		@Override
+		public void setValueAt(Object value, int row, int col) {
+			if (value != null)
+				table.doSetValueAt(tab, value, row, col);
+		}
+
+		@Override
+		public boolean isElementEditable(int row, int col) {
+			return (col > 0 && tab.isUserEditable());
+		}
+
+	}
+
 	// static fields and constants
 	protected final static int RENAME_COLUMN_EDIT = 0;
 	protected final static int INSERT_COLUMN_EDIT = 1;
@@ -118,22 +187,22 @@ public class DataToolTable extends DataTable {
 	/**
 	 * maps column name to working dataset
 	 */
-	HashMap<String, WorkingDataset> workingMap = new HashMap<String, WorkingDataset>(); 
+	HashMap<String, WorkingDataset> workingMap = new HashMap<String, WorkingDataset>();
 	/**
-	 *  selected rows of working data
+	 * selected rows of working data
 	 */
 	HighlightableDataset selectedData = new HighlightableDataset();
-	
+
 	HeaderRenderer headerRenderer;
-	LabelRenderer labelRenderer = new LabelRenderer();
-	DataCellRenderer dataRenderer = new DataCellRenderer();
-	DataEditor editor = new DataEditor();
+	LabelRenderer labelRenderer = new LabelRenderer(this);
+	DataCellRenderer dataRenderer = new DataCellRenderer(this);
+	DataEditor editor = new DataEditor(this);
 	JPopupMenu popup;
 
 	JPopupMenu getPopup() {
-		return (popup == null ? (popup = new JPopupMenu()) : popup);	
+		return (popup == null ? (popup = new JPopupMenu()) : popup);
 	}
-	
+
 	JMenuItem renameColumnItem, copyColumnsItem, cutColumnsItem;
 	JMenuItem pasteColumnsItem, cloneColumnsItem, numberFormatItem;
 	JMenuItem insertRowItem, pasteRowsItem, copyRowsItem, cutRowsItem;
@@ -156,9 +225,9 @@ public class DataToolTable extends DataTable {
 
 	@Override
 	protected OSPDataTableModel createTableModel() {
-    	return new DataToolTableModel();
+		return new DataToolTableModel(this);
 	}
-    
+
 	/**
 	 * Constructs a DataToolTable for the specified DataTooltab.
 	 *
@@ -167,13 +236,13 @@ public class DataToolTable extends DataTable {
 	public DataToolTable(DataToolTab tab) {
 		super();
 		init();
-		((DataToolTableModel) getModel()).tab = tab;
+		((DataToolTableModel) getModel()).setTab(tab);
 		dataToolTab = tab;
 		dataManager = tab.dataManager;
 		add(dataManager.model);
 		setRowNumberVisible(true);
 		setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-		headerRenderer = new HeaderRenderer(getTableHeader().getDefaultRenderer());
+		headerRenderer = new HeaderRenderer(this, getTableHeader().getDefaultRenderer());
 		getTableHeader().setDefaultRenderer(headerRenderer);
 		// selection listener for table
 		ListSelectionModel selectionModel = getSelectionModel();
@@ -187,7 +256,7 @@ public class DataToolTable extends DataTable {
 				if (!e.getValueIsAdjusting()) {
 					int labelCol = convertColumnIndexToView(0);
 					addColumnSelectionInterval(labelCol, labelCol);
-					dataToolTab.setSelectedData(getSelectedData(), true);					
+					dataToolTab.setSelectedData(getSelectedData(), true);
 				}
 			}
 		});
@@ -202,7 +271,7 @@ public class DataToolTable extends DataTable {
 			}
 
 		});
-		
+
 		installActions();
 	}
 
@@ -211,81 +280,21 @@ public class DataToolTable extends DataTable {
 		clearCellsAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				if (!dataToolTab.isUserEditable())
-					return;
-				// clear selected cells by replacing with NaN
-				HashMap<String, double[]> values = new HashMap<String, double[]>();
-				Iterator<String> it = getSelectedColumnNames().iterator();
-				while (it.hasNext()) {
-					values.put(it.next(), null);
-				}
-				int[] rows = getSelectedModelRows();
-				HashMap<String, double[]> prev = replaceCells(rows, values);
-				// post edit: target is rows, value is HashMap[] {undo, redo}
-				TableEdit edit = new TableEdit(REPLACE_CELLS_EDIT, null, rows, new HashMap[] { prev, values });
-				dataToolTab.undoSupport.postEdit(edit);
-				refreshUndoItems();
+				doClearCellsAction();
 			}
 
 		};
 		pasteCellsAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				int[] rows = getSelectedModelRows();
-				if (!pasteValues.isEmpty() && ((rows.length == 1) || (pasteH == rows.length))) {
-					int[] pasteRows = new int[pasteH];
-					if (pasteH == rows.length) {
-						pasteRows = rows;
-					} else {
-						pasteRows[0] = rows[0];
-						int vRow = getViewRow(rows[0]);
-						for (int i = 1; i < pasteH; i++) {
-							while (vRow + i >= getRowCount()) {
-								int[] row = new int[] { getRowCount() };
-								insertRows(row, null);
-							}
-							pasteRows[i] = getModelRow(vRow + i);
-						}
-					}
-					HashMap<String, double[]> prev = replaceCells(pasteRows, pasteValues);
-					// post edit: target is rows, value is HashMap[] {undo, redo}
-					TableEdit edit = new TableEdit(REPLACE_CELLS_EDIT, null, pasteRows,
-							new HashMap[] { prev, pasteValues });
-					dataToolTab.undoSupport.postEdit(edit);
-					refreshUndoItems();
-				} else {
-					cantPasteCellsAction.actionPerformed(e);
-				}
+				doPasteCell(e);
 			}
 
 		};
 		pasteInsertCellsAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				int[] rows = getSelectedModelRows();
-				if (!pasteValues.isEmpty() && ((rows.length == 1) || (pasteH == rows.length))) {
-					int[] pasteRows = new int[pasteH];
-					if (pasteH == rows.length) {
-						pasteRows = rows;
-					} else {
-						pasteRows[0] = rows[0];
-						int vRow = getViewRow(rows[0]);
-						for (int i = 1; i < pasteH; i++) {
-							while (vRow + i >= getRowCount()) {
-								int[] row = new int[] { getRowCount() };
-								insertRows(row, null);
-							}
-							pasteRows[i] = getModelRow(vRow + i);
-						}
-					}
-					insertCells(pasteRows, pasteValues);
-					// post edit: target is rows, value is HashMap
-					TableEdit edit = new TableEdit(INSERT_CELLS_EDIT, null, pasteRows, pasteValues);
-					dataToolTab.undoSupport.postEdit(edit);
-					refreshUndoItems();
-				} else {
-					cantPasteCellsAction.actionPerformed(e);
-				}
+				doPasteInsertAction(e);
 			}
 
 		};
@@ -323,7 +332,7 @@ public class DataToolTable extends DataTable {
 					if (dataString != null) {
 						ArrayList<String> colNames = getSelectedColumnNames();
 						DatasetManager[] temp = DataTool.parseData(dataString, null);
-						pasteData = temp == null? null: temp[0];
+						pasteData = temp == null ? null : temp[0];
 						if (pasteData != null) {
 							pasteW = pasteData.getDatasetsRaw().size();
 							if ((pasteW > 0) && (pasteW == colNames.size())) {
@@ -364,7 +373,7 @@ public class DataToolTable extends DataTable {
 			}
 
 		});
-		
+
 		// mouse motion listener for table
 		addMouseMotionListener(new MouseInputAdapter() {
 			@Override
@@ -463,12 +472,84 @@ public class DataToolTable extends DataTable {
 			}
 
 		});
-		
+
 		// associate clear cells action with delete key
 		KeyStroke delete = KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0);
 		OSPRuntime.setOSPAction(im, delete, "delete", getActionMap(), clearCellsAction);
 //		im.put(delete, clearCellsAction);
 //		getActionMap().put(im.get(delete), clearCellsAction);
+	}
+
+	protected void doPasteInsertAction(ActionEvent e) {
+		int[] rows = getSelectedModelRows();
+		if (!pasteValues.isEmpty() && ((rows.length == 1) || (pasteH == rows.length))) {
+			int[] pasteRows = new int[pasteH];
+			if (pasteH == rows.length) {
+				pasteRows = rows;
+			} else {
+				pasteRows[0] = rows[0];
+				int vRow = getViewRow(rows[0]);
+				for (int i = 1; i < pasteH; i++) {
+					while (vRow + i >= getRowCount()) {
+						int[] row = new int[] { getRowCount() };
+						insertRows(row, null);
+					}
+					pasteRows[i] = getModelRow(vRow + i);
+				}
+			}
+			insertCells(pasteRows, pasteValues);
+			// post edit: target is rows, value is HashMap
+			TableEdit edit = new TableEdit(this, INSERT_CELLS_EDIT, null, pasteRows, pasteValues);
+			dataToolTab.undoSupport.postEdit(edit);
+			refreshUndoItems();
+		} else {
+			cantPasteCellsAction.actionPerformed(e);
+		}
+	}
+
+	protected void doPasteCell(ActionEvent e) {
+		int[] rows = getSelectedModelRows();
+		if (!pasteValues.isEmpty() && ((rows.length == 1) || (pasteH == rows.length))) {
+			int[] pasteRows = new int[pasteH];
+			if (pasteH == rows.length) {
+				pasteRows = rows;
+			} else {
+				pasteRows[0] = rows[0];
+				int vRow = getViewRow(rows[0]);
+				for (int i = 1; i < pasteH; i++) {
+					while (vRow + i >= getRowCount()) {
+						int[] row = new int[] { getRowCount() };
+						insertRows(row, null);
+					}
+					pasteRows[i] = getModelRow(vRow + i);
+				}
+			}
+			HashMap<String, double[]> prev = replaceCells(pasteRows, pasteValues);
+			// post edit: target is rows, value is HashMap[] {undo, redo}
+			TableEdit edit = new TableEdit(this, REPLACE_CELLS_EDIT, null, pasteRows,
+					new HashMap[] { prev, pasteValues });
+			dataToolTab.undoSupport.postEdit(edit);
+			refreshUndoItems();
+		} else {
+			cantPasteCellsAction.actionPerformed(e);
+		}
+	}
+
+	protected void doClearCellsAction() {
+		if (!dataToolTab.isUserEditable())
+			return;
+		// clear selected cells by replacing with NaN
+		HashMap<String, double[]> values = new HashMap<String, double[]>();
+		Iterator<String> it = getSelectedColumnNames().iterator();
+		while (it.hasNext()) {
+			values.put(it.next(), null);
+		}
+		int[] rows = getSelectedModelRows();
+		HashMap<String, double[]> prev = replaceCells(rows, values);
+		// post edit: target is rows, value is HashMap[] {undo, redo}
+		TableEdit edit = new TableEdit(this, REPLACE_CELLS_EDIT, null, rows, new HashMap[] { prev, values });
+		dataToolTab.undoSupport.postEdit(edit);
+		refreshUndoItems();
 	}
 
 	@Override
@@ -481,7 +562,7 @@ public class DataToolTable extends DataTable {
 			int labelCol = convertColumnIndexToView(0);
 			addColumnSelectionInterval(labelCol, labelCol);
 			dataToolTab.setSelectedData(getSelectedData(), true);
-			
+
 		}
 	}
 
@@ -604,16 +685,7 @@ public class DataToolTable extends DataTable {
 				insertCellsItem.addActionListener(new ActionListener() {
 					@Override
 					public void actionPerformed(ActionEvent e) {
-						HashMap<String, double[]> emptyRow = new HashMap<String, double[]>();
-						Iterator<String> it = getSelectedColumnNames().iterator();
-						while (it.hasNext()) {
-							emptyRow.put(it.next(), null);
-						}
-						insertCells(rows, emptyRow);
-						// post edit: target is rows, value is HashMap
-						TableEdit edit = new TableEdit(INSERT_CELLS_EDIT, null, rows, emptyRow);
-						dataToolTab.undoSupport.postEdit(edit);
-						refreshUndoItems();
+						doInsertCellsAction(rows);
 					}
 
 				});
@@ -633,15 +705,7 @@ public class DataToolTable extends DataTable {
 				deleteCellsItem.addActionListener(new ActionListener() {
 					@Override
 					public void actionPerformed(ActionEvent e) {
-						Iterator<String> it = getSelectedColumnNames().iterator();
-						while (it.hasNext()) {
-							pasteValues.put(it.next(), null);
-						}
-						HashMap<String, double[]> prev = deleteCells(rows, pasteValues);
-						// post edit: target is rows, value is HashMap
-						TableEdit edit = new TableEdit(DELETE_CELLS_EDIT, null, rows, prev);
-						dataToolTab.undoSupport.postEdit(edit);
-						refreshUndoItems();
+						doDeleteCellsAction(rows);
 					}
 
 				});
@@ -656,7 +720,7 @@ public class DataToolTable extends DataTable {
 					text = ToolsRes.getString("DataToolTable.Popup.MenuItem.CopyCells"); //$NON-NLS-1$
 					copyCellsMenu = new JMenu(text);
 					popup.add(copyCellsMenu);
-					
+
 					copyCellsAsFormattedItem = new JMenuItem(ToolsRes.getString("DataTool.MenuItem.Formatted"));
 					copyCellsAsFormattedItem.setActionCommand(String.valueOf(col));
 					copyCellsAsFormattedItem.addActionListener(new ActionListener() {
@@ -697,7 +761,7 @@ public class DataToolTable extends DataTable {
 					});
 					copyCellsMenu.addSeparator();
 					copyCellsMenu.add(setDelimiterMenu);
-					
+
 					if (dataToolTab.isUserEditable() && !(data instanceof DataFunction)) {
 						// cut cells item
 						text = ToolsRes.getString("DataToolTable.Popup.MenuItem.CutCells"); //$NON-NLS-1$
@@ -744,11 +808,7 @@ public class DataToolTable extends DataTable {
 				insertRowItem.addActionListener(new ActionListener() {
 					@Override
 					public void actionPerformed(ActionEvent e) {
-						HashMap<String, double[]> prev = insertRows(rows, null);
-						// post edit: target is rows, value is map
-						TableEdit edit = new TableEdit(INSERT_ROWS_EDIT, null, rows, prev);
-						dataToolTab.undoSupport.postEdit(edit);
-						refreshUndoItems();
+						doInsertRow(rows);
 					}
 
 				});
@@ -769,24 +829,7 @@ public class DataToolTable extends DataTable {
 					pasteRowsItem.addActionListener(new ActionListener() {
 						@Override
 						public void actionPerformed(ActionEvent e) {
-							if ((rows.length != 1) && (pasteH != rows.length)) {
-								cantPasteRowsAction.actionPerformed(e);
-								return;
-							}
-							int[] pasteRows = new int[pasteH];
-							if (pasteH == rows.length) {
-								pasteRows = rows;
-							} else if (rows.length == 1) {
-								pasteRows[0] = rows[0];
-								for (int i = 1; i < pasteH; i++) {
-									pasteRows[i] = rows[0] + i;
-								}
-							}
-							insertRows(pasteRows, pasteValues);
-							// post edit: target is rows, value is map
-							TableEdit edit = new TableEdit(INSERT_ROWS_EDIT, null, pasteRows, pasteValues);
-							dataToolTab.undoSupport.postEdit(edit);
-							refreshUndoItems();
+							doPasteRow(rows, e);
 						}
 
 					});
@@ -800,9 +843,9 @@ public class DataToolTable extends DataTable {
 			copyRowsItem.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					//OSPLog.debug("copying table data from " + getName()); //$NON-NLS-1$
+					// OSPLog.debug("copying table data from " + getName()); //$NON-NLS-1$
 					OSPLog.finest("copying rows"); //$NON-NLS-1$
-					OSPRuntime.copy(dataToolTab.getSelectedTableData(false, VideoIO.getDelimiter()), null);  
+					OSPRuntime.copy(dataToolTab.getSelectedTableData(false, VideoIO.getDelimiter()), null);
 				}
 
 			});
@@ -816,11 +859,7 @@ public class DataToolTable extends DataTable {
 					public void actionPerformed(ActionEvent e) {
 						copyRowsItem.doClick();
 						int[] rows = getSelectedModelRows();
-						HashMap<String, double[]> removed = deleteRows(rows);
-						// post edit: target is rows, value is map
-						TableEdit edit = new TableEdit(DELETE_ROWS_EDIT, null, rows, removed);
-						dataToolTab.undoSupport.postEdit(edit);
-						refreshUndoItems();
+						doCutRowsAction(rows);
 					}
 
 				});
@@ -854,6 +893,68 @@ public class DataToolTable extends DataTable {
 			}
 		}
 		FontSizer.setFonts(popup, FontSizer.getLevel());
+	}
+
+	protected void doPasteRow(int[] rows, ActionEvent e) {
+		if ((rows.length != 1) && (pasteH != rows.length)) {
+			cantPasteRowsAction.actionPerformed(e);
+			return;
+		}
+		int[] pasteRows = new int[pasteH];
+		if (pasteH == rows.length) {
+			pasteRows = rows;
+		} else if (rows.length == 1) {
+			pasteRows[0] = rows[0];
+			for (int i = 1; i < pasteH; i++) {
+				pasteRows[i] = rows[0] + i;
+			}
+		}
+		insertRows(pasteRows, pasteValues);
+		// post edit: target is rows, value is map
+		TableEdit edit = new TableEdit(this, INSERT_ROWS_EDIT, null, pasteRows, pasteValues);
+		dataToolTab.undoSupport.postEdit(edit);
+		refreshUndoItems();
+	}
+
+	protected void doInsertRow(int[] rows) {
+		HashMap<String, double[]> prev = insertRows(rows, null);
+		// post edit: target is rows, value is map
+		TableEdit edit = new TableEdit(this, INSERT_ROWS_EDIT, null, rows, prev);
+		dataToolTab.undoSupport.postEdit(edit);
+		refreshUndoItems();
+	}
+
+	protected void doCutRowsAction(int[] rows) {
+		HashMap<String, double[]> removed = deleteRows(rows);
+		// post edit: target is rows, value is map
+		TableEdit edit = new TableEdit(this, DELETE_ROWS_EDIT, null, rows, removed);
+		dataToolTab.undoSupport.postEdit(edit);
+		refreshUndoItems();
+	}
+
+	protected void doDeleteCellsAction(int[] rows) {
+		Iterator<String> it = getSelectedColumnNames().iterator();
+		while (it.hasNext()) {
+			pasteValues.put(it.next(), null);
+		}
+		HashMap<String, double[]> prev = deleteCells(rows, pasteValues);
+		// post edit: target is rows, value is HashMap
+		TableEdit edit = new TableEdit(this, DELETE_CELLS_EDIT, null, rows, prev);
+		dataToolTab.undoSupport.postEdit(edit);
+		refreshUndoItems();
+	}
+
+	protected void doInsertCellsAction(int[] rows) {
+		HashMap<String, double[]> emptyRow = new HashMap<String, double[]>();
+		Iterator<String> it = getSelectedColumnNames().iterator();
+		while (it.hasNext()) {
+			emptyRow.put(it.next(), null);
+		}
+		insertCells(rows, emptyRow);
+		// post edit: target is rows, value is HashMap
+		TableEdit edit = new TableEdit(this, INSERT_CELLS_EDIT, null, rows, emptyRow);
+		dataToolTab.undoSupport.postEdit(edit);
+		refreshUndoItems();
 	}
 
 	protected void doHeaderMouseClicked(MouseEvent e) {
@@ -947,26 +1048,7 @@ public class DataToolTable extends DataTable {
 			renameColumnItem.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					if (data instanceof DataFunction) {
-						showDataBuilder();
-						return;
-					}
-					String prevName = data.getYColumnName();
-					String newName = dataManager.getUniqueYColumnName(DataToolTable.this, data, prevName);
-					if (newName == null) {
-						return;
-					}
-					// remove any characters after a closing brace
-					int n = newName.indexOf("}"); //$NON-NLS-1$
-					if (n == 0)
-						return;
-					if (n > -1) {
-						newName = newName.substring(0, n + 1);
-					}
-					renameColumn(prevName, newName);
-					// post edit: target is null, value is previous name
-					TableEdit edit = new TableEdit(RENAME_COLUMN_EDIT, newName, null, prevName);
-					dataToolTab.undoSupport.postEdit(edit);
+					doRenameColumnAction(data);
 				}
 
 			});
@@ -1006,8 +1088,7 @@ public class DataToolTable extends DataTable {
 			popup.add(cutColumnsItem);
 		}
 		// paste columns item
-		if ((dataToolTab != null) && (dataToolTab.dataTool != null)
-				&& dataToolTab.dataTool.hasPastableData()
+		if ((dataToolTab != null) && (dataToolTab.dataTool != null) && dataToolTab.dataTool.hasPastableData()
 				&& dataToolTab.dataTool.hasPastableColumns(dataToolTab)) {
 			text = ToolsRes.getString("DataToolTable.Popup.MenuItem.PasteColumns"); //$NON-NLS-1$
 			pasteColumnsItem = new JMenuItem(text);
@@ -1072,6 +1153,29 @@ public class DataToolTable extends DataTable {
 		FontSizer.setFonts(popup, FontSizer.getLevel());
 	}
 
+	protected void doRenameColumnAction(Dataset data) {
+		if (data instanceof DataFunction) {
+			showDataBuilder();
+			return;
+		}
+		String prevName = data.getYColumnName();
+		String newName = dataManager.getUniqueYColumnName(DataToolTable.this, data, prevName);
+		if (newName == null) {
+			return;
+		}
+		// remove any characters after a closing brace
+		int n = newName.indexOf("}"); //$NON-NLS-1$
+		if (n == 0)
+			return;
+		if (n > -1) {
+			newName = newName.substring(0, n + 1);
+		}
+		renameColumn(prevName, newName);
+		// post edit: target is null, value is previous name
+		TableEdit edit = new TableEdit(this, RENAME_COLUMN_EDIT, newName, null, prevName);
+		dataToolTab.undoSupport.postEdit(edit);
+	}
+
 	private void numberFormatAction() {
 		// get list of all column names
 		int colCount = getColumnCount();
@@ -1132,7 +1236,7 @@ public class DataToolTable extends DataTable {
 			if (ySource == null) {
 				return null;
 			}
-			working = new WorkingDataset(ySource);
+			working = new WorkingDataset(this, ySource);
 			if (ySource.getMarkerShape() == Dataset.NO_MARKER) {
 				ySource.setMarkerShape(Dataset.SQUARE);
 				working.setMarkersVisible(false);
@@ -1188,7 +1292,7 @@ public class DataToolTable extends DataTable {
 		setFormatPattern(colName, null);
 		refreshTable(DataTable.MODE_COLUMN);
 	}
-	
+
 	/**
 	 * Deletes the selected columns
 	 * 
@@ -1210,7 +1314,7 @@ public class DataToolTable extends DataTable {
 			// post edit: target is column, value is dataset
 			if (postEdit) {
 				Integer colInt = Integer.valueOf(cols[i]);
-				TableEdit edit = new TableEdit(DELETE_COLUMN_EDIT, name, colInt, deleted);
+				TableEdit edit = new TableEdit(this, DELETE_COLUMN_EDIT, name, colInt, deleted);
 				dataToolTab.undoSupport.postEdit(edit);
 			}
 		}
@@ -1239,7 +1343,7 @@ public class DataToolTable extends DataTable {
 		if (colName == null)
 			return null;
 		int index = dataManager.getDatasetIndex(colName);
-		String unshifted;	
+		String unshifted;
 		if (index >= 0 || (unshifted = unshiftName(colName)) != colName
 				&& (index = dataManager.getDatasetIndex(unshifted)) >= 0) {
 			return dataManager.getDataset(index);
@@ -1302,8 +1406,7 @@ public class DataToolTable extends DataTable {
 			yValues = new double[nsel];
 			BitSet bsNew = new BitSet();
 			bsNew.set(0, nsel);
-			for (int i = 0, row = bs.nextSetBit(0); row >= 0;
-					row = bs.nextSetBit(row + 1), i++) {
+			for (int i = 0, row = bs.nextSetBit(0); row >= 0; row = bs.nextSetBit(row + 1), i++) {
 				xValues[i] = (row >= x.length) ? Double.NaN : x[row];
 				yValues[i] = (row >= y.length) ? Double.NaN : y[row];
 				boolean ignore = Double.isNaN(xValues[i]);
@@ -1312,7 +1415,7 @@ public class DataToolTable extends DataTable {
 				} else {
 					workingData.setHighlighted(row, true);
 					if (Double.isNaN(yValues[i]))
-					bsNew.clear(i);
+						bsNew.clear(i);
 				}
 			}
 			bs = bsNew;
@@ -1425,7 +1528,7 @@ public class DataToolTable extends DataTable {
 			getWorkingData(data.getYColumnName());
 		}
 		// refresh table and set column order
-		
+
 		updateColumnModel();
 		// restore selected rows or select all rows if none selected
 		if (rows.cardinality() == 0) {
@@ -1445,6 +1548,7 @@ public class DataToolTable extends DataTable {
 		dataToolTab.tabChanged(true);
 		refreshUndoItems();
 	}
+
 	/**
 	 * Deletes a column.
 	 *
@@ -1974,6 +2078,7 @@ public class DataToolTable extends DataTable {
 	}
 
 	boolean clearing = false;
+
 	/**
 	 * Deselects all selected columns and rows. Overrides JTable method.
 	 */
@@ -2000,7 +2105,7 @@ public class DataToolTable extends DataTable {
 //		super.clearSelection();
 		repaint();
 		clearing = false;
-		
+
 	}
 
 	/**
@@ -2023,20 +2128,20 @@ public class DataToolTable extends DataTable {
 			updateColumnModel();
 			return;
 		}
-		
-		// DB: without this the table loses the column order	
+
+		// DB: without this the table loses the column order
 		// save model column order
-		//int[] modelColumns = getModelColumnOrder();
-				
+		// int[] modelColumns = getModelColumnOrder();
+
 		// save selected rows and columns
 		int[] rows = getSelectedModelRows();
 		ArrayList<String> cols = getSelectedColumnNames();
 		updateColumnModel();
-	// restore column order--but keep "tabChanged" unchanged
+		// restore column order--but keep "tabChanged" unchanged
 		boolean changed = dataToolTab.tabChanged;
-		
-		//setModelColumnOrder(modelColumns);
-		
+
+		// setModelColumnOrder(modelColumns);
+
 		dataToolTab.tabChanged(changed);
 		// re-sort to restore row order
 		sort(dataTableModel.getSortedColumn());
@@ -2120,7 +2225,7 @@ public class DataToolTable extends DataTable {
 			}
 		}
 	}
-	
+
 	@Override
 	public void setFont(Font font) {
 		super.setFont(font);
@@ -2164,22 +2269,23 @@ public class DataToolTable extends DataTable {
 		return editor;
 	}
 
-
 	/**
 	 * A header cell renderer that identifies sorted and selected columns.
 	 */
-	class HeaderRenderer implements TableCellRenderer {
+	static class HeaderRenderer implements TableCellRenderer {
 		TableCellRenderer renderer;
 		Font headerFont;
 		DrawingPanel panel = new DrawingPanel();
 		DrawableTextLine textLine = new DrawableTextLine("", 0, -6); //$NON-NLS-1$
+		private DataToolTable table;
 
 		/**
 		 * Constructor HeaderRenderer
 		 * 
 		 * @param renderer
 		 */
-		public HeaderRenderer(TableCellRenderer renderer) {
+		public HeaderRenderer(DataToolTable table, TableCellRenderer renderer) {
+			this.table = table;
 			this.renderer = renderer;
 			textLine.setJustification(TextLine.CENTER);
 			panel.addDrawable(textLine);
@@ -2197,18 +2303,19 @@ public class DataToolTable extends DataTable {
 			Component c = renderer.getTableCellRendererComponent(table, name, isSelected, hasFocus, row, col);
 			if (headerFont == null)
 				headerFont = c.getFont();
-			int labelCol = convertColumnIndexToView(0);
+			int labelCol = table.convertColumnIndexToView(0);
 			int xCol = (labelCol == 0) ? 1 : 0;
 			int yCol = (labelCol < 2) ? 2 : 1;
-			if (unselectedBG == null) {
-				unselectedBG = c.getBackground();
+			if (this.table.unselectedBG == null) {
+				this.table.unselectedBG = c.getBackground();
 			}
 			// backup color in case c has none
-			if (unselectedBG == null) {
-				unselectedBG = javax.swing.UIManager.getColor("Panel.background"); //$NON-NLS-1$
+			if (this.table.unselectedBG == null) {
+				this.table.unselectedBG = javax.swing.UIManager.getColor("Panel.background"); //$NON-NLS-1$
 			}
-			rowBG = dataToolTab.plot.getBackground();
-			Color bgColor = (col == xCol) ? DataToolTable.xAxisColor : (col == yCol) ? DataToolTable.yAxisColor : rowBG;
+			this.table.rowBG = this.table.dataToolTab.plot.getBackground();
+			Color bgColor = (col == xCol) ? DataToolTable.xAxisColor
+					: (col == yCol) ? DataToolTable.yAxisColor : this.table.rowBG;
 			if (!(c instanceof JComponent)) {
 				return c;
 			}
@@ -2216,7 +2323,7 @@ public class DataToolTable extends DataTable {
 
 			java.awt.Dimension dim = comp.getPreferredSize();
 			dim.height += 1;
-			dim.height = Math.max(getRowHeight() + 2, dim.height);
+			dim.height = Math.max(this.table.getRowHeight() + 2, dim.height);
 			panel.setPreferredSize(dim);
 			javax.swing.border.Border border = comp.getBorder();
 			if (border instanceof javax.swing.border.EmptyBorder) {
@@ -2226,16 +2333,17 @@ public class DataToolTable extends DataTable {
 
 			// determine font: italics if undeletable, bold if sorted column
 			Font font;
-			Dataset data = getDataset(realname);
-			if (!dataToolTab.isDeletable(data)) {
-				font = dataTableModel.getSortedColumn() != convertColumnIndexToModel(col)
+			Dataset data = this.table.getDataset(realname);
+			if (!this.table.dataToolTab.isDeletable(data)) {
+				font = this.table.dataTableModel.getSortedColumn() != this.table.convertColumnIndexToModel(col)
 						? headerFont.deriveFont(Font.PLAIN + Font.ITALIC)
 						: headerFont.deriveFont(Font.BOLD + Font.ITALIC);
 			} else {
-				font = dataTableModel.getSortedColumn() != convertColumnIndexToModel(col) ? headerFont.deriveFont(Font.PLAIN)
+				font = this.table.dataTableModel.getSortedColumn() != this.table.convertColumnIndexToModel(col)
+						? headerFont.deriveFont(Font.PLAIN)
 						: headerFont.deriveFont(Font.BOLD);
 			}
-			int[] cols = getSelectedColumns();
+			int[] cols = this.table.getSelectedColumns();
 			boolean selected = false;
 			for (int i = 0; i < cols.length; i++) {
 				if (cols[i] == col) {
@@ -2243,14 +2351,14 @@ public class DataToolTable extends DataTable {
 					break;
 				}
 			}
-			selected &= (convertColumnIndexToModel(col) > 0);
-			bgColor = selected ? selectedHeaderBG : bgColor;
+			selected &= (this.table.convertColumnIndexToModel(col) > 0);
+			bgColor = selected ? this.table.selectedHeaderBG : bgColor;
 
 			// special case: textline doesn't work on OSX
 			if (OSPRuntime.isMac) {
 				comp.setFont(font);
 				comp.setBackground(bgColor);
-				comp.setForeground(selected ? selectedHeaderFG : comp.getForeground());
+				comp.setForeground(selected ? this.table.selectedHeaderFG : comp.getForeground());
 				if (comp instanceof JLabel) {
 					((JLabel) comp).setHorizontalAlignment(SwingConstants.CENTER);
 				}
@@ -2259,7 +2367,7 @@ public class DataToolTable extends DataTable {
 
 			textLine.setText(name);
 			textLine.setFont(font);
-			textLine.setColor(selected ? selectedHeaderFG : comp.getForeground());
+			textLine.setColor(selected ? this.table.selectedHeaderFG : comp.getForeground());
 			textLine.setBackground(bgColor);
 			panel.setBackground(bgColor);
 			return panel;
@@ -2270,18 +2378,20 @@ public class DataToolTable extends DataTable {
 	/**
 	 * A dataset whose y values and display properties depend on a source dataset.
 	 */
-	class WorkingDataset extends HighlightableDataset {
+	static class WorkingDataset extends HighlightableDataset {
 		final private Dataset yData;
 		private Dataset xData;
 		boolean markersVisible;
 		int markerType;
+		private DataToolTable table;
 
 		/**
 		 * Constructor WorkingDataset
 		 * 
 		 * @param yDataset
 		 */
-		public WorkingDataset(Dataset yDataset) {
+		public WorkingDataset(DataToolTable table, Dataset yDataset) {
+			this.table = table;
 			yData = yDataset;
 			setColor(yData.getFillColor(), yData.getLineColor());
 			markerType = yData.getMarkerShape();
@@ -2297,9 +2407,9 @@ public class DataToolTable extends DataTable {
 		public boolean isUpToDate(Dataset xSource) {
 			return (xData != null && xSource.update == xData.update);
 		}
-		
+
 		protected boolean isWorkingYColumn() {
-			return getYColumnName().equals(dataToolTab.plot.yVar);
+			return getYColumnName().equals(table.dataToolTab.plot.yVar);
 		}
 
 		@Override
@@ -2429,7 +2539,7 @@ public class DataToolTable extends DataTable {
 // working length (dataset.index) in each case, and the
 // append(double[], double[], int) method will do an array
 // copy anyway. All it needs is to know the x, y, and minimum index
-			
+
 //      double[] x = xData.getYPoints();
 //      double[] y = yData.getYPoints();
 //      if(x.length!=y.length) {
@@ -2442,9 +2552,9 @@ public class DataToolTable extends DataTable {
 //      } else {
 //        append(x, y);
 //      }
-     
-      double[] x = xData.isShifted()? xData.getYPoints(): xData.getYPointsRaw();
-      double[] y = yData.isShifted()? yData.getYPoints(): yData.getYPointsRaw();
+
+			double[] x = xData.isShifted() ? xData.getYPoints() : xData.getYPointsRaw();
+			double[] y = yData.isShifted() ? yData.getYPoints() : yData.getYPointsRaw();
 			append(x, y, Math.min(xData.getIndex(), yData.getIndex()));
 			setXYColumnNames(xData.getYColumnName(), yData.getYColumnName());
 		}
@@ -2452,38 +2562,43 @@ public class DataToolTable extends DataTable {
 	}
 
 	/**
-	 * A class to render data cells.
+	 * A static class to render data cells.
 	 */
-	class DataCellRenderer implements TableCellRenderer {
+	static class DataCellRenderer implements TableCellRenderer {
+		DataToolTable table;
 		TableCellRenderer renderer;
 		boolean showFocus = false;
 		Color unlockedBG = Color.WHITE, lockedBG = new Color(255, 220, 0, 30);
 		private final float[] hsb = new float[3];
-		
+
+		protected DataCellRenderer(DataToolTable table) {
+			this.table = table;
+		}
+
 		@Override
-		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus,
-				int row, int col) {
-			int modelCol = convertColumnIndexToModel(col);
+		public Component getTableCellRendererComponent(JTable jtable, Object value, boolean isSelected,
+				boolean hasFocus, int row, int col) {
+			int modelCol = table.convertColumnIndexToModel(col);
 			if ((hasFocus || isSelected) && modelCol > 0) {
-				focusRow = row;
-				focusCol = col;
+				table.focusRow = row;
+				table.focusCol = col;
 			}
-			if (selectedBG == null) {
-				Component c = renderer.getTableCellRendererComponent(table, value, true, false, row, col);
-				selectedBG = c.getBackground();
-				selectedFG = c.getForeground();
-				selectedHeaderFG = selectedFG.darker();
-				Color.RGBtoHSB(selectedBG.getRed(), selectedBG.getGreen(), selectedBG.getBlue(), hsb);
+			if (table.selectedBG == null) {
+				Component c = renderer.getTableCellRendererComponent(jtable, value, true, false, row, col);
+				table.selectedBG = c.getBackground();
+				table.selectedFG = c.getForeground();
+				table.selectedHeaderFG = table.selectedFG.darker();
+				Color.RGBtoHSB(table.selectedBG.getRed(), table.selectedBG.getGreen(), table.selectedBG.getBlue(), hsb);
 				int darker = Color.HSBtoRGB(hsb[0], hsb[1], hsb[2] * 0.85f);
-				selectedHeaderBG = new Color(darker);
+				table.selectedHeaderBG = new Color(darker);
 			}
 			if (!showFocus) {
-				hasFocus = ((col == mouseCol) && (row == mouseRow));
+				hasFocus = ((col == table.mouseCol) && (row == table.mouseRow));
 			}
-			Component c = renderer.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
-			Dataset data = dataManager.getDataset(modelCol - 1);
+			Component c = renderer.getTableCellRendererComponent(jtable, value, isSelected, hasFocus, row, col);
+			Dataset data = table.dataManager.getDataset(modelCol - 1);
 			if (!isSelected) {
-				c.setBackground(dataToolTab.isDeletable(data) ? unlockedBG : lockedBG);
+				c.setBackground(table.dataToolTab.isDeletable(data) ? unlockedBG : lockedBG);
 			}
 
 			return c;
@@ -2492,27 +2607,32 @@ public class DataToolTable extends DataTable {
 	}
 
 	/**
-	 * A class to render labels such as row number. Also used by DataToolPropsTable
-	 * and DataToolStatsTable.
+	 * A static class to render labels such as row number. Also used by
+	 * DataToolPropsTable and DataToolStatsTable.
 	 */
-	class LabelRenderer extends JLabel implements TableCellRenderer {
+	static class LabelRenderer extends JLabel implements TableCellRenderer {
+		private DataToolTable table;
+
 		/**
 		 * Constructor LabelRenderer
+		 * 
+		 * @param dataToolTable
 		 */
-		public LabelRenderer() {
+		public LabelRenderer(DataToolTable table) {
+			this.table = table;
 			setOpaque(true); // make background visible.
 			setHorizontalAlignment(SwingConstants.RIGHT);
 		}
 
 		@Override
-		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus,
-				int row, int col) {
+		public Component getTableCellRendererComponent(JTable jtable, Object value, boolean isSelected,
+				boolean hasFocus, int row, int col) {
 			setText((value == null) ? null : value.toString());
 			setEnabled(true);
 			boolean selected = false;
-			if (table == DataToolTable.this) {
-				setEnabled((row < getRowCount() - 1) || !isEmptyRow(row));
-				int[] rows = getSelectedRows();
+			if (jtable == table) {
+				setEnabled((row < table.getRowCount() - 1) || !table.isEmptyRow(row));
+				int[] rows = table.getSelectedRows();
 				for (int i = 0; i < rows.length; i++) {
 					if (rows[i] == row) {
 						selected = true;
@@ -2522,113 +2642,9 @@ public class DataToolTable extends DataTable {
 			}
 //      setForeground(selected ? selectedFG : Color.black);
 //      setBackground(selected ? selectedBG : unselectedBG);
-			setForeground(selected ? selectedHeaderFG : Color.black);
-			setBackground(selected ? selectedHeaderBG : unselectedBG);
+			setForeground(selected ? table.selectedHeaderFG : Color.black);
+			setBackground(selected ? table.selectedHeaderBG : table.unselectedBG);
 			return this;
-		}
-
-	}
-
-	/**
-	 * A table model for this table.
-	 */
-	protected class DataToolTableModel extends DataTable.OSPDataTableModel {
-		DataToolTab tab;
-
-		DataToolTableModel() {
-		//	haveColumnClasses = false;
-		}
-//
-//		@Override
-//		protected int getModelRow(int row) {
-//			return super.getModelRow(row);
-//		}
-		
-		@Override
-		public synchronized int getColumnCount() {
-			return (columnCount >= 0 ? columnCount
-					: (columnCount = 1 + dataManager.getColumnCount()));
-		}
-		
-		@Override
-		public Class<?> getColumnClass(int col) {
-			return (col == 0 ? Integer.class : Double.class);
-		}
-
-		/**
-		 * @param row    - an actual table row, zero-based
-		 * @param column - a logical column, zero-based, always the same number for a
-		 *               column no matter how the columns are sorted.
-		 */
-		@Override
-		public Object getValueAt(int row, int column) {
-			return (column >= getColumnCount() ? null 
-					: column == 0 ? Integer.valueOf(getModelRow(row))
-							: super.getValueAt(row,  column));
-		}
-		
-		@Override
-		public String getColumnName(int col) {
-			if (col >= getColumnCount()) {
-				return "unknown";
-			}
-			if (col == 0) {
-				return rowName;
-			}
-			String name = tab.dataManager.getColumnName(col - 1);
-			if (tab.originShiftEnabled && tab.plot != null) {
-				name = name + DataTable.SHIFTED;
-			}
-			return name;
-		}
-
-//    @Override
-//    public Object getValueAt(int row, int col) {
-//    	if (tab.offsetOriginVisible && col>0) {
-//		    double val = (Double)super.getValueAt(row, col);		    	
-// 		    DataColumn dataCol = (DataColumn)getDataset(getColumnName(col));
-//    		if (dataCol!=null) {
-//    			val -= dataCol.getShift();
-//    		}
-//    		return val;
-//    	}
-//    	return super.getValueAt(row, col);
-//    }
-//
-		@Override
-		public void setValueAt(Object value, int row, int col) {
-			if (value == null) {
-				return;
-			}
-			Dataset data = dataManager.getDataset(col - 1);
-			double[] y = data.getYPoints();
-			double val = Double.NaN;
-			if (value != "") {
-				// BH 2022.12.03 no need to parse value and throw exception if ""
-				try {
-					val = Double.parseDouble(value.toString());
-					if (y[row] == val) {
-						return; // no change
-					}
-				} catch (NumberFormatException e) {
-				}
-			}
-			if (Double.isNaN(val) && Double.isNaN(y[row])) {
-				return; // no change
-			}
-			String name = data.getYColumnName();
-			int[] rows = new int[] { row };
-			HashMap<String, double[]> map = new HashMap<String, double[]>();
-			map.put(name, new double[] { val });
-			HashMap<String, double[]> old = replaceCells(rows, map);
-			// post edit: target is rows, value is HashMap[] {undo, redo}
-			TableEdit edit = new TableEdit(REPLACE_CELLS_EDIT, name, rows, new HashMap[] { old, map });
-			tab.undoSupport.postEdit(edit);
-		}
-
-		@Override
-		public boolean isElementEditable(int row, int col) {
-			return (col > 0 && tab.isUserEditable());
 		}
 
 	}
@@ -2636,18 +2652,19 @@ public class DataToolTable extends DataTable {
 	/**
 	 * A cell editor for this table.
 	 */
-	class DataEditor extends AbstractCellEditor implements TableCellEditor {
+	static class DataEditor extends AbstractCellEditor implements TableCellEditor {
 		JTextField field = new JTextField();
 		int column;
 		boolean isFunction;
+		private DataToolTable table;
 
-		// Constructor.
-		DataEditor() {
+		DataEditor(DataToolTable table) {
+			this.table = table;
 			field.setHorizontalAlignment(SwingConstants.RIGHT);
 			field.setBorder(BorderFactory.createEmptyBorder(0, 1, 1, 0));
 			field.setSelectionColor(new Color(204, 255, 255));
-	        field.setCaretColor(Color.red);
-	        field.addKeyListener(new KeyAdapter() {
+			field.setCaretColor(Color.red);
+			field.addKeyListener(new KeyAdapter() {
 				@Override
 				public void keyPressed(final KeyEvent e) {
 					if (e.getKeyCode() == KeyEvent.VK_ENTER) {
@@ -2657,8 +2674,8 @@ public class DataToolTable extends DataTable {
 				}
 
 			});
-			field.addActionListener((e)->{
-				SwingUtilities.invokeLater(()-> {
+			field.addActionListener((e) -> {
+				SwingUtilities.invokeLater(() -> {
 					// JavaScript must do this after one clock tick
 					// because the field may not be filled at this point
 					editAction(e, true);
@@ -2685,7 +2702,7 @@ public class DataToolTable extends DataTable {
 					// right-click: pass e to the table mouse listener
 					if (OSPRuntime.isPopupTrigger(e)) {
 						stopCellEditing();
-						tableMouseListener.mousePressed(e);
+						table.tableMouseListener.mousePressed(e);
 					}
 				}
 
@@ -2694,44 +2711,45 @@ public class DataToolTable extends DataTable {
 
 		protected void editAction(EventObject e, boolean isEnd) {
 
-			int row = (isEnd ? getModelRow(focusRow) + 1 : focusRow);
+			int row = (isEnd ? table.getModelRow(table.focusRow) + 1 : table.focusRow);
 			if (isEnd) {
 				stopCellEditing();
 				// add empty row if needed
-				if (row == getRowCount()) {
-					insertRows(new int[] { row }, null);
+				if (row == table.getRowCount()) {
+					table.insertRows(new int[] { row }, null);
 				}
-				row = getViewRow(row);
-				changeSelection(row, column, false, false);
+				row = table.getViewRow(row);
+				table.changeSelection(row, column, false, false);
 			}
 			int r = row;
 			SwingUtilities.invokeLater(() -> {
-				editCellAt(r, column, e);
+				table.editCellAt(r, column, e);
 				field.requestFocus();
 			});
 		}
 
 		void setColumn(int col) {
 			column = col;
-			int modelCol = convertColumnIndexToModel(col);
-			Dataset data = dataManager.getDataset(modelCol - 1);
+			int modelCol = table.convertColumnIndexToModel(col);
+			Dataset data = table.dataManager.getDataset(modelCol - 1);
 			isFunction = (data instanceof DataFunction);
 		}
 
 		// Gets the component to be displayed while editing.
 		@Override
-		public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row, int col) {
+		public Component getTableCellEditorComponent(JTable jtable, Object value, boolean isSelected, int row,
+				int col) {
 			// if editing a function, simply show function builder
 			if (isFunction) {
-				showDataBuilder();
+				table.showDataBuilder();
 				return null;
 			}
-			focusRow = row;
-			focusCol = col;
-			if (value instanceof Double && Double.isNaN(((Double)value).doubleValue()))
+			table.focusRow = row;
+			table.focusCol = col;
+			if (value instanceof Double && Double.isNaN(((Double) value).doubleValue()))
 				value = null;
 			field.setText((value == null) ? "" : String.valueOf(value)); //$NON-NLS-1$
-			field.setFont(DataToolTable.this.getFont());
+			field.setFont(table.getFont());
 			return field;
 		}
 
@@ -2753,7 +2771,7 @@ public class DataToolTable extends DataTable {
 		// Called when editing is completed.
 		@Override
 		public Object getCellEditorValue() {
-			DataToolTable.this.requestFocusInWindow();
+			table.requestFocusInWindow();
 			field.setBackground(Color.white);
 			return field.getText();
 		}
@@ -2761,31 +2779,33 @@ public class DataToolTable extends DataTable {
 	}
 
 	/**
-	 * A class to undo/redo datatable edits.
+	 * A static class to undo/redo datatable edits.
 	 */
-	protected class TableEdit extends AbstractUndoableEdit {
+	protected static class TableEdit extends AbstractUndoableEdit {
 		Object target, value;
 		int editType;
 		String columnName;
 		HashMap<String, double[]> map;
+		private DataToolTable table;
 
 		/**
 		 * Contructor.
 		 *
 		 * @param type    may be RENAME_COLUMN_EDIT, DELETE_COLUMN_EDIT, ADD_CELLS_EDIT,
-		 *                DELETE_CELLS_EDIT, ADD_ROWS_EDIT, DELETE_ROWS_EDIT, VALUE_EDIT,
-		 *                DELIMITED_TEXT_EDIT
+		 *                DELETE_CELLS_EDIT, ADD_ROWS_EDIT, DELETE_ROWS_EDIT,
+		 *                VALUE_EDIT, DELIMITED_TEXT_EDIT
 		 * @param colName the column name
 		 * @param target  the target rows or column, or previous delimited data
 		 * @param value   the value
 		 */
-		public TableEdit(int type, String colName, Object target, Object value) {
+		public TableEdit(DataToolTable table, int type, String colName, Object target, Object value) {
+			this.table = table;
 			editType = type;
 			columnName = colName;
 			this.target = target;
 			this.value = value;
 //			String name = (colName == null) ? null : ": column \"" + colName + "\""; //$NON-NLS-1$ //$NON-NLS-2$
-			//OSPLog.finer(editTypes[type] + name);
+			// OSPLog.finer(editTypes[type] + name);
 		}
 
 		// undoes the change
@@ -2793,12 +2813,12 @@ public class DataToolTable extends DataTable {
 		@SuppressWarnings("unchecked")
 		public void undo() throws CannotUndoException {
 			super.undo();
-			//OSPLog.finer("undoing " + editTypes[editType]); //$NON-NLS-1$
+			// OSPLog.finer("undoing " + editTypes[editType]); //$NON-NLS-1$
 			switch (editType) {
 			case DELIMITED_TEXT_EDIT: {
 				// target is old data, value is new data
 				try {
-					dataToolTab.setDelimitedData(target.toString(), null);
+					table.dataToolTab.setDelimitedData(target.toString(), null);
 				} catch (Exception e) {
 				}
 				break;
@@ -2806,46 +2826,46 @@ public class DataToolTable extends DataTable {
 			case RENAME_COLUMN_EDIT: {
 				// columnName is new name, value is undo name
 				// String newName = value.toString();
-				renameColumn(columnName, value.toString());
+				table.renameColumn(columnName, value.toString());
 				break;
 			}
 			case INSERT_COLUMN_EDIT: {
 				// target is column, value is dataset
-				deleteColumn(columnName);
+				table.deleteColumn(columnName);
 				break;
 			}
 			case DELETE_COLUMN_EDIT: {
 				// target is column, value is dataset
 				Dataset data = (Dataset) value;
 				int col = ((Integer) target).intValue();
-				insertColumn(data, col);
+				table.insertColumn(data, col);
 				break;
 			}
 			case INSERT_CELLS_EDIT: {
 				// target is rows, value is HashMap
 				int[] rows = (int[]) target;
 				HashMap<String, double[]> values = (HashMap<String, double[]>) value;
-				deleteCells(rows, values);
+				table.deleteCells(rows, values);
 				break;
 			}
 			case DELETE_CELLS_EDIT: {
 				// target is rows, value is HashMap
 				int[] rows = (int[]) target;
 				HashMap<String, double[]> values = (HashMap<String, double[]>) value;
-				insertCells(rows, values);
+				table.insertCells(rows, values);
 				break;
 			}
 			case INSERT_ROWS_EDIT: {
 				// target is rows, value is HashMap
 				int[] rows = (int[]) target;
-				deleteRows(rows);
+				table.deleteRows(rows);
 				break;
 			}
 			case DELETE_ROWS_EDIT: {
 				// target is rows, value is HashMap
 				int[] rows = (int[]) target;
 				HashMap<String, double[]> values = (HashMap<String, double[]>) value;
-				insertRows(rows, values);
+				table.insertRows(rows, values);
 				break;
 			}
 			case REPLACE_CELLS_EDIT: {
@@ -2853,12 +2873,12 @@ public class DataToolTable extends DataTable {
 				int[] rows = (int[]) target;
 				@SuppressWarnings("rawtypes")
 				HashMap[] values = (HashMap[]) value;
-				replaceCells(rows, values[0]);
+				table.replaceCells(rows, values[0]);
 				break;
-			}			
 			}
-			if (trimEmptyRows(0))
-				refreshTable(DataTable.MODE_CELLS);
+			}
+			if (table.trimEmptyRows(0))
+				table.refreshTable(DataTable.MODE_CELLS);
 		}
 
 		// redoes the change
@@ -2866,58 +2886,58 @@ public class DataToolTable extends DataTable {
 		@SuppressWarnings("unchecked")
 		public void redo() throws CannotUndoException {
 			super.redo();
-			//OSPLog.finer("redoing " + editTypes[editType]); //$NON-NLS-1$
+			// OSPLog.finer("redoing " + editTypes[editType]); //$NON-NLS-1$
 			switch (editType) {
 			case DELIMITED_TEXT_EDIT: {
 				// target is undo data, value is redo data
 				try {
-					dataToolTab.setDelimitedData(value.toString(), null);
+					table.dataToolTab.setDelimitedData(value.toString(), null);
 				} catch (Exception e) {
 				}
 				break;
 			}
 			case RENAME_COLUMN_EDIT: {
 				// columnName is new name, value is undo name
-				renameColumn(value.toString(), columnName);
+				table.renameColumn(value.toString(), columnName);
 				break;
 			}
 			case INSERT_COLUMN_EDIT: {
 				// target is column, value is dataset
 				Dataset data = (Dataset) value;
 				int col = ((Integer) target).intValue();
-				insertColumn(data, col);
+				table.insertColumn(data, col);
 				break;
 			}
 			case DELETE_COLUMN_EDIT: {
 				// target is column, value is dataset
-				deleteColumn(columnName);
+				table.deleteColumn(columnName);
 				break;
 			}
 			case INSERT_CELLS_EDIT: {
 				// target is rows, value is HashMap
 				int[] rows = (int[]) target;
 				HashMap<String, double[]> values = (HashMap<String, double[]>) value;
-				insertCells(rows, values);
+				table.insertCells(rows, values);
 				break;
 			}
 			case DELETE_CELLS_EDIT: {
 				// target is rows, value is HashMap
 				int[] rows = (int[]) target;
 				HashMap<String, double[]> values = (HashMap<String, double[]>) value;
-				deleteCells(rows, values);
+				table.deleteCells(rows, values);
 				break;
 			}
 			case INSERT_ROWS_EDIT: {
 				// target is rows, value is HashMap
 				int[] rows = (int[]) target;
 				HashMap<String, double[]> values = (HashMap<String, double[]>) value;
-				insertRows(rows, values);
+				table.insertRows(rows, values);
 				break;
 			}
 			case DELETE_ROWS_EDIT: {
 				// target is rows, value is HashMap
 				int[] rows = (int[]) target;
-				deleteRows(rows);
+				table.deleteRows(rows);
 				break;
 			}
 			case REPLACE_CELLS_EDIT: {
@@ -2925,12 +2945,12 @@ public class DataToolTable extends DataTable {
 				int[] rows = (int[]) target;
 				@SuppressWarnings("rawtypes")
 				HashMap[] values = (HashMap[]) value;
-				replaceCells(rows, values[1]);
+				table.replaceCells(rows, values[1]);
 				break;
 			}
 			}
-			if (trimEmptyRows(0))
-				refreshTable(DataTable.MODE_CELLS);
+			if (table.trimEmptyRows(0))
+				table.refreshTable(DataTable.MODE_CELLS);
 		}
 
 		// returns the presentation name
@@ -2950,6 +2970,33 @@ public class DataToolTable extends DataTable {
 				return;
 			}
 		}
+	}
+
+	public void doSetValueAt(DataToolTab tab, Object value, int row, int col) {
+		Dataset data = dataManager.getDataset(col - 1);
+		double[] y = data.getYPoints();
+		double val = Double.NaN;
+		if (value != "") {
+			// BH 2022.12.03 no need to parse value and throw exception if ""
+			try {
+				val = Double.parseDouble(value.toString());
+				if (y[row] == val) {
+					return; // no change
+				}
+			} catch (NumberFormatException e) {
+			}
+		}
+		if (Double.isNaN(val) && Double.isNaN(y[row])) {
+			return; // no change
+		}
+		String name = data.getYColumnName();
+		int[] rows = new int[] { row };
+		HashMap<String, double[]> map = new HashMap<String, double[]>();
+		map.put(name, new double[] { val });
+		HashMap<String, double[]> old = replaceCells(rows, map);
+		// post edit: target is rows, value is HashMap[] {undo, redo}
+		TableEdit edit = new TableEdit(this, REPLACE_CELLS_EDIT, name, rows, new HashMap[] { old, map });
+		tab.undoSupport.postEdit(edit);
 	}
 }
 

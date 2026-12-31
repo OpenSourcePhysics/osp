@@ -73,7 +73,6 @@ import javax.swing.JToolBar;
 import javax.swing.ListSelectionModel;
 import javax.swing.LookAndFeel;
 import javax.swing.ScrollPaneConstants;
-import javax.swing.SpinnerModel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -207,9 +206,6 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	protected JobManager jobManager = new JobManager(this);
 	protected JLabel statusLabel, editableLabel;
 	protected DataToolAxes plotAxes;
-	protected boolean positionVisible = false;
-	protected boolean slopeVisible = false;
-	protected boolean areaVisible = false;
 	protected boolean originShiftEnabled = false, originShiftJustEnabled = false;
 	protected boolean measureFit = false;
 	protected JPopupMenu varPopup;
@@ -226,13 +222,11 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	protected JLabel shiftXLabel, shiftYLabel, selectedXLabel, selectedYLabel;
 	protected int selectedDataIndex = -1;
 	protected boolean toggleMeasurement, freezeMeasurement;
-	private int mouseState = STATE_INACTIVE;
 	private BitSet rowsInside = new BitSet(); // points inside selectionBox
 	private BitSet recent = new BitSet(); // points recently added or removed
 	private boolean selectionChanged, readyToFindHits, selectionBoxChanged;
-	private Interactive mouseDrawable;
-	private Timer timerToFindHits;
 	private boolean fitterWasVisible;
+	private Timer timerToFindHits;
 
 	/**
 	 * Constructs a DataToolTab for the specified Data.
@@ -473,7 +467,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 						dataTable.pasteValues.put(indepVarName, valuesToInsert);
 						HashMap<String, double[]> prevState = dataTable.insertRows(rowsToInsert, dataTable.pasteValues);
 						// post edit: target is rows, value is map
-						TableEdit edit = dataTable.new TableEdit(DataToolTable.INSERT_ROWS_EDIT, null, rowsToInsert,
+						TableEdit edit = new TableEdit(dataTable, DataToolTable.INSERT_ROWS_EDIT, null, rowsToInsert,
 								prevState);
 						undoSupport.postEdit(edit);
 						// rearrange non-duplicate columns
@@ -527,7 +521,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				if (postEdit) {
 					int col = dataTable.getColumnCount() - 1;
 					// post edit: target is column, value is data column
-					TableEdit edit = dataTable.new TableEdit(DataToolTable.INSERT_COLUMN_EDIT, next.getYColumnName(),
+					TableEdit edit = new TableEdit(dataTable, DataToolTable.INSERT_COLUMN_EDIT, next.getYColumnName(),
 							Integer.valueOf(col), next);
 					undoSupport.postEdit(edit);
 				}
@@ -1103,11 +1097,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			columns = new int[dataTable.getColumnCount() - 1];
 			for (int i = 0; i < columns.length; i++)
 				columns[i] = i + 1;
-//			return buf.toString();
 		}
-//		if ((dataTable.getColumnCount() == 1) || (dataTable.getRowCount() == 0)) {
-//			return buf.toString();
-//		}
 		dataTable.clearSelectionIfEmptyEndRow();
 		// get selected rows and columns
 		int[] rows = dataTable.getSelectedRows();
@@ -1278,23 +1268,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		showFitterAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				splitPanes[1].setEnabled(true);
-				getCurveFitter().setFontLevel(FontSizer.getLevel());
-				splitPanes[1].setBottomComponent(curveFitter);
-				splitPanes[1].setDividerSize(splitPanes[0].getDividerSize());
-				splitPanes[1].setDividerLocation(-1);
-				if (curveFitter.getDrawer() != null)
-					plot.addDrawable(curveFitter.getDrawer());
-//				curveFitter.setActiveAndFit(true);
-				if (e != null) {
-					curveFitter.setSelectedItem(e.getActionCommand());
-					refreshPlot();
-				}
-				curveFitter.splitPane.setDividerLocation(curveFitter.splitPane.getMaximumDividerLocation());
-				if (!fitterWasVisible) {
-					fitterWasVisible = true;
-					curveFitter.setAutofit(true);
-				}
+				doShowFitterAction(e);
 			}
 
 		};
@@ -1302,14 +1276,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		hideFitterAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				// remove curveFitter
-				splitPanes[1].remove(curveFitter);
-				splitPanes[1].setDividerSize(splitPanes[2].getDividerSize());
-				splitPanes[1].setDividerLocation(1.0);
-				plot.removeDrawables(FunctionDrawer.class);
-				if (e != null) {
-					refreshPlot();
-				}
+				doHideFitterAction(e);
 			}
 
 		};
@@ -1321,24 +1288,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		fourierCheckbox.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				if (fourierPanel == null && dataTool != null) {
-					// create fourier panel
-					fourierPanel = new FourierPanel();
-					fourierDialog = new JDialog(dataTool, false) {
-						@Override
-						public void setVisible(boolean vis) {
-							super.setVisible(vis);
-							fourierCheckbox.setSelected(vis);
-						}
-					};
-					fourierDialog.setContentPane(fourierPanel);
-					Dimension dim = new Dimension(640, 400);
-					fourierDialog.setSize(dim);
-					fourierPanel.splitPane.setDividerLocation(dim.width / 2);
-					fourierPanel.refreshFourierData(dataTable.getSelectedData(), DataToolTab.this.getName());
-					fourierDialog.setLocationRelativeTo(dataTool);
-				}
-				fourierDialog.setVisible(fourierCheckbox.isSelected());
+				doFourierAction();
 			}
 
 		});
@@ -1347,66 +1297,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		originShiftCheckbox.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				boolean previouslyEnabled = originShiftEnabled;
-				originShiftEnabled = originShiftCheckbox.isSelected();
-				originShiftJustEnabled = originShiftEnabled && !previouslyEnabled;
-				double shiftX = 0;
-				// set all columns except row column to shifted
-				for (int i = 1; i < dataTable.getColumnCount(); i++) {
-					String colName = dataTable.getColumnName(i);
-					Dataset data = dataTable.getDataset(colName);
-					if (data != null && data instanceof DataColumn) {
-						DataColumn dataCol = (DataColumn) data;
-						dataCol.setShifted(originShiftEnabled);
-						if (i == 1) {
-							shiftX = dataCol.getShift();
-						}
-					}
-				}
-				if (originShiftEnabled) {
-					toolbar.add(shiftXLabel, 2);
-					toolbar.add(shiftXSpinner, 3);
-					toolbar.add(shiftYLabel, 4);
-					toolbar.add(shiftYSpinner, 5);
-					if (!previouslyEnabled) {
-						// shift area limits
-						if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
-							plot.areaLimits[0].refreshX();
-							plot.areaLimits[1].refreshX();
-						} else {
-							plot.areaLimits[0].setX(plot.areaLimits[0].getX() + shiftX);
-							plot.areaLimits[1].setX(plot.areaLimits[1].getX() + shiftX);
-						}
-					}
-					((CrawlerSpinnerModel) shiftXSpinner.getModel()).refreshDelta();
-					((CrawlerSpinnerModel) shiftYSpinner.getModel()).refreshDelta();
-				} else {
-					toolbar.remove(shiftXLabel);
-					toolbar.remove(shiftXSpinner);
-					toolbar.remove(shiftYLabel);
-					toolbar.remove(shiftYSpinner);
-					toolbar.remove(selectedXLabel);
-					toolbar.remove(selectedXField);
-					toolbar.remove(selectedYLabel);
-					toolbar.remove(selectedYField);
-					if (previouslyEnabled) {
-						// shift area limits
-						if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
-							plot.areaLimits[0].refreshX();
-							plot.areaLimits[1].refreshX();
-						} else {
-							plot.areaLimits[0].setX(plot.areaLimits[0].getX() - shiftX);
-							plot.areaLimits[1].setX(plot.areaLimits[1].getX() - shiftX);
-						}
-
-					}
-				}
-				toolbar.validate();
-				refreshAll(DataTable.MODE_VALUES);
-				prevShiftX = -shiftXField.getValue();
-				prevShiftY = -shiftYField.getValue();
-				originShiftJustEnabled = false;
-				refreshGUI();
+				doOriginShiftAction();
 			}
 		});
 		measureFitCheckbox = new JCheckBoxMenuItem();
@@ -1414,12 +1305,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		measureFitCheckbox.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				measureFit = measureFitCheckbox.isSelected();
-				if (areaVisible) {
-					plot.refreshArea();
-				}
-				plot.refreshMeasurements();
-				plot.repaint();
+				doMeasureFitAction();
 			}
 		});
 		// create newColumnButton button
@@ -1427,35 +1313,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		newColumnButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(final ActionEvent e) {
-				DataColumn column = createDataColumn();
-				String newName = dataManager.getUniqueYColumnName(DataToolTab.this, column, ToolsRes.getString("DataToolTab.NewColumn.Name"));
-				if (newName == null) {
-					return;
-				}
-				if (newName.equals("")) { //$NON-NLS-1$
-					String colName = ToolsRes.getString("DataToolTab.NewColumn.Name"); //$NON-NLS-1$
-					newName = dataManager.uniquifyColumnName(column, colName);
-				}
-				column.setXYColumnNames("row", newName); //$NON-NLS-1$
-				ArrayList<DataColumn> loadedColumns = loadData(column, false);
-				if (!loadedColumns.isEmpty()) {
-					for (DataColumn next : loadedColumns) {
-						next.deletable = true;
-					}
-				}
-				// post edit: target is column, value is dataset
-				TableEdit edit = dataTable.new TableEdit(DataToolTable.INSERT_COLUMN_EDIT, newName,
-						Integer.valueOf(dataTable.getColumnCount() - 1), column);
-				undoSupport.postEdit(edit);
-				dataTable.refreshUndoItems();
-				SwingUtilities.invokeLater(() -> {
-					int col = dataTable.getColumnCount() - 1;
-					dataTable.changeSelection(0, col, false, false);
-					dataTable.editCellAt(0, col, e);
-					SwingUtilities.invokeLater(() -> {
-						dataTable.editor.field.requestFocus();
-					});
-				});
+				doNewColumnAction(e);
 			}
 
 		});
@@ -1527,11 +1385,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		valueCheckbox.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				freezeMeasurement = false;
-				positionVisible = valueCheckbox.isSelected();
-				plot.setMessage(plot.createMessage());
-				refreshStatusBar(null);
-				refreshFitDrawer();
+				doValueCheckAction();
 			}
 
 		});
@@ -1542,11 +1396,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		slopeCheckbox.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				freezeMeasurement = false;
-				slopeVisible = slopeCheckbox.isSelected();
-				plot.setMessage(plot.createMessage());
-				refreshStatusBar(null);
-				refreshFitDrawer();
+				doSlopeCheckAction();
 			}
 		});
 		// create areaCheckbox
@@ -1566,19 +1416,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		measureButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				// build a popup menu with measure items
-				JPopupMenu popup = new JPopupMenu();
-				popup.add(valueCheckbox);
-				popup.add(slopeCheckbox);
-				popup.add(areaCheckbox);
-				popup.addSeparator();
-				popup.add(originShiftCheckbox);
-				if (isFitterVisible()) {
-					popup.addSeparator();
-					popup.add(measureFitCheckbox);
-				}
-				FontSizer.setFonts(popup, FontSizer.getLevel());
-				popup.show(measureButton, 0, measureButton.getHeight());
+				doMeasureButtonAction();
 			}
 		});
 		// create analyzeButton
@@ -1586,27 +1424,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		analyzeButton.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				// build a popup menu with analyze items
-				JPopupMenu popup = new JPopupMenu();
-				fitMenu.removeAll();
-				String[] fitNames = getCurveFitter().getFitNames();
-				for (int i = 0; i < fitNames.length; i++) {
-					JMenuItem item = new JMenuItem(FitBuilder.localize(fitNames[i]));
-					item.setActionCommand(fitNames[i]);
-					item.addActionListener(showFitterAction);
-					fitMenu.add(item);
-				}
-				popup.add(fitMenu);
-				if (isFitterVisible()) {
-					JMenuItem item = new JMenuItem(ToolsRes.getString("DataToolTab.MenuItem.CloseFitter.Text"));
-					item.addActionListener(hideFitterAction);
-					popup.add(item);
-				}
-				popup.addSeparator();
-				popup.add(statsCheckbox);
-				popup.add(fourierCheckbox);
-				FontSizer.setFonts(popup, FontSizer.getLevel());
-				popup.show(analyzeButton, 0, analyzeButton.getHeight());
+				doAnalysisAction();
 			}
 		});
 
@@ -1615,35 +1433,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				// lay out the table bar split panes
-				boolean statsVis = statsCheckbox.isSelected();
-				boolean propsVis = propsCheckbox.isSelected();
-				if (statsVis) {
-					statsTable.refreshStatistics();
-				}
-				refreshStatusBar(null);
-				int statsHeight = statsTable.getPreferredSize().height;
-				int propsHeight = propsTable.getPreferredSize().height;
-				LookAndFeel currentLF = UIManager.getLookAndFeel();
-				int h = (currentLF.getClass().getName().indexOf("Nimbus") > -1) //$NON-NLS-1$
-						? 8
-						: 4;
-				if (statsVis && propsVis) {
-					Box box = Box.createVerticalBox();
-					box.add(statsScroller);
-					box.add(propsScroller);
-					splitPanes[2].setTopComponent(box);
-					splitPanes[2].setDividerLocation(statsHeight + propsHeight + 2 * h);
-				} else if (statsVis) {
-					splitPanes[2].setTopComponent(statsScroller);
-					splitPanes[2].setDividerLocation(statsHeight + h);
-				} else if (propsVis) {
-					splitPanes[2].setTopComponent(propsScroller);
-					splitPanes[2].setDividerLocation(propsHeight + h);
-				} else {
-					splitPanes[2].setDividerLocation(0);
-				}
-
+				doPropsStatsAction();
 			}
 
 		};
@@ -1664,109 +1454,13 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		curveFitter.addPropertyChangeListener(new PropertyChangeListener() {
 			@Override
 			public void propertyChange(PropertyChangeEvent e) {
-				switch (e.getPropertyName()) {
-				case DatasetCurveFitter.PROPERTY_DATASETCURVEFITTER_CHANGED:
-					tabChanged(true);
-					if (isFitterVisible())
-						plot.repaint();
-					break;
-				case DatasetCurveFitter.PROPERTY_DATASETCURVEFITTER_DRAWER:
-					if (isFitterVisible()) {
-						plot.removeDrawables(FunctionDrawer.class);
-						// add fit drawer to plot drawable
-						plot.addDrawable((FunctionDrawer) e.getNewValue());
-						plot.repaint();
-					}
-					break;
-				}
+				doCurveFitterProperty(e);
 			}
 		});
 
 		// create plotting panel and axes
-		plot = new DataToolPlotter(getWorkingData());
-		plotAxes = new DataToolAxes(plot);
-		if (getWorkingData() != null) {
-			plot.addDrawable(getWorkingData());
-			plot.setTitle(getWorkingData().getName());
-		}
-		// set new CoordinateStringBuilder
-		plot.stringBuilder = plot.new PlotCoordinateStringBuilder();
-		plot.setCoordinateStringBuilder(plot.stringBuilder);
-
-		// create mouse listener to manage states/cursors and select data points in plot
-		MouseInputListener mouseSelector = new MouseInputAdapter() {
-
-			@Override
-			public void mousePressed(MouseEvent e) {
-				mouseState = getMouseState(e);
-				switch (mouseState) {
-				case STATE_MOVE: // cursor set by axes
-					return;
-				case STATE_ZOOM:
-					plot.setMouseCursor(SELECT_ZOOM_CURSOR);
-					return;
-				case STATE_SELECT:
-					if (plot.interactive == null) {
-						plot.setMouseCursor(SELECT_CURSOR);
-					}
-					break;
-				case STATE_SELECT_ADD:
-					if (plot.interactive == null) {
-						plot.setMouseCursor(SELECT_ADD_CURSOR);
-					}
-					break;
-				case STATE_SELECT_REMOVE:
-					if (plot.interactive == null) {
-						plot.setMouseCursor(SELECT_REMOVE_CURSOR);
-					}
-				}
-				mousePressedAction(e, e.isControlDown(), e.isShiftDown());
-			}
-
-			@Override
-			public void mouseDragged(MouseEvent e) {
-				boolean add = e.isShiftDown();
-				boolean remove = e.isControlDown();
-				switch (mouseState) {
-				case STATE_ZOOM:
-					plot.setMouseCursor(SELECT_ZOOM_CURSOR);
-					//$FALL-THROUGH$
-				case STATE_MOVE:
-					return;
-				case STATE_SELECT:
-				case STATE_SELECT_ADD:
-				case STATE_SELECT_REMOVE:
-					mouseState = remove ? STATE_SELECT_REMOVE: 
-						add? STATE_SELECT_ADD: STATE_SELECT;
-					plot.setMouseCursor(remove ? SELECT_REMOVE_CURSOR : 
-						add? SELECT_ADD_CURSOR: SELECT_CURSOR);
-				}
-				mouseDraggedAction(e, e.isControlDown(), add);
-			}
-
-			@Override
-			public void mouseReleased(MouseEvent e) {
-				mouseState = STATE_INACTIVE;
-				mouseReleasedAction(e, e.isControlDown(), e.isShiftDown());
-			}
-
-			@Override
-			public void mouseMoved(MouseEvent e) {
-				if (!freezeMeasurement) {
-					plot.measurementX = e.getX();
-					plot.measurementIndex = -1;
-				}
-				plot.refreshMeasurements();
-			}
-
-			@Override
-			public void mouseEntered(MouseEvent e) {
-				dataTable.dataToolTab.refreshStatusBar(null);
-			}
-
-		};
-		plot.addMouseListener(mouseSelector);
-		plot.addMouseMotionListener(mouseSelector);
+		plot = new DataToolPlotter(this, getWorkingData());
+		plotAxes = new DataToolAxes(this);
 
 		// create toolbar
 		toolbar = new JToolBar();
@@ -1854,7 +1548,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 		// create shift spinner and field listeners
 		// BH TODO note that this timer runs whether or not the shifters are shown
-		shiftEditListener = new ShiftEditListener();
+		shiftEditListener = new ShiftEditListener(this);
 		KeyAdapter numberFieldKeyListener = new KeyAdapter() {
 			@Override
 			public void keyPressed(KeyEvent e) {
@@ -1894,36 +1588,14 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		shiftXField.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				Dataset data = dataTable.getDataset(plot.xVar);
-				if (data != null && data instanceof DataColumn) {
-					DataColumn col = (DataColumn) data;
-					double prevX = col.getShift();
-					double shiftX = -shiftXField.getValue();
-					if (col.setShift(shiftX)) {
-						tabChanged(true);
-						// shift area limits
-						if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
-							plot.areaLimits[0].refreshX();
-							plot.areaLimits[1].refreshX();
-						} else {
-							plot.areaLimits[0].setX(plot.areaLimits[0].getX() + shiftX - prevX);
-							plot.areaLimits[1].setX(plot.areaLimits[1].getX() + shiftX - prevX);
-						}
-
-						refreshAll(DataTable.MODE_VALUES);
-						((CrawlerSpinnerModel) shiftXSpinner.getModel()).refreshDelta();
-						dataTable.dorepaint(5);
-					}
-				}
-				shiftXField.selectAll();
+				doShiftXAction();
 			}
 
 		});
 		shiftXField.addKeyListener(numberFieldKeyListener);
 		shiftXField.addFocusListener(numberFieldFocusListener);
 
-		SpinnerModel spinModel = new CrawlerSpinnerModel();
-		shiftXSpinner = new JSpinner(spinModel) {
+		shiftXSpinner = new JSpinner(new CrawlerSpinnerModel(this,'x')) {
 
 			@Override
 			public Dimension getMaximumSize() {
@@ -1948,29 +1620,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		ChangeListener xChangeListener = new ChangeListener() {
 			@Override
 			public void stateChanged(ChangeEvent e) {
-				Dataset data = dataTable.getDataset(plot.xVar);
-				if (data != null && data instanceof DataColumn) {
-					DataColumn col = (DataColumn) data;
-					double prevX = col.getShift();
-					double shiftX = -(Double) shiftXSpinner.getValue();
-					if (originShiftJustEnabled) {
-						shiftX = col.getPreviousShift();
-					}
-					if (col.setShift(shiftX)) {
-						tabChanged(true);
-						// shift area limits
-						if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
-							plot.areaLimits[0].refreshX();
-							plot.areaLimits[1].refreshX();
-						} else {
-							plot.areaLimits[0].setX(plot.areaLimits[0].getX() + shiftX - prevX);
-							plot.areaLimits[1].setX(plot.areaLimits[1].getX() + shiftX - prevX);
-						}
-
-						refreshAll(DataTable.MODE_VALUES);
-						dataTable.dorepaint(5);
-					}
-				}
+				doShiftXSpinner();
 			}
 		};
 		shiftXSpinner.addChangeListener(xChangeListener);
@@ -1987,24 +1637,13 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		shiftYField.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				Dataset data = dataTable.getDataset(plot.yVar);
-				if (data != null && data instanceof DataColumn) {
-					DataColumn col = (DataColumn) data;
-					if (col.setShift(-shiftYField.getValue())) {
-						tabChanged(true);
-						refreshAll(DataTable.MODE_VALUES);
-						((CrawlerSpinnerModel) shiftYSpinner.getModel()).refreshDelta();
-						dataTable.dorepaint(5);
-					}
-				}
-				shiftYField.selectAll();
+				doShiftYAction();
 			}
 		});
 		shiftYField.addKeyListener(numberFieldKeyListener);
 		shiftYField.addFocusListener(numberFieldFocusListener);
 
-		spinModel = new CrawlerSpinnerModel();
-		shiftYSpinner = new JSpinner(spinModel) {
+		shiftYSpinner = new JSpinner(new CrawlerSpinnerModel(this, 'y')) {
 
 			@Override
 			public Dimension getMaximumSize() {
@@ -2030,19 +1669,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		ChangeListener yChangeListener = new ChangeListener() {
 			@Override
 			public void stateChanged(ChangeEvent e) {
-				Dataset data = dataTable.getDataset(plot.yVar);
-				if (data != null && data instanceof DataColumn) {
-					DataColumn col = (DataColumn) data;
-					double shiftY = -(Double) shiftYSpinner.getValue();
-					if (originShiftJustEnabled) {
-						shiftY = col.getPreviousShift();
-					}
-					if (col.setShift(shiftY)) {
-						tabChanged(true);
-						refreshAll(DataTable.MODE_VALUES);
-						dataTable.dorepaint(5);
-					}
-				}
+				doYStateChanged();
 			}
 		};
 		shiftYSpinner.addChangeListener(yChangeListener);
@@ -2059,30 +1686,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		selectedXField.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				Dataset data = dataTable.getDataset(plot.xVar);
-				if (data != null && data instanceof DataColumn) {
-					DataColumn col = (DataColumn) data;
-					double prev = col.getShift();
-					double val = selectedXField.getValue();
-					if (col.setShiftedValue(selectedDataIndex, val)) {
-						tabChanged(true);
-						// shift area limits
-						if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
-							plot.areaLimits[0].refreshX();
-							plot.areaLimits[1].refreshX();
-						} else {
-							double shift = col.getShift();
-							plot.areaLimits[0].setX(plot.areaLimits[0].getX() + shift - prev);
-							plot.areaLimits[1].setX(plot.areaLimits[1].getX() + shift - prev);
-						}
-						refreshAll(DataTable.MODE_SELECT);
-						((CrawlerSpinnerModel) shiftXSpinner.getModel()).refreshDelta();
-						dataTable.dorepaint(5);
-					}
-				}
-				selectedXField.requestFocusInWindow();
-				selectedXField.selectAll();
-				shiftEditListener.stateChanged(null);
+				doSelectXAction();
 			}
 
 		});
@@ -2100,20 +1704,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		selectedYField.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				Dataset data = dataTable.getDataset(plot.yVar);
-				if (data != null && data instanceof DataColumn) {
-					DataColumn col = (DataColumn) data;
-					double val = selectedYField.getValue();
-					if (col.setShiftedValue(selectedDataIndex, val)) {
-						tabChanged(true);
-						refreshAll(DataTable.MODE_SELECT);
-						((CrawlerSpinnerModel) shiftYSpinner.getModel()).refreshDelta();
-						dataTable.dorepaint(5);
-					}
-				}
-				selectedYField.requestFocusInWindow();
-				selectedYField.selectAll();
-				shiftEditListener.stateChanged(null);
+				doSelectYAction();
 			}
 
 		});
@@ -2122,244 +1713,403 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 	}
 
-	protected void columnOrderChanged() {
-		tabChanged(true);
-		plot.selectionBox.setSize(0, 0);
-		refreshPlot(true);
-		plot.repaint();
-		prevShiftY = refreshShiftFields();
-	}
-
-	private int getMouseState(MouseEvent e) {
-		boolean button3 = (e.getModifiersEx() & MouseEvent.BUTTON3_DOWN_MASK) == MouseEvent.BUTTON3_DOWN_MASK;
-		boolean shift = e.isShiftDown();
-		boolean ctrl = e.isControlDown();
-		boolean zoom = button3 || OSPRuntime.isPopupTrigger(e);
-		boolean remove = OSPRuntime.isMac ? shift && ctrl : ctrl;
-		return zoom? STATE_ZOOM: 
-			e.isAltDown()? STATE_MOVE: 
-			remove? STATE_SELECT_REMOVE:
-			shift? 	STATE_SELECT_ADD: 
-							STATE_SELECT;
-	}
-
-	protected void mouseDraggedAction(MouseEvent e, boolean controlDown, boolean shiftDown) {
-		Point point = e.getPoint();
-		selectionChanged = true;
-		if (mouseDrawable == plot.origin) {
-			plot.selectionBox.visible = false;
-			double deltaX = 0, deltaY = 0;
-			int dx = plot.origin.mouseDownPt.x - point.x;
-			int dy = plot.origin.mouseDownPt.y - point.y;
-			if (shiftDown) {
-				if (Math.abs(dx) >= Math.abs(dy))
-					dy = 0;
-				else
-					dx = 0;
+	protected void doNewColumnAction(ActionEvent e) {
+		DataColumn column = createDataColumn();
+		String newName = dataManager.getUniqueYColumnName(DataToolTab.this, column, ToolsRes.getString("DataToolTab.NewColumn.Name"));
+		if (newName == null) {
+			return;
+		}
+		if (newName.equals("")) { //$NON-NLS-1$
+			String colName = ToolsRes.getString("DataToolTab.NewColumn.Name"); //$NON-NLS-1$
+			newName = dataManager.uniquifyColumnName(column, colName);
+		}
+		column.setXYColumnNames("row", newName); //$NON-NLS-1$
+		ArrayList<DataColumn> loadedColumns = loadData(column, false);
+		if (!loadedColumns.isEmpty()) {
+			for (DataColumn next : loadedColumns) {
+				next.deletable = true;
 			}
-			Dataset data = dataTable.getDataset(plot.xVar);
-			if (data != null && data instanceof DataColumn && plot.origin.isVertHit) {
-				deltaX = dx / plot.getXPixPerUnit();
-				double shift = prevShiftX + deltaX;
-				DataColumn col = (DataColumn) data;
-				double prev = col.getShift();
-				col.setShift(shift);
+		}
+		// post edit: target is column, value is dataset
+		TableEdit edit = new TableEdit(dataTable, DataToolTable.INSERT_COLUMN_EDIT, newName,
+				Integer.valueOf(dataTable.getColumnCount() - 1), column);
+		undoSupport.postEdit(edit);
+		dataTable.refreshUndoItems();
+		SwingUtilities.invokeLater(() -> {
+			doRedoLater(e);
+		});
+	}
+
+	private void doRedoLater(ActionEvent e) {
+		int col = dataTable.getColumnCount() - 1;
+		dataTable.changeSelection(0, col, false, false);
+		dataTable.editCellAt(0, col, e);
+		SwingUtilities.invokeLater(() -> {
+			dataTable.editor.field.requestFocus();
+		});
+	}
+
+	protected void doMeasureButtonAction() {
+		// build a popup menu with measure items
+		JPopupMenu popup = new JPopupMenu();
+		popup.add(valueCheckbox);
+		popup.add(slopeCheckbox);
+		popup.add(areaCheckbox);
+		popup.addSeparator();
+		popup.add(originShiftCheckbox);
+		if (isFitterVisible()) {
+			popup.addSeparator();
+			popup.add(measureFitCheckbox);
+		}
+		FontSizer.setFonts(popup, FontSizer.getLevel());
+		popup.show(measureButton, 0, measureButton.getHeight());
+	}
+
+	protected void doAnalysisAction() {
+		// build a popup menu with analyze items
+		JPopupMenu popup = new JPopupMenu();
+		fitMenu.removeAll();
+		String[] fitNames = getCurveFitter().getFitNames();
+		for (int i = 0; i < fitNames.length; i++) {
+			JMenuItem item = new JMenuItem(FitBuilder.localize(fitNames[i]));
+			item.setActionCommand(fitNames[i]);
+			item.addActionListener(showFitterAction);
+			fitMenu.add(item);
+		}
+		popup.add(fitMenu);
+		if (isFitterVisible()) {
+			JMenuItem item = new JMenuItem(ToolsRes.getString("DataToolTab.MenuItem.CloseFitter.Text"));
+			item.addActionListener(hideFitterAction);
+			popup.add(item);
+		}
+		popup.addSeparator();
+		popup.add(statsCheckbox);
+		popup.add(fourierCheckbox);
+		FontSizer.setFonts(popup, FontSizer.getLevel());
+		popup.show(analyzeButton, 0, analyzeButton.getHeight());
+	}
+
+	protected void doPropsStatsAction() {
+		// lay out the table bar split panes
+		boolean statsVis = statsCheckbox.isSelected();
+		boolean propsVis = propsCheckbox.isSelected();
+		if (statsVis) {
+			statsTable.refreshStatistics();
+		}
+		refreshStatusBar(null);
+		int statsHeight = statsTable.getPreferredSize().height;
+		int propsHeight = propsTable.getPreferredSize().height;
+		LookAndFeel currentLF = UIManager.getLookAndFeel();
+		int h = (currentLF.getClass().getName().indexOf("Nimbus") > -1) //$NON-NLS-1$
+				? 8
+				: 4;
+		if (statsVis && propsVis) {
+			Box box = Box.createVerticalBox();
+			box.add(statsScroller);
+			box.add(propsScroller);
+			splitPanes[2].setTopComponent(box);
+			splitPanes[2].setDividerLocation(statsHeight + propsHeight + 2 * h);
+		} else if (statsVis) {
+			splitPanes[2].setTopComponent(statsScroller);
+			splitPanes[2].setDividerLocation(statsHeight + h);
+		} else if (propsVis) {
+			splitPanes[2].setTopComponent(propsScroller);
+			splitPanes[2].setDividerLocation(propsHeight + h);
+		} else {
+			splitPanes[2].setDividerLocation(0);
+		}
+
+	}
+
+	protected void doCurveFitterProperty(PropertyChangeEvent e) {
+		switch (e.getPropertyName()) {
+		case DatasetCurveFitter.PROPERTY_DATASETCURVEFITTER_CHANGED:
+			tabChanged(true);
+			if (isFitterVisible())
+				plot.repaint();
+			break;
+		case DatasetCurveFitter.PROPERTY_DATASETCURVEFITTER_DRAWER:
+			if (isFitterVisible()) {
+				plot.removeDrawables(FunctionDrawer.class);
+				// add fit drawer to plot drawable
+				plot.addDrawable((FunctionDrawer) e.getNewValue());
+				plot.repaint();
+			}
+			break;
+		}
+	}
+
+	protected void doShiftXAction() {
+		Dataset data = dataTable.getDataset(plot.xVar);
+		if (data != null && data instanceof DataColumn) {
+			DataColumn col = (DataColumn) data;
+			double prevX = col.getShift();
+			double shiftX = -shiftXField.getValue();
+			if (col.setShift(shiftX)) {
 				tabChanged(true);
 				// shift area limits
 				if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
 					plot.areaLimits[0].refreshX();
 					plot.areaLimits[1].refreshX();
 				} else {
-					plot.areaLimits[0].setX(plot.areaLimits[0].getX() + shift - prev);
-					plot.areaLimits[1].setX(plot.areaLimits[1].getX() + shift - prev);
+					plot.areaLimits[0].setX(plot.areaLimits[0].getX() + shiftX - prevX);
+					plot.areaLimits[1].setX(plot.areaLimits[1].getX() + shiftX - prevX);
 				}
+
+				refreshAll(DataTable.MODE_VALUES);
+				((CrawlerSpinnerModel) shiftXSpinner.getModel()).refreshDelta();
+				dataTable.dorepaint(5);
 			}
-			data = dataTable.getDataset(plot.yVar);
-			if (data != null && data instanceof DataColumn && plot.origin.isHorzHit) {
-				deltaY = -dy / plot.getYPixPerUnit();
-				double shiftY = prevShiftY + deltaY;
-				DataColumn col = (DataColumn) data;
-				col.setShift(shiftY);
-				tabChanged(true);
-			}
-
-			refreshAll(DataTable.MODE_VALUES);
-
-			plot.lockedXMin = plot.mouseDownXMin + deltaX;
-			plot.lockedXMax = plot.mouseDownXMax + deltaX;
-			plot.lockedYMin = plot.mouseDownYMin + deltaY;
-			plot.lockedYMax = plot.mouseDownYMax + deltaY;
-			plot.repaint();
-
-			return;
 		}
-
-		if (mouseState == STATE_INACTIVE) {
-			return;
-		}
-		Dataset data = getWorkingData();
-		if (data == null) {
-			return;
-		}
-
-		// don't show selection box if adjusting an area limit line or zooming
-		boolean isSelectionBoxActive = mouseState != STATE_ZOOM &&
-				mouseDrawable != plot.areaLimits[0] && 
-				mouseDrawable != plot.areaLimits[1];
-		plot.selectionBox.visible = isSelectionBoxActive;
-
-		int dx = point.x - plot.selectionBox.xstart;
-		int dy = point.y - plot.selectionBox.ystart;
-		plot.selectionBox.setSize(dx, dy);
-		selectionBoxChanged = true;
-		refreshFit();
-		plot.repaint();
+		shiftXField.selectAll();
 	}
 
-	protected void mouseReleasedAction(MouseEvent e, boolean controlDown, boolean shiftDown) {
-		Point point = e.getPoint();
-		if (!selectionChanged && freezeMeasurement) {
-			freezeMeasurement = false;
-			plot.measurementX = point.x;
-			plot.measurementIndex = -1;
-			plot.refreshMeasurements();
+	protected void doShiftXSpinner() {
+		Dataset data = dataTable.getDataset(plot.xVar);
+		if (data != null && data instanceof DataColumn) {
+			DataColumn col = (DataColumn) data;
+			double prevX = col.getShift();
+			double shiftX = -(Double) shiftXSpinner.getValue();
+			if (originShiftJustEnabled) {
+				shiftX = col.getPreviousShift();
+			}
+			if (col.setShift(shiftX)) {
+				tabChanged(true);
+				// shift area limits
+				if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
+					plot.areaLimits[0].refreshX();
+					plot.areaLimits[1].refreshX();
+				} else {
+					plot.areaLimits[0].setX(plot.areaLimits[0].getX() + shiftX - prevX);
+					plot.areaLimits[1].setX(plot.areaLimits[1].getX() + shiftX - prevX);
+				}
+
+				refreshAll(DataTable.MODE_VALUES);
+				dataTable.dorepaint(5);
+			}
 		}
-		selectionChanged = false;
-		plot.lockScale(false);
-		plot.selectionBox.visible = false;
-		if (mouseDrawable != null) {
-			if (mouseDrawable == plot.origin) {
-				postShiftEdit();
-				((CrawlerSpinnerModel) shiftXSpinner.getModel()).refreshDelta();
+	}
+
+	protected void doSlopeCheckAction() {
+		freezeMeasurement = false;
+		plot.slopeVisible = slopeCheckbox.isSelected();
+		plot.setMessage(plot.createMessage());
+		refreshStatusBar(null);
+		refreshFitDrawer();
+	}
+
+	protected void doValueCheckAction() {
+		freezeMeasurement = false;
+		plot.positionVisible = valueCheckbox.isSelected();
+		plot.setMessage(plot.createMessage());
+		refreshStatusBar(null);
+		refreshFitDrawer();
+	}
+
+	protected void doOriginShiftAction() {
+		boolean previouslyEnabled = originShiftEnabled;
+		originShiftEnabled = originShiftCheckbox.isSelected();
+		originShiftJustEnabled = originShiftEnabled && !previouslyEnabled;
+		double shiftX = 0;
+		// set all columns except row column to shifted
+		for (int i = 1; i < dataTable.getColumnCount(); i++) {
+			String colName = dataTable.getColumnName(i);
+			Dataset data = dataTable.getDataset(colName);
+			if (data != null && data instanceof DataColumn) {
+				DataColumn dataCol = (DataColumn) data;
+				dataCol.setShifted(originShiftEnabled);
+				if (i == 1) {
+					shiftX = dataCol.getShift();
+				}
+			}
+		}
+		if (originShiftEnabled) {
+			toolbar.add(shiftXLabel, 2);
+			toolbar.add(shiftXSpinner, 3);
+			toolbar.add(shiftYLabel, 4);
+			toolbar.add(shiftYSpinner, 5);
+			if (!previouslyEnabled) {
+				// shift area limits
+				if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
+					plot.areaLimits[0].refreshX();
+					plot.areaLimits[1].refreshX();
+				} else {
+					plot.areaLimits[0].setX(plot.areaLimits[0].getX() + shiftX);
+					plot.areaLimits[1].setX(plot.areaLimits[1].getX() + shiftX);
+				}
+			}
+			((CrawlerSpinnerModel) shiftXSpinner.getModel()).refreshDelta();
+			((CrawlerSpinnerModel) shiftYSpinner.getModel()).refreshDelta();
+		} else {
+			toolbar.remove(shiftXLabel);
+			toolbar.remove(shiftXSpinner);
+			toolbar.remove(shiftYLabel);
+			toolbar.remove(shiftYSpinner);
+			toolbar.remove(selectedXLabel);
+			toolbar.remove(selectedXField);
+			toolbar.remove(selectedYLabel);
+			toolbar.remove(selectedYField);
+			if (previouslyEnabled) {
+				// shift area limits
+				if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
+					plot.areaLimits[0].refreshX();
+					plot.areaLimits[1].refreshX();
+				} else {
+					plot.areaLimits[0].setX(plot.areaLimits[0].getX() - shiftX);
+					plot.areaLimits[1].setX(plot.areaLimits[1].getX() - shiftX);
+				}
+
+			}
+		}
+		toolbar.validate();
+		refreshAll(DataTable.MODE_VALUES);
+		prevShiftX = -shiftXField.getValue();
+		prevShiftY = -shiftYField.getValue();
+		originShiftJustEnabled = false;
+		refreshGUI();
+	}
+
+	protected void doHideFitterAction(ActionEvent e) {
+		// remove curveFitter
+		splitPanes[1].remove(curveFitter);
+		splitPanes[1].setDividerSize(splitPanes[2].getDividerSize());
+		splitPanes[1].setDividerLocation(1.0);
+		plot.removeDrawables(FunctionDrawer.class);
+		if (e != null) {
+			refreshPlot();
+		}
+	}
+
+	protected void doFourierAction() {
+		if (fourierPanel == null && dataTool != null) {
+			// create fourier panel
+			fourierPanel = new FourierPanel();
+			fourierDialog = new JDialog(dataTool, false) {
+				@Override
+				public void setVisible(boolean vis) {
+					super.setVisible(vis);
+					fourierCheckbox.setSelected(vis);
+				}
+			};
+			fourierDialog.setContentPane(fourierPanel);
+			Dimension dim = new Dimension(640, 400);
+			fourierDialog.setSize(dim);
+			fourierPanel.splitPane.setDividerLocation(dim.width / 2);
+			fourierPanel.refreshFourierData(dataTable.getSelectedData(), DataToolTab.this.getName());
+			fourierDialog.setLocationRelativeTo(dataTool);
+		}
+		fourierDialog.setVisible(fourierCheckbox.isSelected());
+	}
+
+	protected void doShiftYAction() {
+		Dataset data = dataTable.getDataset(plot.yVar);
+		if (data != null && data instanceof DataColumn) {
+			DataColumn col = (DataColumn) data;
+			if (col.setShift(-shiftYField.getValue())) {
+				tabChanged(true);
+				refreshAll(DataTable.MODE_VALUES);
 				((CrawlerSpinnerModel) shiftYSpinner.getModel()).refreshDelta();
 				dataTable.dorepaint(5);
 			}
-			if (mouseDrawable == plot.areaLimits[0])
-				plot.areaLimits[0].isAdjusting = false;
-			else if (mouseDrawable == plot.areaLimits[1])
-				plot.areaLimits[1].isAdjusting = false;
-			plot.setMouseCursor(mouseDrawable instanceof Selectable 
-					? ((Selectable) mouseDrawable).getPreferredCursor()
-					: Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-			if (mouseDrawable instanceof HighlightableDataset) {
-				HighlightableDataset data = (HighlightableDataset) mouseDrawable;
-				TableModel tableModel = dataTable.getModel();
-				int yCol = dataTable.getYColumn();
-				ListSelectionModel model = dataTable.getColumnModel().getSelectionModel();
-				for (int i = tableModel.getColumnCount(); --i >= 1;) {
-					if (data.getYColumnName().equals(dataTable.getColumnName(i)) && yCol != i) {
-						// data.clearHighlights();
-						data.setHighlightColor(Color.YELLOW);
-						model.removeSelectionInterval(i, i);
-						break;
-					}
-				}
-			}
 		}
-		plot.repaint();
-		if (timerToFindHits != null) {
-			timerToFindHits.stop();
-			timerToFindHits = null; // BH 2020.02.14
-		}
-		if (selectionBoxChanged) {
-			findHits(true);
-			selectionBoxChanged = false;
-		}
-
+		shiftYField.selectAll();
 	}
 
-	protected void mousePressedAction(MouseEvent e, boolean controlDown, boolean shiftDown) {
-		Point point = e.getPoint();
-		mouseDrawable = plot.getInteractive();
-
-		if (mouseDrawable == plot.origin) {
-			plot.selectionBox.visible = false;
-			plot.origin.mouseDownPt = point;
-			plot.lockScale(true);
-			return;
-		}
-
-		if (mouseDrawable == plot.areaLimits[0]) {
-			plot.areaLimits[0].setX(plot.areaLimits[0].trueLimit);
-			plot.areaLimits[0].isAdjusting = true;
-		}
-		else if (mouseDrawable == plot.areaLimits[1]) {
-			plot.areaLimits[1].setX(plot.areaLimits[1].trueLimit);
-			plot.areaLimits[1].isAdjusting = true;
-		}
-
-		// add or remove point if Interactive is dataset
-		if (mouseDrawable instanceof HighlightableDataset) {
-
-			HighlightableDataset data = (HighlightableDataset) mouseDrawable;
-			int index = data.getHitIndex();
-			ListSelectionModel model = dataTable.getColumnModel().getSelectionModel();
-			int col = dataTable.getXColumn();
-			model.setSelectionInterval(col, col);
-			col = dataTable.getYColumn();
-			model.addSelectionInterval(col, col);
-			TableModel tableModel = dataTable.getModel();
-			for (int i = 1; i < tableModel.getColumnCount(); i++) {
-				if (data.getYColumnName().equals(dataTable.getColumnName(i))) {
-					model.addSelectionInterval(i, i);
-					if (col != i)
-						data.setHighlightColor(data.getFillColor());
-					data.setHighlighted(index, true);
-					break;
-				}
+	protected void doYStateChanged() {
+		Dataset data = dataTable.getDataset(plot.yVar);
+		if (data != null && data instanceof DataColumn) {
+			DataColumn col = (DataColumn) data;
+			double shiftY = -(Double) shiftYSpinner.getValue();
+			if (originShiftJustEnabled) {
+				shiftY = col.getPreviousShift();
 			}
-			if (controlDown || shiftDown) {
-				BitSet rows = dataTable.getSelectedModelRowsBS();
-				if (shiftDown) {
-					rows.set(index);
-				}
-				else if (rows.get(index)) {
-					rows.clear(index);
+			if (col.setShift(shiftY)) {
+				tabChanged(true);
+				refreshAll(DataTable.MODE_VALUES);
+				dataTable.dorepaint(5);
+			}
+		}
+	}
+
+	protected void doSelectXAction() {
+		Dataset data = dataTable.getDataset(plot.xVar);
+		if (data != null && data instanceof DataColumn) {
+			DataColumn col = (DataColumn) data;
+			double prev = col.getShift();
+			double val = selectedXField.getValue();
+			if (col.setShiftedValue(selectedDataIndex, val)) {
+				tabChanged(true);
+				// shift area limits
+				if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
+					plot.areaLimits[0].refreshX();
+					plot.areaLimits[1].refreshX();
 				} else {
-					rows.set(index);
+					double shift = col.getShift();
+					plot.areaLimits[0].setX(plot.areaLimits[0].getX() + shift - prev);
+					plot.areaLimits[1].setX(plot.areaLimits[1].getX() + shift - prev);
 				}
-				if (!OSPRuntime.isJS) {
-					dataTable.setSelectedModelRowsBS(rows);
-					dataTable.selectModelRowsBS(rows); // DB needed so table displays multiple selected rows
-				}
-			} else {
-				dataTable.selectModelRows(new int[] { index });
+				refreshAll(DataTable.MODE_SELECT);
+				((CrawlerSpinnerModel) shiftXSpinner.getModel()).refreshDelta();
+				dataTable.dorepaint(5);
 			}
-			dataTable.getSelectedData();
-			mouseState = STATE_INACTIVE;
-			selectionChanged = true;
-			if (curveFitter.isAutoFit())
-				refreshFit();
-			plot.repaint();
-			return;
 		}
-		if (mouseDrawable != null) {
-			mouseState = STATE_INACTIVE;
-			return;
+		selectedXField.requestFocusInWindow();
+		selectedXField.selectAll();
+		shiftEditListener.stateChanged(null);
+	}
+
+	protected void doSelectYAction() {
+		Dataset data = dataTable.getDataset(plot.yVar);
+		if (data != null && data instanceof DataColumn) {
+			DataColumn col = (DataColumn) data;
+			double val = selectedYField.getValue();
+			if (col.setShiftedValue(selectedDataIndex, val)) {
+				tabChanged(true);
+				refreshAll(DataTable.MODE_SELECT);
+				((CrawlerSpinnerModel) shiftYSpinner.getModel()).refreshDelta();
+				dataTable.dorepaint(5);
+			}
 		}
-		if (timerToFindHits == null && !OSPRuntime.isJS) { // BH 2020.02.14
-			timerToFindHits = new Timer(200, new ActionListener() {
-				@Override
-				public void actionPerformed(ActionEvent e) {
-					findHits(!OSPRuntime.isJS);
-					timerToFindHits.restart();
-				}
-			});
-			timerToFindHits.setRepeats(false); // BH 2020.02.14
+		selectedYField.requestFocusInWindow();
+		selectedYField.selectAll();
+		shiftEditListener.stateChanged(null);
+	}
+
+	protected void doShowFitterAction(ActionEvent e) {
+		splitPanes[1].setEnabled(true);
+		getCurveFitter().setFontLevel(FontSizer.getLevel());
+		splitPanes[1].setBottomComponent(curveFitter);
+		splitPanes[1].setDividerSize(splitPanes[0].getDividerSize());
+		splitPanes[1].setDividerLocation(-1);
+		if (curveFitter.getDrawer() != null)
+			plot.addDrawable(curveFitter.getDrawer());
+//		curveFitter.setActiveAndFit(true);
+		if (e != null) {
+			curveFitter.setSelectedItem(e.getActionCommand());
+			refreshPlot();
 		}
-		// prepare to drag
-		if (!controlDown && !shiftDown) {
-			dataTable.clearSelection();
+		curveFitter.splitPane.setDividerLocation(curveFitter.splitPane.getMaximumDividerLocation());
+		if (!fitterWasVisible) {
+			fitterWasVisible = true;
+			curveFitter.setAutofit(true);
 		}
-		// prefill rowsInside with currently selected rows
-		rowsInside.clear();
-		rowsInside.or(dataTable.getSelectedModelRowsBS());
-		recent.clear();
-		plot.selectionBox.xstart = point.x;
-		plot.selectionBox.ystart = point.y;
-		readyToFindHits = true;
-		if (timerToFindHits != null)
-			timerToFindHits.start();
+	}
+
+	protected void doMeasureFitAction() {
+		measureFit = measureFitCheckbox.isSelected();
+		if (plot.areaVisible) {
+			plot.refreshArea();
+		}
+		plot.refreshMeasurements();
+		plot.repaint();
+	}
+
+	protected void columnOrderChanged() {
+		tabChanged(true);
+		plot.selectionBox.setSize(0, 0);
+		refreshPlot(true);
+		plot.repaint();
+		prevShiftY = refreshShiftFields();
 	}
 
 	private boolean isFitterVisible() {
@@ -2387,7 +2137,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			return;
 		double[][] screenPoints = dataTable.workingData.getScreenCoordinates();
 		ListSelectionModel columnSelectionModel = dataTable.getColumnModel().getSelectionModel();
-		if (mouseState == STATE_SELECT) {
+		if (plot.mouseState == STATE_SELECT) {
 			rowsInside.clear();
 			recent.clear();
 		}
@@ -2405,7 +2155,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					if (rowsInside.isEmpty()) {
 						columnSelectionModel.setSelectionInterval(1, 2);
 					}
-					if (mouseState == STATE_SELECT_REMOVE) {
+					if (plot.mouseState == STATE_SELECT_REMOVE) {
 						if (rowsInside.get(irow))
 							recent.set(irow);
 						rowsInside.clear(irow);
@@ -2416,7 +2166,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					}
 				} else if (recent.get(irow)) {
 					// if a recently added/removed data point is outside the box, remove/add it back
-					if (mouseState == STATE_SELECT_REMOVE) {
+					if (plot.mouseState == STATE_SELECT_REMOVE) {
 						rowsInside.set(irow);
 					} else {
 						rowsInside.clear(irow);
@@ -2575,25 +2325,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			setVarAction = new AbstractAction() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					JMenuItem item = (JMenuItem) e.getSource();
-					// get desired variable for targeted axis
-					String var = item.getActionCommand();
-					// get current variable on other axis
-					String otherVar = isHorzVarPopup ? plot.yVar : plot.xVar;
-					// get current label column
-					int labelCol = dataTable.convertColumnIndexToView(0);
-					// find specified variable and move to x or y column
-					int col = isHorzVarPopup ? dataTable.getXColumn() : dataTable.getYColumn();
-					dataTable.moveColumn(var, col);
-					// restore other variable if needed
-					if (!var.equals(otherVar)) {
-						col = isHorzVarPopup ? dataTable.getYColumn() : dataTable.getXColumn();
-						dataTable.moveColumn(otherVar, col);
-					}
-					// restore labels
-					col = dataTable.convertColumnIndexToView(0);
-					dataTable.getColumnModel().moveColumn(col, labelCol);
-					refreshPlot();
+					doSetVarAction((JMenuItem) e.getSource());
 				}
 
 			};
@@ -2608,6 +2340,27 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			item.setFont(font);
 			varPopup.add(item);
 		}
+	}
+
+	protected void doSetVarAction(JMenuItem item) {
+		// get desired variable for targeted axis
+		String var = item.getActionCommand();
+		// get current variable on other axis
+		String otherVar = isHorzVarPopup ? plot.yVar : plot.xVar;
+		// get current label column
+		int labelCol = dataTable.convertColumnIndexToView(0);
+		// find specified variable and move to x or y column
+		int col = isHorzVarPopup ? dataTable.getXColumn() : dataTable.getYColumn();
+		dataTable.moveColumn(var, col);
+		// restore other variable if needed
+		if (!var.equals(otherVar)) {
+			col = isHorzVarPopup ? dataTable.getYColumn() : dataTable.getXColumn();
+			dataTable.moveColumn(otherVar, col);
+		}
+		// restore labels
+		col = dataTable.convertColumnIndexToView(0);
+		dataTable.getColumnModel().moveColumn(col, labelCol);
+		refreshPlot();
 	}
 
 	/**
@@ -2818,7 +2571,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			tabChanged(true);
 			if (prevString != null) {
 				// post edit: target is prev data, value is new data
-				TableEdit edit = dataTable.new TableEdit(DataToolTable.DELIMITED_TEXT_EDIT, null, prevString,
+				TableEdit edit = new TableEdit(dataTable, DataToolTable.DELIMITED_TEXT_EDIT, null, prevString,
 						dataString);
 				undoSupport.postEdit(edit);
 				refreshUndoItems();
@@ -2863,12 +2616,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				selectedDataIndex = -1;
 			}
 		}
-		if (positionVisible || slopeVisible) {
-			plot.refreshMeasurements();
-		}
-		if (areaVisible) {
-			plot.refreshArea();
-		}
+		plot.refresh();
 	}
 
 	protected void refreshPlot() {
@@ -2890,17 +2638,17 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		valueCheckbox.setEnabled((workingData != null) && (workingData.getIndex() > 0));
 		if (!valueCheckbox.isEnabled()) {
 			valueCheckbox.setSelected(false);
-			positionVisible = false;
+			plot.positionVisible = false;
 		}
 		slopeCheckbox.setEnabled((workingData != null) && (workingData.getIndex() > 2));
 		if (!slopeCheckbox.isEnabled()) {
 			slopeCheckbox.setSelected(false);
-			slopeVisible = false;
+			plot.slopeVisible = false;
 		}
 		areaCheckbox.setEnabled((workingData != null) && (workingData.getIndex() > 1));
 		if (!areaCheckbox.isEnabled()) {
 			areaCheckbox.setSelected(false);
-			areaVisible = false;
+			plot.areaVisible = false;
 		}
 		plot.dataPresent = false;
 		if (workingData != null) {
@@ -2967,13 +2715,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			dataTool.refreshTabTitles();
 		}
 
-		// refresh crossbars, slope line and area if visible
-		if (positionVisible || slopeVisible) {
-			plot.refreshMeasurements();
-		}
-		if (areaVisible) {
-			plot.refreshArea();
-		}
+		plot.refresh();
 		// BH was this.repaint?
 		if (fitTimer == null || !fitTimer.isRunning() || !curveFitter.isAutoFit())
 			plot.repaint();
@@ -3115,14 +2857,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 		@Override
 		public void actionPerformed(ActionEvent e) {
-			if (fitTimer != null) {
-				if (isFitterVisible() && !plotAxes.getScaleSetter().isVisible() && curveFitter.isAutoFit()
-						&& DataToolTab.this.dataTool.isVisible()) {
-					curveFitter.runFitFromTimer();
-				} else {
-					plot.repaint();
-				}
-			}
+			doFitTimerAction();
 		}
 	};
 
@@ -3134,6 +2869,17 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 //			fitTimer = OSPRuntime.trigger(fitDelayMS, fitTimerAction);
 		} else {
 			fitTimer.restart();
+		}
+	}
+
+	protected void doFitTimerAction() {
+		if (fitTimer != null) {
+			if (isFitterVisible() && !plotAxes.getScaleSetter().isVisible() && curveFitter.isAutoFit()
+					&& DataToolTab.this.dataTool.isVisible()) {
+				curveFitter.runFitFromTimer();
+			} else {
+				plot.repaint();
+			}
 		}
 	}
 
@@ -3149,8 +2895,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	 */
 	void refreshFitDrawer() {
 		UncertainFunctionDrawer drawer = curveFitter.getDrawer();
-		boolean measuring = positionVisible || slopeVisible || areaVisible;
-		drawer.setUncertain(!measuring);
+		drawer.setUncertain(!plot.isMeasuring());
 	}
 
 	/**
@@ -3174,7 +2919,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		double[] newShift = new double[] { shiftX, shiftY };
 		double[] prevShift = new double[] { prevShiftX, prevShiftY };
 		String[] colNames = new String[] { plot.xVar, plot.yVar };
-		ShiftEdit edit = new ShiftEdit(colNames, newShift, prevShift);
+		ShiftEdit edit = new ShiftEdit(this, colNames, newShift, prevShift);
 		undoSupport.postEdit(edit);
 		refreshUndoItems();
 		prevShiftX = shiftX;
@@ -3186,61 +2931,38 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	/**
 	 * An interactive axes class that returns popup menus for x and y-variables.
 	 */
-	protected class DataToolAxes extends CartesianInteractive {
+	protected static class DataToolAxes extends CartesianInteractive {
+
+		private DataToolTab tab;
 
 		/**
 		 * Constructor.
 		 *
 		 * @param panel a PlottingPanel
 		 */
-		protected DataToolAxes(PlottingPanel panel) {
-			super(panel);
+		protected DataToolAxes(DataToolTab tab) {
+			super(tab.plot);
+			this.tab = tab;
 		}
 
 		@Override
 		protected boolean hasHorzVariablesPopup() {
-			return dataTable.workingData != null;
+			return tab.dataTable.workingData != null;
 		}
 
 		@Override
-		protected javax.swing.JPopupMenu getHorzVariablesPopup() {
-			if (varPopup == null) {
-				buildVarPopup();
-			}
-			isHorzVarPopup = true;
-			FontSizer.setFonts(varPopup, FontSizer.getLevel());
-			for (Component c : varPopup.getComponents()) {
-				JMenuItem item = (JMenuItem) c;
-				if (xLine.getText().equals(item.getActionCommand())) {
-					item.setFont(item.getFont().deriveFont(Font.BOLD));
-				} else {
-					item.setFont(item.getFont().deriveFont(Font.PLAIN));
-				}
-			}
-			return varPopup;
+		protected JPopupMenu getHorzVariablesPopup() {
+			return tab.getHorzVariablesPopup(xLine.getText());
 		}
 
 		@Override
 		protected boolean hasVertVariablesPopup() {
-			return dataTable.workingData != null;
+			return tab.dataTable.workingData != null;
 		}
 
 		@Override
-		protected javax.swing.JPopupMenu getVertVariablesPopup() {
-			if (varPopup == null) {
-				buildVarPopup();
-			}
-			isHorzVarPopup = false;
-			FontSizer.setFonts(varPopup, FontSizer.getLevel());
-			for (Component c : varPopup.getComponents()) {
-				JMenuItem item = (JMenuItem) c;
-				if (yLine.getText().equals(item.getActionCommand())) {
-					item.setFont(item.getFont().deriveFont(Font.BOLD));
-				} else {
-					item.setFont(item.getFont().deriveFont(Font.PLAIN));
-				}
-			}
-			return varPopup;
+		protected JPopupMenu getVertVariablesPopup() {
+			return tab.getVertVariablesPopup(yLine.getText()); 
 		}
 
 	} // end DataToolAxes class
@@ -3248,7 +2970,10 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	/**
 	 * A class to plot datasets, value crossbars, slope lines, areas, and axes.
 	 */
-	protected class DataToolPlotter extends PlottingPanel {
+	protected static class DataToolPlotter extends PlottingPanel {
+		
+		protected boolean positionVisible, slopeVisible, areaVisible;
+
 		SelectionBox selectionBox;
 		Crossbars valueCrossbars;
 		SlopeLine slopeLine;
@@ -3265,241 +2990,522 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		double mouseDownXMin, mouseDownXMax, mouseDownYMin, mouseDownYMax;
 		int measurementIndex = -1, measurementX = -1;
 		Interactive interactive;
+		private DataToolTab tab;
+		private int mouseState = STATE_INACTIVE;
+		private Interactive mouseDrawable;
+
+
+		// create mouse listener to manage states/cursors and select data points in plot
+		MouseInputListener mouseSelector = new MouseInputAdapter() {
+
+			@Override
+			public void mousePressed(MouseEvent e) {
+				doMouseSelectorPressed(e);
+			}
+
+			@Override
+			public void mouseDragged(MouseEvent e) {
+				doMouseSelectorDragged(e);
+			}
+
+			@Override
+			public void mouseReleased(MouseEvent e) {
+				mouseState = STATE_INACTIVE;
+				mouseReleasedAction(e, e.isControlDown(), e.isShiftDown());
+			}
+
+			@Override
+			public void mouseMoved(MouseEvent e) {
+				doMouseSelectorMoved(e);
+			}
+
+			@Override
+			public void mouseEntered(MouseEvent e) {
+				tab.refreshStatusBar(null);
+			}
+
+		};
+		
+		private static int getMouseState(MouseEvent e) {
+			boolean button3 = (e.getModifiersEx() & MouseEvent.BUTTON3_DOWN_MASK) == MouseEvent.BUTTON3_DOWN_MASK;
+			boolean shift = e.isShiftDown();
+			boolean ctrl = e.isControlDown();
+			boolean zoom = button3 || OSPRuntime.isPopupTrigger(e);
+			boolean remove = OSPRuntime.isMac ? shift && ctrl : ctrl;
+			return zoom? STATE_ZOOM: 
+				e.isAltDown()? STATE_MOVE: 
+				remove? STATE_SELECT_REMOVE:
+				shift? 	STATE_SELECT_ADD: 
+								STATE_SELECT;
+		}
+
+		protected void doMouseSelectorDragged(MouseEvent e) {
+			boolean add = e.isShiftDown();
+			boolean remove = e.isControlDown();
+			switch (mouseState) {
+			case STATE_ZOOM:
+				setMouseCursor(SELECT_ZOOM_CURSOR);
+				//$FALL-THROUGH$
+			case STATE_MOVE:
+				return;
+			case STATE_SELECT:
+			case STATE_SELECT_ADD:
+			case STATE_SELECT_REMOVE:
+				mouseState = remove ? STATE_SELECT_REMOVE: 
+					add? STATE_SELECT_ADD: STATE_SELECT;
+				setMouseCursor(remove ? SELECT_REMOVE_CURSOR : 
+					add? SELECT_ADD_CURSOR: SELECT_CURSOR);
+			}
+			mouseDraggedAction(e, e.isControlDown(), add);
+		}
+
+		protected void doMouseSelectorPressed(MouseEvent e) {
+			mouseState = getMouseState(e);
+			switch (mouseState) {
+			case STATE_MOVE: // cursor set by axes
+				return;
+			case STATE_ZOOM:
+				setMouseCursor(SELECT_ZOOM_CURSOR);
+				return;
+			case STATE_SELECT:
+				if (interactive == null) {
+					setMouseCursor(SELECT_CURSOR);
+				}
+				break;
+			case STATE_SELECT_ADD:
+				if (interactive == null) {
+					setMouseCursor(SELECT_ADD_CURSOR);
+				}
+				break;
+			case STATE_SELECT_REMOVE:
+				if (interactive == null) {
+					setMouseCursor(SELECT_REMOVE_CURSOR);
+				}
+			}
+			mousePressedAction(e, e.isControlDown(), e.isShiftDown());
+		}
+
+		protected void doMouseSelectorMoved(MouseEvent e) {
+			if (!tab.freezeMeasurement) {
+				measurementX = e.getX();
+				measurementIndex = -1;
+			}
+			refreshMeasurements();
+		}
+
+		protected void mouseDraggedAction(MouseEvent e, boolean controlDown, boolean shiftDown) {
+			Point point = e.getPoint();
+			tab.selectionChanged = true;
+			if (mouseDrawable == origin) {
+				selectionBox.visible = false;
+				double deltaX = 0, deltaY = 0;
+				int dx = origin.mouseDownPt.x - point.x;
+				int dy = origin.mouseDownPt.y - point.y;
+				if (shiftDown) {
+					if (Math.abs(dx) >= Math.abs(dy))
+						dy = 0;
+					else
+						dx = 0;
+				}
+				Dataset data = tab.dataTable.getDataset(xVar);
+				if (data != null && data instanceof DataColumn && origin.isVertHit) {
+					deltaX = dx / getXPixPerUnit();
+					double shift = tab.prevShiftX + deltaX;
+					DataColumn col = (DataColumn) data;
+					double prev = col.getShift();
+					col.setShift(shift);
+					tab.tabChanged(true);
+					// shift area limits
+					if (areaLimits[0].pointIndex > -1 && areaLimits[1].pointIndex > -1) {
+						areaLimits[0].refreshX();
+						areaLimits[1].refreshX();
+					} else {
+						areaLimits[0].setX(areaLimits[0].getX() + shift - prev);
+						areaLimits[1].setX(areaLimits[1].getX() + shift - prev);
+					}
+				}
+				data = tab.dataTable.getDataset(yVar);
+				if (data != null && data instanceof DataColumn && origin.isHorzHit) {
+					deltaY = -dy / getYPixPerUnit();
+					double shiftY = tab.prevShiftY + deltaY;
+					DataColumn col = (DataColumn) data;
+					col.setShift(shiftY);
+					tab.tabChanged(true);
+				}
+
+				tab.refreshAll(DataTable.MODE_VALUES);
+
+				lockedXMin = mouseDownXMin + deltaX;
+				lockedXMax = mouseDownXMax + deltaX;
+				lockedYMin = mouseDownYMin + deltaY;
+				lockedYMax = mouseDownYMax + deltaY;
+				tab.repaint();
+				return;
+			}
+
+			if (mouseState == STATE_INACTIVE) {
+				return;
+			}
+			Dataset data = tab.getWorkingData();
+			if (data == null) {
+				return;
+			}
+
+			// don't show selection box if adjusting an area limit line or zooming
+			boolean isSelectionBoxActive = mouseState != STATE_ZOOM &&
+					mouseDrawable != areaLimits[0] && 
+					mouseDrawable != areaLimits[1];
+			selectionBox.visible = isSelectionBoxActive;
+
+			int dx = point.x - selectionBox.xstart;
+			int dy = point.y - selectionBox.ystart;
+			selectionBox.setSize(dx, dy);
+			tab.selectionBoxChanged = true;
+			tab.refreshFit();
+			tab.repaint();
+		}
+
+		protected void mouseReleasedAction(MouseEvent e, boolean controlDown, boolean shiftDown) {
+			Point point = e.getPoint();
+			if (!tab.selectionChanged && tab.freezeMeasurement) {
+				tab.freezeMeasurement = false;
+				measurementX = point.x;
+				measurementIndex = -1;
+				refreshMeasurements();
+			}
+			tab.selectionChanged = false;
+			lockScale(false);
+			selectionBox.visible = false;
+			if (mouseDrawable != null) {
+				if (mouseDrawable == origin) {
+					tab.postShiftEdit();
+					((CrawlerSpinnerModel) tab.shiftXSpinner.getModel()).refreshDelta();
+					((CrawlerSpinnerModel) tab.shiftYSpinner.getModel()).refreshDelta();
+					tab.dataTable.dorepaint(5);
+				}
+				if (mouseDrawable == areaLimits[0])
+					areaLimits[0].isAdjusting = false;
+				else if (mouseDrawable == areaLimits[1])
+					areaLimits[1].isAdjusting = false;
+				setMouseCursor(mouseDrawable instanceof Selectable 
+						? ((Selectable) mouseDrawable).getPreferredCursor()
+						: Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+				if (mouseDrawable instanceof HighlightableDataset) {
+					HighlightableDataset data = (HighlightableDataset) mouseDrawable;
+					tab.updateTableHighlightUp(data);
+				}
+			}
+			tab.updateMouseUp();
+
+		}
+
+		protected void mousePressedAction(MouseEvent e, boolean controlDown, boolean shiftDown) {
+			Point point = e.getPoint();
+			mouseDrawable = getInteractive();
+
+			if (mouseDrawable == origin) {
+				selectionBox.visible = false;
+				origin.mouseDownPt = point;
+				lockScale(true);
+				return;
+			}
+
+			if (mouseDrawable == areaLimits[0]) {
+				areaLimits[0].setX(areaLimits[0].trueLimit);
+				areaLimits[0].isAdjusting = true;
+			}
+			else if (mouseDrawable == areaLimits[1]) {
+				areaLimits[1].setX(areaLimits[1].trueLimit);
+				areaLimits[1].isAdjusting = true;
+			}
+
+			// add or remove point if Interactive is dataset
+			if (mouseDrawable instanceof HighlightableDataset) {
+				HighlightableDataset data = (HighlightableDataset) mouseDrawable;
+				tab.updateTableHighlightDown(data, controlDown, shiftDown);
+				mouseState = STATE_INACTIVE;
+				return;
+			}
+			if (mouseDrawable != null) {
+				mouseState = STATE_INACTIVE;
+				return;
+			}
+			selectionBox.xstart = point.x;
+			selectionBox.ystart = point.y;
+			tab.updateMouseDown(controlDown, shiftDown);
+		}
 
 		/**
 		 * Constructor
 		 * 
 		 * @param dataset the initial dataset to plot
 		 */
-		protected DataToolPlotter(Dataset dataset) {
+		protected DataToolPlotter(DataToolTab tab, Dataset dataset) {
 			super((dataset == null) ? "x" //$NON-NLS-1$
 					: dataset.getColumnName(0),
 					(dataset == null) ? "y" //$NON-NLS-1$
 							: dataset.getColumnName(1),
 					""); //$NON-NLS-1$
+			this.tab = tab;
 			setAntialiasShapeOn(true);
 			selectionBox = new SelectionBox();
-			valueCrossbars = new Crossbars();
-			slopeLine = new SlopeLine();
-			origin = new XYAxes();
-			areaLimits[0] = new LimitLine();
-			areaLimits[1] = new LimitLine();
+			valueCrossbars = new Crossbars(this);
+			slopeLine = new SlopeLine(this);
+			origin = new XYAxes(this);
+			areaLimits[0] = new LimitLine(this);
+			areaLimits[1] = new LimitLine(this);
 			addDrawable(areaLimits[0]);
 			addDrawable(areaLimits[1]);
 			addDrawable(selectionBox);
 			addDrawable(origin);
 
+			if (dataset != null) {
+				addDrawable(dataset);
+				setTitle(dataset.getName());
+			}
+			// set new CoordinateStringBuilder
+			stringBuilder = new PlotCoordinateStringBuilder(this);
+			setCoordinateStringBuilder(stringBuilder);
+
+			addMouseListener(mouseSelector);
+			addMouseMotionListener(mouseSelector);
+
 			// create key listener to move origin, fix measurements and extend slope line
 			addKeyListener(new KeyAdapter() {
 
-				private BitSet keyBits = new BitSet(256);
-
 				@Override
 				public void keyPressed(KeyEvent e) {
-					// only handle the first event, ignore repeated keys
-					int keyCode = e.getKeyCode();
-					if (keyBits.get(keyCode))
-						return;
-					keyBits.set(keyCode);
-					if (e.getKeyCode() == KeyEvent.VK_ALT) {
-						mouseState = STATE_MOVE;
-						if (plot.selectionBox.visible) {
-							plot.selectionBox.visible = false;
-							plot.repaint();
-						}
-						return;
-					}
-					if (keyCode == KeyEvent.VK_SHIFT) {
-						if (interactive != null)
-							return;
-						boolean remove = e.isControlDown(); // we know that shift is down
-						switch (mouseState) {
-						case STATE_ZOOM:
-						case STATE_MOVE:
-							return;
-						case STATE_SELECT:
-						case STATE_SELECT_ADD:
-						case STATE_SELECT_REMOVE:
-							mouseState = remove ? STATE_SELECT_REMOVE : STATE_SELECT_ADD;
-							plot.setMouseCursor(remove ? SELECT_REMOVE_CURSOR : SELECT_ADD_CURSOR);
-							return;
-						case STATE_INACTIVE:
-							return;
-						}
-						return;
-					}
-					if (keyCode == KeyEvent.VK_CONTROL) {
-						if (interactive != null)
-							return;
-						switch (mouseState) {
-						case STATE_ZOOM:
-						case STATE_MOVE:
-							return;
-						case STATE_SELECT:
-						case STATE_SELECT_ADD:
-						case STATE_SELECT_REMOVE:
-							mouseState = STATE_SELECT_REMOVE;
-							plot.setMouseCursor(SELECT_REMOVE_CURSOR);
-							break;
-						case STATE_INACTIVE:
-//							if (!OSPRuntime.isMac)
-//								plot.setMouseCursor(SELECT_REMOVE_CURSOR);
-							break;
-						}
-						if (toggleMeasurement)
-							return;
-						toggleMeasurement = true;
-						refreshMeasurements();
-						refreshArea();
-						return;
-					}
-					if (keyCode == KeyEvent.VK_SPACE) {
-						if (!freezeMeasurement && e.isShiftDown()) {
-							freezeMeasurement = true;
-						} else {
-							freezeMeasurement = false;
-						}
-						if (!freezeMeasurement && mouseEvent != null) {
-							plot.measurementX = mouseEvent.getX();
-							plot.measurementIndex = -1;
-							plot.refreshMeasurements();
-						}
-						return;
-					}
-					if (keyCode == KeyEvent.VK_S && e.isShiftDown()) {
-						dataTool.slopeExtended = !dataTool.slopeExtended;
-						plot.refreshMeasurements();
-						return;
-					}
-					if (!originShiftEnabled)
-						return;
-					double dy = Double.NaN, dx = Double.NaN;
-					if (e.getKeyCode() == KeyEvent.VK_UP) {
-						if (e.isShiftDown()) {
-							dy = -10 / getYPixPerUnit();
-						} else {
-							dy = -1 / getYPixPerUnit();
-						}
-					} else if (e.getKeyCode() == KeyEvent.VK_DOWN) {
-						if (e.isShiftDown()) {
-							dy = 10 / getYPixPerUnit();
-						} else {
-							dy = 1 / getYPixPerUnit();
-						}
-					} else if (e.getKeyCode() == KeyEvent.VK_LEFT) {
-						if (e.isShiftDown()) {
-							dx = -10 / getXPixPerUnit();
-						} else {
-							dx = -1 / getXPixPerUnit();
-						}
-					} else if (e.getKeyCode() == KeyEvent.VK_RIGHT) {
-						if (e.isShiftDown()) {
-							dx = 10 / getXPixPerUnit();
-						} else {
-							dx = 1 / getXPixPerUnit();
-						}
-					}
-					if (!Double.isNaN(dx) || !Double.isNaN(dy)) {
-						if (!Double.isNaN(dx)) {
-							Dataset data = dataTable.getDataset(plot.xVar);
-
-							if (data != null && data instanceof DataColumn) {
-								DataColumn col = (DataColumn) data;
-								col.setShift(col.getShift() - dx);
-								tabChanged(true);
-								// shift area limits
-								if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
-									plot.areaLimits[0].refreshX();
-									plot.areaLimits[1].refreshX();
-								} else {
-									plot.areaLimits[0].setX(plot.areaLimits[0].getX() - dx);
-									plot.areaLimits[1].setX(plot.areaLimits[1].getX() - dx);
-								}
-							}
-						} else if (!Double.isNaN(dy)) {
-							Dataset data = dataTable.getDataset(plot.yVar);
-							if (data != null && data instanceof DataColumn) {
-								DataColumn col = (DataColumn) data;
-								col.setShift(col.getShift() + dy);
-								tabChanged(true);
-							}
-						}
-
-						refreshAll(DataTable.MODE_VALUES);
-
-						((CrawlerSpinnerModel) shiftXSpinner.getModel()).refreshDelta();
-						((CrawlerSpinnerModel) shiftYSpinner.getModel()).refreshDelta();
-						dataTable.dorepaint(5);
-					}
+					doPlotKeyPressed(e);
 				}
 
 				@Override
 				public void keyReleased(KeyEvent e) {
-					keyBits.clear(e.getKeyCode());
-					if (e.getKeyCode() == KeyEvent.VK_ALT) {
-						plot.setMouseCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
-						return;
-					}
-					if (e.getKeyCode() == KeyEvent.VK_SHIFT) {
-						if (interactive != null)
-							return;
-						switch (mouseState) {
-						case STATE_INACTIVE:
-							plot.setMouseCursor(e.isControlDown() && !OSPRuntime.isMac ? SELECT_REMOVE_CURSOR
-									: Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
-							return;
-						case STATE_ZOOM:
-						case STATE_MOVE:
-							return;
-						case STATE_SELECT:
-						case STATE_SELECT_ADD:
-						case STATE_SELECT_REMOVE:
-							boolean remove = e.isControlDown(); // we know that shift is up
-							mouseState = remove ? STATE_SELECT_REMOVE : STATE_SELECT;
-							plot.setMouseCursor(remove ? SELECT_REMOVE_CURSOR : SELECT_CURSOR);
-						}
-						return;
-					}
-					if (e.getKeyCode() == KeyEvent.VK_CONTROL) {
-						if (interactive != null)
-							return;
-						switch (mouseState) {
-						case STATE_INACTIVE:
-							plot.setMouseCursor(e.isShiftDown() ? SELECT_ADD_CURSOR
-									: Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
-							return;
-						case STATE_ZOOM:
-						case STATE_MOVE:
-							return;
-						case STATE_SELECT:
-						case STATE_SELECT_ADD:
-						case STATE_SELECT_REMOVE:
-							mouseState = e.isShiftDown() ? STATE_SELECT_ADD : STATE_SELECT;
-							plot.setMouseCursor(e.isShiftDown() ? SELECT_ADD_CURSOR : SELECT_CURSOR);
-						}
-						if (!toggleMeasurement)
-							return;
-						toggleMeasurement = false;
-						refreshMeasurements();
-						refreshArea();
-						return;
-					}
-					if (!originShiftEnabled)
-						return;
-					if (e.getKeyCode() == KeyEvent.VK_UP || e.getKeyCode() == KeyEvent.VK_DOWN
-							|| e.getKeyCode() == KeyEvent.VK_LEFT || e.getKeyCode() == KeyEvent.VK_RIGHT) {
-
-						postShiftEdit();
-					}
+					doPlotKeyReleased(e);
 				}
 
 			});
 		}
 
+		private BitSet keyBits = new BitSet(256);
+
+		protected void doPlotKeyPressed(KeyEvent e) {
+			// only handle the first event, ignore repeated keys
+			int keyCode = e.getKeyCode();
+			if (keyBits.get(keyCode))
+				return;
+			keyBits.set(keyCode);
+			if (e.getKeyCode() == KeyEvent.VK_ALT) {
+				mouseState = STATE_MOVE;
+				if (selectionBox.visible) {
+					selectionBox.visible = false;
+					repaint();
+				}
+				return;
+			}
+			if (keyCode == KeyEvent.VK_SHIFT) {
+				if (interactive != null)
+					return;
+				boolean remove = e.isControlDown(); // we know that shift is down
+				switch (mouseState) {
+				case STATE_ZOOM:
+				case STATE_MOVE:
+					return;
+				case STATE_SELECT:
+				case STATE_SELECT_ADD:
+				case STATE_SELECT_REMOVE:
+					mouseState = remove ? STATE_SELECT_REMOVE : STATE_SELECT_ADD;
+					setMouseCursor(remove ? SELECT_REMOVE_CURSOR : SELECT_ADD_CURSOR);
+					return;
+				case STATE_INACTIVE:
+					return;
+				}
+				return;
+			}
+			if (keyCode == KeyEvent.VK_CONTROL) {
+				if (interactive != null)
+					return;
+				switch (mouseState) {
+				case STATE_ZOOM:
+				case STATE_MOVE:
+					return;
+				case STATE_SELECT:
+				case STATE_SELECT_ADD:
+				case STATE_SELECT_REMOVE:
+					mouseState = STATE_SELECT_REMOVE;
+					setMouseCursor(SELECT_REMOVE_CURSOR);
+					break;
+				case STATE_INACTIVE:
+//					if (!OSPRuntime.isMac)
+//						setMouseCursor(SELECT_REMOVE_CURSOR);
+					break;
+				}
+				if (tab.toggleMeasurement)
+					return;
+				tab.toggleMeasurement = true;
+				refreshMeasurements();
+				refreshArea();
+				return;
+			}
+			if (keyCode == KeyEvent.VK_SPACE) {
+				if (!tab.freezeMeasurement && e.isShiftDown()) {
+					tab.freezeMeasurement = true;
+				} else {
+					tab.freezeMeasurement = false;
+				}
+				if (!tab.freezeMeasurement && mouseEvent != null) {
+					measurementX = mouseEvent.getX();
+					measurementIndex = -1;
+					refreshMeasurements();
+				}
+				return;
+			}
+			if (keyCode == KeyEvent.VK_S && e.isShiftDown()) {
+				tab.dataTool.slopeExtended = !tab.dataTool.slopeExtended;
+				refreshMeasurements();
+				return;
+			}
+			if (!tab.originShiftEnabled)
+				return;
+			double dy = Double.NaN, dx = Double.NaN;
+			if (e.getKeyCode() == KeyEvent.VK_UP) {
+				if (e.isShiftDown()) {
+					dy = -10 / getYPixPerUnit();
+				} else {
+					dy = -1 / getYPixPerUnit();
+				}
+			} else if (e.getKeyCode() == KeyEvent.VK_DOWN) {
+				if (e.isShiftDown()) {
+					dy = 10 / getYPixPerUnit();
+				} else {
+					dy = 1 / getYPixPerUnit();
+				}
+			} else if (e.getKeyCode() == KeyEvent.VK_LEFT) {
+				if (e.isShiftDown()) {
+					dx = -10 / getXPixPerUnit();
+				} else {
+					dx = -1 / getXPixPerUnit();
+				}
+			} else if (e.getKeyCode() == KeyEvent.VK_RIGHT) {
+				if (e.isShiftDown()) {
+					dx = 10 / getXPixPerUnit();
+				} else {
+					dx = 1 / getXPixPerUnit();
+				}
+			}
+			if (!Double.isNaN(dx) || !Double.isNaN(dy)) {
+				if (!Double.isNaN(dx)) {
+					Dataset data = tab.dataTable.getDataset(xVar);
+
+					if (data != null && data instanceof DataColumn) {
+						DataColumn col = (DataColumn) data;
+						col.setShift(col.getShift() - dx);
+						tab.tabChanged(true);
+						// shift area limits
+						if (areaLimits[0].pointIndex > -1 && areaLimits[1].pointIndex > -1) {
+							areaLimits[0].refreshX();
+							areaLimits[1].refreshX();
+						} else {
+							areaLimits[0].setX(areaLimits[0].getX() - dx);
+							areaLimits[1].setX(areaLimits[1].getX() - dx);
+						}
+					}
+				} else if (!Double.isNaN(dy)) {
+					Dataset data = tab.dataTable.getDataset(yVar);
+					if (data != null && data instanceof DataColumn) {
+						DataColumn col = (DataColumn) data;
+						col.setShift(col.getShift() + dy);
+						tab.tabChanged(true);
+					}
+				}
+
+				tab.refreshAll(DataTable.MODE_VALUES);
+
+				((CrawlerSpinnerModel) tab.shiftXSpinner.getModel()).refreshDelta();
+				((CrawlerSpinnerModel) tab.shiftYSpinner.getModel()).refreshDelta();
+				tab.dataTable.dorepaint(5);
+			}
+		}
+
+		protected void doPlotKeyReleased(KeyEvent e) {
+			keyBits.clear(e.getKeyCode());
+			if (e.getKeyCode() == KeyEvent.VK_ALT) {
+				setMouseCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+				return;
+			}
+			if (e.getKeyCode() == KeyEvent.VK_SHIFT) {
+				if (interactive != null)
+					return;
+				switch (mouseState) {
+				case STATE_INACTIVE:
+					setMouseCursor(e.isControlDown() && !OSPRuntime.isMac ? SELECT_REMOVE_CURSOR
+							: Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+					return;
+				case STATE_ZOOM:
+				case STATE_MOVE:
+					return;
+				case STATE_SELECT:
+				case STATE_SELECT_ADD:
+				case STATE_SELECT_REMOVE:
+					boolean remove = e.isControlDown(); // we know that shift is up
+					mouseState = remove ? STATE_SELECT_REMOVE : STATE_SELECT;
+					setMouseCursor(remove ? SELECT_REMOVE_CURSOR : SELECT_CURSOR);
+				}
+				return;
+			}
+			if (e.getKeyCode() == KeyEvent.VK_CONTROL) {
+				if (interactive != null)
+					return;
+				switch (mouseState) {
+				case STATE_INACTIVE:
+					setMouseCursor(e.isShiftDown() ? SELECT_ADD_CURSOR
+							: Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+					return;
+				case STATE_ZOOM:
+				case STATE_MOVE:
+					return;
+				case STATE_SELECT:
+				case STATE_SELECT_ADD:
+				case STATE_SELECT_REMOVE:
+					mouseState = e.isShiftDown() ? STATE_SELECT_ADD : STATE_SELECT;
+					setMouseCursor(e.isShiftDown() ? SELECT_ADD_CURSOR : SELECT_CURSOR);
+				}
+				if (!tab.toggleMeasurement)
+					return;
+				tab.toggleMeasurement = false;
+				refreshMeasurements();
+				refreshArea();
+				return;
+			}
+			if (!tab.originShiftEnabled)
+				return;
+			if (e.getKeyCode() == KeyEvent.VK_UP || e.getKeyCode() == KeyEvent.VK_DOWN
+					|| e.getKeyCode() == KeyEvent.VK_LEFT || e.getKeyCode() == KeyEvent.VK_RIGHT) {
+
+				tab.postShiftEdit();
+			}
+		}
+
+		public void refresh() {
+			if (positionVisible || slopeVisible) {
+				refreshMeasurements();
+			}
+			if (areaVisible) {
+				refreshArea();
+			}
+		}
+
 		@Override
 		public boolean isZoomEvent(MouseEvent e) {
-			return OSPRuntime.isPopupTrigger(e) && !(mouseState == STATE_SELECT || mouseState == STATE_SELECT_ADD
-					|| mouseState == STATE_SELECT_REMOVE);
+			if (!OSPRuntime.isPopupTrigger(e))
+				return false;
+			switch (mouseState) {
+			case STATE_SELECT:
+			case STATE_SELECT_ADD:
+			case STATE_SELECT_REMOVE:
+				return true;
+		    default:
+				return false;
+			}
 		}
 
 		@Override
@@ -3513,8 +3519,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		@Override
 		protected void refreshDecimalSeparators() {
 			super.refreshDecimalSeparators();
-			if (dataTool.getSelectedTab() == DataToolTab.this) {
-				dataTool.refreshDecimalSeparators();
+			if (tab.dataTool.getSelectedTab() == tab) {
+				tab.dataTool.refreshDecimalSeparators();
 			}
 		}
 
@@ -3557,7 +3563,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				areaDataset.setMarkerShape(Dataset.AREA);
 				areaDataset.setConnected(false);
 				areaDataset.setMarkerColor(new Color(102, 102, 102, 51));
-				Dataset data = dataTable.workingData;
+				Dataset data = tab.dataTable.workingData;
 				if ((data != null) && (data.getIndex() > 1)) {
 					areaLimits[0].x = data.getXMin();
 					areaLimits[1].x = data.getXMax();
@@ -3577,16 +3583,16 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					}
 				}
 			}
-			refreshPlot();
+			tab.refreshPlot();
 			setMessage(createMessage());
 		}
 
 		@Override
 		protected void paintDrawableList(Graphics g, ArrayList<Drawable> tempList) {
 			String s = null;
-			if (curveFitter.getDrawer() != null
-					&& curveFitter.getDrawer().isVisible() && tempList.contains(curveFitter.getDrawer())) {
-				double[] ylimits = curveFitter.getDrawer().getYRange();
+			if (tab.curveFitter.getDrawer() != null
+					&& tab.curveFitter.getDrawer().isVisible() && tempList.contains(tab.curveFitter.getDrawer())) {
+				double[] ylimits = tab.curveFitter.getDrawer().getYRange();
 				if (ylimits[0] != ylimits[1] && (ylimits[0] >= this.getYMax() || ylimits[1] <= this.getYMin())) {
 					s = ToolsRes.getString("DataToolTab.Plot.Message.FitNotVisible")
 							+ (message == null || message == "" ? "" : "  " + message);
@@ -3603,28 +3609,26 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		 */
 		protected void refreshMeasurements() {
 
-			HighlightableDataset data = dataTable.workingData;
+			HighlightableDataset data = tab.dataTable.workingData;
 			if (mouseEvent != null) {
-				Interactive ia = plot.getInteractive();
+				Interactive ia = getInteractive();
 				if (ia instanceof HighlightableDataset) {
 					data = (HighlightableDataset) ia;
 				}
 			}
-
-			if (data != null && (positionVisible || slopeVisible || areaVisible)) {
-
+			if (data == null || !isMeasuring()) {
+				slope = value = Double.NaN;
+			} else {
 				int j = measurementIndex;
-				double x = plot.pixToX(measurementX);
+				double x = pixToX(measurementX);
 				if (data.getIndex() > 0 && j < 0) {
-					measurementIndex = j = plot.findIndexNearestX(x, data);
+					measurementIndex = j = findIndexNearestX(x, data);
 				}
-
 				double[] xpoints = data.getXPointsRaw();
 				double[] ypoints = data.getYPointsRaw();
 
-				boolean measureData = !isFitterVisible() || (measureFit && toggleMeasurement)
-						|| (!measureFit && !toggleMeasurement);
-				FunctionDrawer drawer = getCurveFitter().getDrawer();
+				boolean measureData = tab.doMeasureData();
+				FunctionDrawer drawer = tab.getCurveFitter().getDrawer();
 
 				boolean positionOrSlopeChanged = false;
 				if (positionVisible) {
@@ -3639,14 +3643,14 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					}
 
 					positionOrSlopeChanged = (!Double.isNaN(xtemp) && !Double.isNaN(ytemp)
-							&& (xtemp != plot.valueCrossbars.x || ytemp != plot.valueCrossbars.y));
+							&& (xtemp != valueCrossbars.x || ytemp != valueCrossbars.y));
 
 					if (positionOrSlopeChanged) {
-						plot.value = ytemp;
-						plot.valueCrossbars.x = xtemp;
-						plot.valueCrossbars.y = ytemp;
-						plot.xVar = data.getXColumnName();
-						plot.yVar = data.getYColumnName();
+						value = ytemp;
+						valueCrossbars.x = xtemp;
+						valueCrossbars.y = ytemp;
+						xVar = data.getXColumnName();
+						yVar = data.getYColumnName();
 					}
 				}
 				if (slopeVisible) {
@@ -3659,27 +3663,29 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					} else if (!measureData) {
 						xtemp = x;
 						ytemp = drawer.evaluate(x);
-						double dx = 1 / plot.getXPixPerUnit();
+						double dx = 1 / getXPixPerUnit();
 						slopetemp = (drawer.evaluate(x + dx) - drawer.evaluate(x - dx)) / (2 * dx);
 					}
 
 					positionOrSlopeChanged = positionOrSlopeChanged || (!Double.isNaN(xtemp) && !Double.isNaN(ytemp)
 							&& !Double.isNaN(slopetemp)
-							&& (xtemp != plot.slopeLine.x || ytemp != plot.slopeLine.y || slopetemp != plot.slope));
+							&& (xtemp != slopeLine.x || ytemp != slopeLine.y || slopetemp != slope));
 
 					if (positionOrSlopeChanged) {
-						plot.slopeLine.x = xtemp;
-						plot.slopeLine.y = ytemp;
-						plot.slope = slopetemp;
+						slopeLine.x = xtemp;
+						slopeLine.y = ytemp;
+						slope = slopetemp;
 					}
 				}
-				plot.setMessage(plot.createMessage());
-
+				setMessage(createMessage());
 				if (positionOrSlopeChanged)
-					plot.repaint();
-			} else {
-				plot.slope = plot.value = Double.NaN;
+					repaint();
 			}
+
+		}
+		
+		protected boolean isMeasuring() {
+			return ((positionVisible || slopeVisible || areaVisible));
 		}
 
 		/**
@@ -3690,16 +3696,15 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				return;
 			}
 			area = 0;
-			Dataset data = dataTable.workingData;
+			Dataset data = tab.dataTable.workingData;
 			if (data == null) {
 				areaVisible = false;
 				setMessage(createMessage());
 				return;
 			}
 
-			boolean measureData = !isFitterVisible() || (measureFit && toggleMeasurement)
-					|| (!measureFit && !toggleMeasurement);
-			FunctionDrawer drawer = getCurveFitter().getDrawer();
+			boolean measureData = tab.doMeasureData();
+			FunctionDrawer drawer = tab.getCurveFitter().getDrawer();
 			areaLimits[0].refreshX();
 			areaLimits[1].refreshX();
 			double lower = Math.min(areaLimits[0].x, areaLimits[1].x);
@@ -3717,7 +3722,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				xp = data.getXPointsRaw();
 				yp = data.getYPointsRaw(); // Y will be shifted if appropriate
 			} else {
-				numpts = plot.xToPix(upper) - plot.xToPix(lower);
+				numpts = xToPix(upper) - xToPix(lower);
 				double delta = (upper - lower) / numpts;
 				xp = new double[numpts];
 				yp = new double[numpts];
@@ -3738,37 +3743,18 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				}
 			}
 
-//			
-//			// find data points within range
-//			ArrayList<Double> x = new ArrayList<Double>();
-//			ArrayList<Double> y = new ArrayList<Double>();
-//			for (int i = 0; i < numpts; i++) {
-//				if (xpoints[i] >= lower && xpoints[i] <= upper && !Double.isNaN(ypoints[i])) {
-//					x.add(xpoints[i]);
-//					y.add(ypoints[i]);
-//				}
-//			}
 			if (!bsPoints.isEmpty()) {
-
 				xpoints = new double[n];
 				ypoints = new double[n];
 				for (int p = 0, i = bsPoints.nextSetBit(0); i >= 0; i = bsPoints.nextSetBit(i + 1), p++) {
 					xpoints[p] = xp[i];
 					ypoints[p] = yp[i];
 				}
-//				
-//				
-//				xpoints = new double[x.size()];
-//				ypoints = new double[x.size()];
-//				for (int i = 0; i < numpts; i++) {
-//					xpoints[i] = x.get(i);
-//					ypoints[i] = y.get(i);
-//				}
 				areaDataset.append(xpoints[0], 0);
 				areaDataset.append(xpoints, ypoints);
 				areaDataset.append(xpoints[n - 1], 0);
 				if (n > 1) {
-					plot.addDrawableAtIndex(0, areaDataset);
+					addDrawableAtIndex(0, areaDataset);
 					// determine area under the curve
 					area = ypoints[0] * (xpoints[1] - xpoints[0]);
 					area += ypoints[n - 1] * (xpoints[n - 1] - xpoints[n - 2]);
@@ -3802,8 +3788,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			double[] xpoints = data.getXPointsRaw();
 			double[] ypoints = data.getYPointsRaw();
 			// limit x to plot area
-			double min = plot.getXMin();
-			double max = plot.getXMax();
+			double min = getXMin();
+			double max = getXMax();
 
 			return findNearestXIndex(x, xpoints, ypoints, len, min, max);
 		}
@@ -3813,7 +3799,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		 */
 		protected String createMessage() {
 			String xAxis = xVar, yAxis = yVar;
-			if (originShiftEnabled) {
+			if (tab.originShiftEnabled) {
 				xAxis += DataTable.SHIFTED;
 				yAxis += DataTable.SHIFTED;
 			}
@@ -3821,24 +3807,24 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			StringBuffer buf = new StringBuffer();
 			if (positionVisible && !Double.isNaN(value)) {
 				buf.append(TeXParser.removeSubscripting(xAxis) + "="); //$NON-NLS-1$
-				buf.append(format(plot.valueCrossbars.x, getXMax() - getXMin()));
+				buf.append(format(valueCrossbars.x, getXMax() - getXMin()));
 				buf.append("  "); //$NON-NLS-1$
 				buf.append(TeXParser.removeSubscripting(yAxis) + "="); //$NON-NLS-1$
-				buf.append(format(plot.valueCrossbars.y, getYMax() - getYMin()));
+				buf.append(format(valueCrossbars.y, getYMax() - getYMin()));
 			}
 			if (slopeVisible && !Double.isNaN(slope)) {
 				if (buf.length() > 0) {
 					buf.append("  "); //$NON-NLS-1$
 				}
 				buf.append(ToolsRes.getString("DataToolPlotter.Message.Slope")); //$NON-NLS-1$
-				buf.append(format(plot.slope, 0));
+				buf.append(format(slope, 0));
 			}
 			if (areaVisible) {
 				if (buf.length() > 0) {
 					buf.append("  "); //$NON-NLS-1$
 				}
 				buf.append(ToolsRes.getString("DataToolPlotter.Message.Area")); //$NON-NLS-1$
-				buf.append(format(plot.area, 0));
+				buf.append(format(area, 0));
 			}
 			message = buf.toString();
 			return message;
@@ -3878,7 +3864,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			xAxis = TeXParser.removeSubscripting(xAxis);
 			yAxis = TeXParser.removeSubscripting(yAxis);
 
-			if (originShiftEnabled) {
+			if (tab.originShiftEnabled) {
 				xAxis = xAxis + DataTable.SHIFTED;
 				yAxis = yAxis + DataTable.SHIFTED;
 			}
@@ -3891,12 +3877,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			coordinateStrBuilder.setCoordinateLabels(xAxis + "=", "  " + yAxis + "="); //$NON-NLS-1$//$NON-NLS-2$ //$NON-NLS-3$
 
 			// set origin and selected point shift labels
-			String label = ToolsRes.getString("DataToolTab.Origin.Label") + ":  "; //$NON-NLS-1$ //$NON-NLS-2$
-			shiftXLabel.setText(label + xVar);
-			shiftYLabel.setText(yVar);
-			label = ToolsRes.getString("DataToolTab.Selection.Label") + ":  "; //$NON-NLS-1$ //$NON-NLS-2$
-			selectedXLabel.setText(label + xVar);
-			selectedYLabel.setText(yVar);
+			tab.setShiftLabels(xVar, yVar);
 		}
 
 		/**
@@ -3940,9 +3921,14 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		/**
 		 * An inner class to draw crossbars on the measured point.
 		 */
-		protected class Crossbars {
+		protected static class Crossbars {
 			double x, y;
 			Color color = new Color(0, 0, 0);
+			private DataToolPlotter plot;
+
+			public Crossbars(DataToolPlotter plot) {
+				this.plot = plot;
+			}
 
 			/**
 			 * Draws the crossbars on the specified Graphics.
@@ -3950,13 +3936,13 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			 * @param g the Graphics object
 			 */
 			public void draw(Graphics g) {
-				if (!positionVisible || java.lang.Double.isNaN(value)) {
+				if (!plot.positionVisible || java.lang.Double.isNaN(plot.value)) {
 					return;
 				}
 				Color c = g.getColor();
 				g.setColor(color);
-				g.drawLine(getLeftGutter(), yToPix(y), getWidth() - getRightGutter() - 1, yToPix(y));
-				g.drawLine(xToPix(x), getTopGutter(), xToPix(x), getHeight() - getBottomGutter() - 1);
+				g.drawLine(plot.getLeftGutter(), plot.yToPix(y), plot.getWidth() - plot.getRightGutter() - 1, plot.yToPix(y));
+				g.drawLine(plot.xToPix(x), plot.getTopGutter(), plot.xToPix(x), plot.getHeight() - plot.getBottomGutter() - 1);
 				g.setColor(c);
 			}
 
@@ -3965,31 +3951,35 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		/**
 		 * An inner class to draw a slope line on the measured point.
 		 */
-		protected class SlopeLine extends Line2D.Double {
+		protected static class SlopeLine extends Line2D.Double {
 			double x, y;
 			Stroke stroke = new BasicStroke(2.5f);
 			int length = 30;
 			Color color = new Color(102, 102, 102);
+			private DataToolPlotter plot;
 
+			protected SlopeLine(DataToolPlotter plot) {
+				this.plot = plot;
+			}
 			/**
 			 * Draws this slope line on the specified Graphics.
 			 * 
 			 * @param g the Graphics object
 			 */
 			public void draw(Graphics g) {
-				if (!slopeVisible || java.lang.Double.isNaN(slope)) {
+				if (!plot.slopeVisible || java.lang.Double.isNaN(plot.slope)) {
 					return;
 				}
 				Graphics2D g2 = (Graphics2D) g.create();
-				double dxPix = 1 * getXPixPerUnit();
-				double dyPix = slope * getYPixPerUnit();
+				double dxPix = 1 * plot.getXPixPerUnit();
+				double dyPix = plot.slope * plot.getYPixPerUnit();
 				double hyp = Math.sqrt(dxPix * dxPix + dyPix * dyPix);
 				double sin = dyPix / hyp;
 				double cos = dxPix / hyp;
-				int xCenter = xToPix(x);
-				int yCenter = yToPix(y);
+				int xCenter = plot.xToPix(x);
+				int yCenter = plot.yToPix(y);
 				int len = length;
-				if (dataTool.slopeExtended) {
+				if (plot.tab.dataTool.slopeExtended) {
 					len *= 40;
 					int w = plot.getWidth() - plot.getRightGutter() - plot.getLeftGutter();
 					int h = plot.getHeight() - plot.getTopGutter() - plot.getBottomGutter();
@@ -4005,10 +3995,12 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			}
 		} // end SlopeLine class
 
+		//__________________________ static methods and classes ___________________________
+
 		/**
 		 * An inner class that draws a vertical limit line for areas.
 		 */
-		protected class LimitLine extends Line2D.Double implements Selectable {
+		protected static class LimitLine extends Line2D.Double implements Selectable {
 			int pointIndex = -1;
 			double x, trueLimit;
 			Stroke stroke = new BasicStroke(1.5f);
@@ -4017,10 +4009,18 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			Color trueLimitColor;
 			Cursor move;
 			boolean isAdjusting;
+			private DataToolPlotter plot;
+			private DataToolTab tab;
 
+
+			protected LimitLine(DataToolPlotter plot) {
+				this.plot = plot;
+				this.tab = plot.tab;
+			}
+			
 			@Override
 			public void draw(DrawingPanel panel, Graphics g) {
-				if (!areaVisible) {
+				if (!plot.areaVisible) {
 					return;
 				}
 				if (trueLimitColor == null) {
@@ -4030,7 +4030,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 				// set this to current limit line position
 				int y0 = plot.getTopGutter();
-				int y1 = plot.getBounds().height - plot.getBottomGutter();
+				int y1 = getBounds().height - plot.getBottomGutter();
 				int x1 = plot.xToPix(x);
 				setLine(x1 + 1, y0, x1 + 1, y1);
 
@@ -4051,10 +4051,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 			@Override
 			public Interactive findInteractive(DrawingPanel panel, int xpix, int ypix) {
-				if (areaVisible && hitRect.contains(xpix, ypix)) {
-					return this;
-				}
-				return null;
+				return (plot.areaVisible && hitRect.contains(xpix, ypix) ? this : null);
 			}
 
 			@Override
@@ -4076,46 +4073,46 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 			@Override
 			public void setX(double x) {
-				Dataset data = dataTable.workingData;
+				Dataset data = tab.dataTable.workingData;
 				pointIndex = -1;
-				if (mouseEvent != null && mouseEvent.isShiftDown()) {
-					pointIndex = findIndexNearestX(x, data);
+				if (plot.mouseEvent != null && plot.mouseEvent.isShiftDown()) {
+					pointIndex = plot.findIndexNearestX(x, data);
 				}
 				this.x = (pointIndex == -1) ? x : data.getX(pointIndex);
-				refreshArea();
-				createMessage();
-				plot.setMessage(message);
+				plot.refreshArea();
+				plot.createMessage();
+				plot.setMessage(plot.message);
 			}
 
 			@Override
 			public boolean isMeasured() {
-				return areaVisible;
+				return plot.areaVisible;
 			}
 
 			@Override
 			public double getXMin() {
-				Dataset data = dataTable.workingData;
+				Dataset data = tab.dataTable.workingData;
 				double dx = 0, min = 0;
 				if ((data != null) && (data.getIndex() > 1)) {
 					dx = Math.abs(data.getXMax() - data.getXMin());
 					min = Math.min(data.getXMax(), data.getXMin());
 				} else {
-					dx = Math.abs(areaLimits[0].x - areaLimits[1].x);
-					min = Math.min(areaLimits[0].x, areaLimits[1].x);
+					dx = Math.abs(plot.areaLimits[0].x - plot.areaLimits[1].x);
+					min = Math.min(plot.areaLimits[0].x, plot.areaLimits[1].x);
 				}
 				return min - 0.02 * dx;
 			}
 
 			@Override
 			public double getXMax() {
-				Dataset data = dataTable.workingData;
+				Dataset data = tab.dataTable.workingData;
 				double dx = 0, max = 0;
 				if ((data != null) && (data.getIndex() > 1)) {
 					dx = Math.abs(data.getXMax() - data.getXMin());
 					max = Math.max(data.getXMax(), data.getXMin());
 				} else {
-					dx = Math.abs(areaLimits[0].x - areaLimits[1].x);
-					max = Math.max(areaLimits[0].x, areaLimits[1].x);
+					dx = Math.abs(plot.areaLimits[0].x - plot.areaLimits[1].x);
+					max = Math.max(plot.areaLimits[0].x, plot.areaLimits[1].x);
 				}
 				return max + 0.02 * dx;
 			}
@@ -4134,8 +4131,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			 * refreshes the value of x based on current pointIndex.
 			 */
 			public void refreshX() {
-				double[] data = dataTable.workingData.getXPointsRaw();
-				int n = dataTable.workingData.getIndex();
+				double[] data = tab.dataTable.workingData.getXPointsRaw();
+				int n = tab.dataTable.workingData.getIndex();
 				if (pointIndex > -1 && pointIndex < n && !java.lang.Double.isNaN(data[pointIndex])) {
 					x = data[pointIndex];
 				}
@@ -4184,7 +4181,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		/**
 		 * An inner class that draws coordinate axes on the plot.
 		 */
-		protected class XYAxes extends TPoint {
+		protected static class XYAxes extends TPoint {
 			Line2D axisLine = new Line2D.Double();
 			Stroke stroke = new BasicStroke(1.0f);
 			Color color = Color.green.darker();
@@ -4193,7 +4190,11 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			Point mouseDownPt;
 			double mouseDownShiftX, mouseDownShiftY;
 			boolean isHorzHit, isVertHit;
+			private DataToolPlotter plot;
 
+			protected XYAxes(DataToolPlotter plot) {
+				this.plot = plot;
+			}
 			@Override
 			public void draw(DrawingPanel panel, Graphics g) {
 				Color gcolor = g.getColor();
@@ -4209,7 +4210,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				int yy = plot.yToPix(0);
 				g2.drawLine(xx, top, xx, bottom);
 				g2.drawLine(left, yy, right, yy);
-				if (originShiftEnabled) {
+				if (plot.tab.originShiftEnabled) {
 					g2.drawOval(xx - 6, yy - 6, 12, 12);
 				}
 				g.setColor(gcolor);
@@ -4224,7 +4225,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			public Interactive findInteractive(DrawingPanel panel, int xpix, int ypix) {
 				isHorzHit = false;
 				isVertHit = false;
-				if (originShiftEnabled) {
+				if (plot.tab.originShiftEnabled) {
 					isHorzHit = hitRectHorz.contains(xpix, ypix);
 					isVertHit = hitRectVert.contains(xpix, ypix);
 					if (hitOrigin.contains(xpix, ypix)) {
@@ -4239,7 +4240,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 			@Override
 			public boolean isMeasured() {
-				return originShiftEnabled;
+				return plot.tab.originShiftEnabled;
 			}
 
 			@Override
@@ -4272,8 +4273,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			 * @return the minimum setback
 			 */
 			private double getXSetback() {
-				if (originShiftEnabled && plot.dataPresent) {
-					Dataset data = dataTable.workingData;
+				if (plot.tab.originShiftEnabled && plot.dataPresent) {
+					Dataset data = plot.tab.dataTable.workingData;
 					double w = Math.abs(data.getXMax() - data.getXMin());
 					w = Math.max(w, Math.abs(getX() - data.getXMax()));
 					w = Math.max(w, Math.abs(getX() - data.getXMin()));
@@ -4288,8 +4289,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			 * @return the minimum setback
 			 */
 			private double getYSetback() {
-				if (originShiftEnabled && plot.dataPresent) {
-					Dataset data = dataTable.workingData;
+				if (plot.tab.originShiftEnabled && plot.dataPresent) {
+					Dataset data = plot.tab.dataTable.workingData;
 					double h = Math.abs(data.getYMax() - data.getYMin());
 					h = Math.max(h, Math.abs(getY() - data.getYMax()));
 					h = Math.max(h, Math.abs(getY() - data.getYMin()));
@@ -4303,11 +4304,15 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		/**
 		 * An inner CoordinateStringBuilder class that uses datatable formats.
 		 */
-		protected class PlotCoordinateStringBuilder extends CartesianCoordinateStringBuilder {
+		protected static class PlotCoordinateStringBuilder extends CartesianCoordinateStringBuilder {
 
 			String defaultXLabel = "x=", defaultYLabel = "  y="; //$NON-NLS-1$ //$NON-NLS-2$
+			private DataToolPlotter plot;
+			private DataToolTable table;
 
-			PlotCoordinateStringBuilder() {
+			PlotCoordinateStringBuilder(DataToolPlotter plot) {
+				this.plot = plot;
+				table = plot.tab.dataTable;
 				decimalFormat = org.opensourcephysics.numerics.Util.newDecimalFormat("0.00#"); //$NON-NLS-1$
 				scientificFormat = org.opensourcephysics.numerics.Util.newDecimalFormat("0.00#E0"); //$NON-NLS-1$
 			}
@@ -4316,11 +4321,11 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			public String getCoordinateString(DrawingPanel panel, MouseEvent e) {
 				// determine if x and y columns are actually displayed in the table
 				boolean xColDisplayed = false, yColDisplayed = false;
-				for (int i = 0; i < dataTable.getColumnCount(); i++) {
-					if (xVar != null && xVar.equals(dataTable.getColumnName(i))) {
+				for (int i = 0; i < table.getColumnCount(); i++) {
+					if (plot.xVar != null && plot.xVar.equals(table.getColumnName(i))) {
 						xColDisplayed = true;
 					}
-					if (yVar != null && yVar.equals(dataTable.getColumnName(i))) {
+					if (plot.yVar != null && plot.yVar.equals(table.getColumnName(i))) {
 						yColDisplayed = true;
 					}
 				}
@@ -4338,7 +4343,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				// get formatted values
 				Object xValue = "", yValue = ""; //$NON-NLS-1$ //$NON-NLS-2$
 				if (xColDisplayed) {
-					xValue = getFormattedValue(x, xVar);
+					xValue = getFormattedValue(x, plot.xVar);
 				} else {
 					if (Math.abs(x) > 100 || Math.abs(x) < 1.0) {
 						xValue = scientificFormat.format((float) x);
@@ -4347,7 +4352,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					}
 				}
 				if (yColDisplayed) {
-					yValue = getFormattedValue(y, yVar);
+					yValue = getFormattedValue(y, plot.yVar);
 				} else {
 					if (Math.abs(y) > 100 || Math.abs(y) < 1.0) {
 						yValue = scientificFormat.format((float) y);
@@ -4370,8 +4375,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				DecimalFormatSymbols symbols = OSPRuntime.getDecimalFormatSymbols();
 				scientificFormat.setDecimalFormatSymbols(symbols);
 				decimalFormat.setDecimalFormatSymbols(symbols);
-				sciFormat.setDecimalFormatSymbols(symbols);
-				fixedFormat.setDecimalFormatSymbols(symbols);
+				plot.sciFormat.setDecimalFormatSymbols(symbols);
+				plot.fixedFormat.setDecimalFormatSymbols(symbols);
 			}
 
 			/**
@@ -4386,15 +4391,15 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					return null;
 
 				int col = -1;
-				for (int i = 0; i < dataTable.getColumnCount(); i++) {
-					if (colName != null && colName.equals(dataTable.getColumnName(i))) {
+				for (int i = 0; i < table.getColumnCount(); i++) {
+					if (colName != null && colName.equals(table.getColumnName(i))) {
 						col = i;
 						break;
 					}
 				}
 				if (col > -1) {
-					TableCellRenderer renderer = dataTable.getCellRenderer(0, col);
-					Component c = renderer.getTableCellRendererComponent(dataTable, value, false, false, 0, col);
+					TableCellRenderer renderer = table.getCellRenderer(0, col);
+					Component c = renderer.getTableCellRendererComponent(table, value, false, false, 0, col);
 					if (c instanceof JLabel) {
 						String s = ((JLabel) c).getText().trim(); // formatting includes units, if any
 						return s;
@@ -4407,12 +4412,118 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 	} // end DataToolPlotter class
 
+	public void setShiftLabels(String xVar, String yVar) {
+		String label = ToolsRes.getString("DataToolTab.Origin.Label") + ":  "; //$NON-NLS-1$ //$NON-NLS-2$
+		shiftXLabel.setText(label + xVar);
+		shiftYLabel.setText(yVar);
+		label = ToolsRes.getString("DataToolTab.Selection.Label") + ":  "; //$NON-NLS-1$ //$NON-NLS-2$
+		selectedXLabel.setText(label + xVar);
+		selectedYLabel.setText(yVar);
+	}
+
+	public void updateMouseDown(boolean controlDown, boolean shiftDown) {
+		if (timerToFindHits == null && !OSPRuntime.isJS) { // BH 2020.02.14
+			timerToFindHits = new Timer(200, new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					findHits(!OSPRuntime.isJS);
+					timerToFindHits.restart();
+				}
+			});
+			timerToFindHits.setRepeats(false); // BH 2020.02.14
+		}
+		// prepare to drag
+		if (!controlDown && !shiftDown) {
+			dataTable.clearSelection();
+		}
+		// prefill rowsInside with currently selected rows
+		rowsInside.clear();
+		rowsInside.or(dataTable.getSelectedModelRowsBS());
+		recent.clear();
+		readyToFindHits = true;
+		if (timerToFindHits != null)
+			timerToFindHits.start();
+	}
+
+	public void updateMouseUp() {
+		if (timerToFindHits != null) {
+			timerToFindHits.stop();
+			timerToFindHits = null; // BH 2020.02.14
+		}
+		if (selectionBoxChanged) {
+			findHits(true);
+			selectionBoxChanged = false;
+		}
+		repaint();
+	}
+
+	public void updateTableHighlightDown(HighlightableDataset data, boolean controlDown, boolean shiftDown) {
+		int index = data.getHitIndex();
+		ListSelectionModel model = dataTable.getColumnModel().getSelectionModel();
+		int col = dataTable.getXColumn();
+		model.setSelectionInterval(col, col);
+		col = dataTable.getYColumn();
+		model.addSelectionInterval(col, col);
+		TableModel tableModel = dataTable.getModel();
+		for (int i = 1; i < tableModel.getColumnCount(); i++) {
+			if (data.getYColumnName().equals(dataTable.getColumnName(i))) {
+				model.addSelectionInterval(i, i);
+				if (col != i)
+					data.setHighlightColor(data.getFillColor());
+				data.setHighlighted(index, true);
+				break;
+			}
+		}
+		if (controlDown || shiftDown) {
+			BitSet rows = dataTable.getSelectedModelRowsBS();
+			if (shiftDown) {
+				rows.set(index);
+			}
+			else if (rows.get(index)) {
+				rows.clear(index);
+			} else {
+				rows.set(index);
+			}
+			if (!OSPRuntime.isJS) {
+				dataTable.setSelectedModelRowsBS(rows);
+				dataTable.selectModelRowsBS(rows); // DB needed so table displays multiple selected rows
+			}
+		} else {
+			dataTable.selectModelRows(new int[] { index });
+		}
+		dataTable.getSelectedData();
+		selectionChanged = true;
+		if (curveFitter.isAutoFit())
+			refreshFit();
+		repaint();
+	}
+
+	public void updateTableHighlightUp(HighlightableDataset data) {
+		TableModel tableModel = dataTable.getModel();
+		int yCol = dataTable.getYColumn();
+		ListSelectionModel model = dataTable.getColumnModel().getSelectionModel();
+		for (int i = tableModel.getColumnCount(); --i >= 1;) {
+			if (data.getYColumnName().equals(dataTable.getColumnName(i)) && yCol != i) {
+				// data.clearHighlights();
+				data.setHighlightColor(Color.YELLOW);
+				model.removeSelectionInterval(i, i);
+				break;
+			}
+		}
+	}
+
+	boolean doMeasureData() {
+		return (!isFitterVisible() || (measureFit && toggleMeasurement)
+		|| (!measureFit && !toggleMeasurement));
+	}
+
 	/**
 	 * A class to undo/redo origin shift edits.
 	 */
-	protected class ShiftEdit extends AbstractUndoableEdit {
+	protected static class ShiftEdit extends AbstractUndoableEdit {
 		double[] redoShift, undoShift;
 		String[] columnName;
+		private DataToolTab tab;
 
 		/**
 		 * Contructor.
@@ -4421,69 +4532,41 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		 * @param newShift  the new shift values {xShift, yShift}
 		 * @param prevShift the previous shift values {xShift, yShift}
 		 */
-		public ShiftEdit(String[] colNames, double[] newShifts, double[] prevShifts) {
+		public ShiftEdit(DataToolTab tab, String[] colNames, double[] newShifts, double[] prevShifts) {
 			columnName = colNames;
 			redoShift = newShifts;
 			undoShift = prevShifts;
+			this.tab = tab;
 		}
 
 		@Override
 		public void undo() throws CannotUndoException {
 			super.undo();
-			for (int i = 0; i < columnName.length; i++) {
-				Dataset data = dataTable.getDataset(columnName[i]);
-				if (data != null && data instanceof DataColumn) {
-					DataColumn dataCol = (DataColumn) data;
-					dataCol.setShift(undoShift[i]);
-					// shift area limits
-					if (i == 0) {
-						if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
-							plot.areaLimits[0].refreshX();
-							plot.areaLimits[1].refreshX();
-						} else {
-							plot.areaLimits[0].setX(plot.areaLimits[0].getX() + undoShift[0] - redoShift[0]);
-							plot.areaLimits[1].setX(plot.areaLimits[1].getX() + undoShift[0] - redoShift[0]);
-						}
-					}
-				}
-			}
-			refreshAll(DataTable.MODE_VALUES);
-			shiftEditListener.valueChanged = false;
+			tab.undoColumns(columnName, undoShift, redoShift);
 		}
 
 		@Override
 		public void redo() throws CannotUndoException {
 			super.redo();
-			for (int i = 0; i < columnName.length; i++) {
-				Dataset data = dataTable.getDataset(columnName[i]);
-				if (data != null && data instanceof DataColumn) {
-					DataColumn dataCol = (DataColumn) data;
-					dataCol.setShift(redoShift[i]);
-					// shift area limits
-					if (i == 0) {
-						if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
-							plot.areaLimits[0].refreshX();
-							plot.areaLimits[1].refreshX();
-						} else {
-							plot.areaLimits[0].setX(plot.areaLimits[0].getX() + redoShift[0] - undoShift[0]);
-							plot.areaLimits[1].setX(plot.areaLimits[1].getX() + redoShift[0] - undoShift[0]);
-						}
-					}
-				}
-			}
-			refreshAll(DataTable.MODE_VALUES);
-			shiftEditListener.valueChanged = false;
+			tab.redoColumns(columnName, undoShift, redoShift);
 		}
 	}
 
 	/**
 	 * A number spinner model with a settable delta.
 	 */
-	class CrawlerSpinnerModel extends AbstractSpinnerModel {
-		double val = 0;
-		double delta = 1;
-		double percentDelta = 1;
+	static class CrawlerSpinnerModel extends AbstractSpinnerModel {
+		private double val = 0;
+		private double delta = 1;
+		private double percentDelta = 1;
+		private DataToolTab tab;
+		private char type;
 
+		CrawlerSpinnerModel(DataToolTab tab, char type) {
+			this.tab = tab;
+			this.type = type;
+		}
+		
 		@Override
 		public Object getValue() {
 			return Double.valueOf(val);
@@ -4520,36 +4603,30 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			if (val != 0) {
 				delta = Math.abs(val * percentDelta / 100);
 			} else {
-				if (shiftXSpinner.getModel() == this) {
-					Dataset dataset = dataTable.getDataset(plot.xVar);
-					if (dataset != null) {
-						double range = dataset.getYMax() - dataset.getYMin();
-						delta = range * percentDelta / 100;
-					}
-				} else if (shiftYSpinner.getModel() == this) {
-					Dataset dataset = dataTable.getDataset(plot.yVar);
-					if (dataset != null) {
-						double range = dataset.getYMax() - dataset.getYMin();
-						delta = range * percentDelta / 100;
-					}
+				Dataset dataset = tab.dataTable.getDataset(type == 'x' ? tab.plot.xVar : tab.plot.yVar);
+				if (dataset != null) {
+					double range = dataset.getYMax() - dataset.getYMin();
+					delta = range * percentDelta / 100;
 				}
 			}
 		}
 
 	}
 
-	class ShiftEditListener implements ChangeListener, ActionListener {
+	static class ShiftEditListener implements ChangeListener, ActionListener {
 
 		// minimum time in ms between update requests
 		static final int MIN_TIME = 400;
 		long lastChange = System.currentTimeMillis();
 		boolean valueChanged = false;
 		Timer repeatTimer;
+		private DataToolTab tab;
 
-		public ShiftEditListener() {
+		public ShiftEditListener(DataToolTab tab) {
 			// timer polling every 200ms
 			repeatTimer = new Timer(200, this);
 			repeatTimer.start();
+			this.tab = tab;
 		}
 
 		@Override
@@ -4563,18 +4640,16 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		public void actionPerformed(ActionEvent e) {
 			if (valueChanged && (System.currentTimeMillis() - lastChange) > MIN_TIME) {
 				valueChanged = false;
-				if (shiftXField.hasFocus() || shiftYField.hasFocus()) {
+				if (tab.shiftXField.hasFocus() || tab.shiftYField.hasFocus()) {
 					// post undoable edit
-					postShiftEdit();
-				} else if (selectedXField.hasFocus() || selectedYField.hasFocus()) {
+					tab.postShiftEdit();
+				} else if (tab.selectedXField.hasFocus() || tab.selectedYField.hasFocus()) {
 					// post undoable edit
-					postShiftEdit();
+					tab.postShiftEdit();
 				}
 			}
 		}
 	}
-
-//__________________________ static methods and classes ___________________________
 
 	/**
 	 * Returns an ObjectLoader to save and load data for this class.
@@ -4585,53 +4660,83 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		return new Loader();
 	}
 
-//	public static int findNearestXIndex(double x, double[] xpoints, double[] ypoints, int len, double min, double max) {
-//
-//		x = Math.min(max, Math.max(min, x));
-//
-//
-//		// sort x data, keeping only points for which the y-value is not NaN
-//		ArrayList<Double> valid = new ArrayList<Double>();
-//		for (int i = 0; i < len; i++) {
-//			if (Double.isNaN(ypoints[i]))
-//				continue;
-//			valid.add(xpoints[i]);
-//		}
-//		Double[] sorted = valid.toArray(Double.valueOf[valid.size()]);
-//		java.util.Arrays.sort(sorted);
-//		int last = sorted.length - 1;
-//
-//		// check if pixel outside data range
-//		if (x < sorted[0]) {
-//			return 0;
-//		}
-//		if (x >= sorted[last]) {
-//			return last;
-//		}
-//
-//		// look thru sorted data to find point nearest x
-//		for (int i = 1; i < sorted.length; i++) {
-//			if (x >= sorted[i - 1] && x < sorted[i]) {
-//				// found it
-//				if (sorted[i - 1] < min) {
-//					x = sorted[i];
-//				} else if (sorted[i] > max) {
-//					x = sorted[i - 1];
-//				} else {
-//					x = (Math.abs(x - sorted[i - 1]) < Math.abs(x - sorted[i])) ? sorted[i - 1] : sorted[i];
-//				}
-//
-//				// find index of first data point with this value of x
-//				for (int j = 0; j < xpoints.length; j++) {
-//					if (xpoints[j] == x && !Double.isNaN(ypoints[j])) {
-//						return j;
-//					}
-//				}
-//				return -1;
-//			}
-//		}
-//		return -1; // none found (should never get here)
-//}
+	public JPopupMenu getVertVariablesPopup(String yLine) {
+		if (varPopup == null) {
+			buildVarPopup();
+		}
+		isHorzVarPopup = false;
+		FontSizer.setFonts(varPopup, FontSizer.getLevel());
+		for (Component c : varPopup.getComponents()) {
+			JMenuItem item = (JMenuItem) c;
+			if (yLine.equals(item.getActionCommand())) {
+				item.setFont(item.getFont().deriveFont(Font.BOLD));
+			} else {
+				item.setFont(item.getFont().deriveFont(Font.PLAIN));
+			}
+		}
+		return varPopup;
+	}
+
+	public JPopupMenu getHorzVariablesPopup(String xLine) {
+		if (varPopup == null) {
+			buildVarPopup();
+		}
+		isHorzVarPopup = true;
+		FontSizer.setFonts(varPopup, FontSizer.getLevel());
+		for (Component c : varPopup.getComponents()) {
+			JMenuItem item = (JMenuItem) c;
+			if (xLine.equals(item.getActionCommand())) {
+				item.setFont(item.getFont().deriveFont(Font.BOLD));
+			} else {
+				item.setFont(item.getFont().deriveFont(Font.PLAIN));
+			}
+		}
+		return varPopup;
+	}
+
+	void redoColumns(String[] columnName, double[] undoShift, double[] redoShift) {
+		for (int i = 0; i < columnName.length; i++) {
+			Dataset data = dataTable.getDataset(columnName[i]);
+			if (data != null && data instanceof DataColumn) {
+				DataColumn dataCol = (DataColumn) data;
+				dataCol.setShift(redoShift[i]);
+				// shift area limits
+				if (i == 0) {
+					if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
+						plot.areaLimits[0].refreshX();
+						plot.areaLimits[1].refreshX();
+					} else {
+						plot.areaLimits[0].setX(plot.areaLimits[0].getX() + redoShift[0] - undoShift[0]);
+						plot.areaLimits[1].setX(plot.areaLimits[1].getX() + redoShift[0] - undoShift[0]);
+					}
+				}
+			}
+		}
+		refreshAll(DataTable.MODE_VALUES);
+		shiftEditListener.valueChanged = false;
+	}
+
+	void undoColumns(String[] columnName, double[] undoShift, double[] redoShift) {
+		for (int i = 0; i < columnName.length; i++) {
+			Dataset data = dataTable.getDataset(columnName[i]);
+			if (data != null && data instanceof DataColumn) {
+				DataColumn dataCol = (DataColumn) data;
+				dataCol.setShift(undoShift[i]);
+				// shift area limits
+				if (i == 0) {
+					if (plot.areaLimits[0].pointIndex > -1 && plot.areaLimits[1].pointIndex > -1) {
+						plot.areaLimits[0].refreshX();
+						plot.areaLimits[1].refreshX();
+					} else {
+						plot.areaLimits[0].setX(plot.areaLimits[0].getX() + undoShift[0] - redoShift[0]);
+						plot.areaLimits[1].setX(plot.areaLimits[1].getX() + undoShift[0] - redoShift[0]);
+					}
+				}
+			}
+		}
+		refreshAll(DataTable.MODE_VALUES);
+		shiftEditListener.valueChanged = false;
+	}
 
 	/**
 	 * Far more efficient method of searching a sparse array. Just track the closest

@@ -143,7 +143,7 @@ public class LibraryBrowser extends JPanel {
 	protected final Library library = new Library();
 	protected final LibraryHistory history = new LibraryHistory();
 
-	private final LibraryWorkerManager workerManager = new LibraryWorkerManager();
+	private final LibraryWorkerManager workerManager = new LibraryWorkerManager(this);
 	private static Map<String, LibraryResource> searchResourceMap; // path to resource
 	private TreeMap<String, String> searchPathMap; // name to path
 	private static boolean isSearchMapLoaded = false;
@@ -1114,9 +1114,7 @@ public class LibraryBrowser extends JPanel {
 		loadCollectionAction = new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
-				collectionsMenu.setPopupMenuVisible(false);
-				loadTab(e.getActionCommand(), null);
+				doLoadCollectionAction(e.getActionCommand());
 			}
 		};
 
@@ -1469,6 +1467,12 @@ public class LibraryBrowser extends JPanel {
 		setMessage(null, null);
 	}
 
+	protected void doLoadCollectionAction(String title) {
+		javax.swing.MenuSelectionManager.defaultManager().clearSelectedPath();
+		collectionsMenu.setPopupMenuVisible(false);
+		loadTab(title, null);
+	}
+
 	private void doSearchAction() {
 		String searchTerm = searchField.getText().trim();
 		if (searchTerm.length() == 0)
@@ -1779,7 +1783,7 @@ public class LibraryBrowser extends JPanel {
 			boolean primary = path.contains("OSPPrimary"); //$NON-NLS-1$
 			Icon icon = primary ? expandIcon : contractIcon;
 			Icon heavyIcon = primary ? heavyExpandIcon : heavyContractIcon;
-			TabTitle tabTitle = new TabTitle(icon, heavyIcon);
+			TabTitle tabTitle = new TabTitle(this, icon, heavyIcon);
 			tabTitle.refreshFontSize();
 			tabTitle.iconLabel.setToolTipText(primary ? ToolsRes.getString("LibraryBrowser.Tooltip.Expand") : //$NON-NLS-1$
 					ToolsRes.getString("LibraryBrowser.Tooltip.Contract")); //$NON-NLS-1$
@@ -1825,8 +1829,7 @@ public class LibraryBrowser extends JPanel {
 		item.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				int i = tabbedPane.getSelectedIndex();
-				closeTab(i);
+				doCloseTabAction();
 			}
 		});
 		popup.add(item);
@@ -1845,6 +1848,10 @@ public class LibraryBrowser extends JPanel {
 		}
 		FontSizer.setFonts(popup, FontSizer.getLevel());
 		popup.show(tabbedPane, e.getX(), e.getY() + 8);
+	}
+
+	protected void doCloseTabAction() {
+		closeTab(tabbedPane.getSelectedIndex());
 	}
 
 	protected void doTabbedPaneChange() {
@@ -1918,8 +1925,12 @@ public class LibraryBrowser extends JPanel {
 			public void run() {
 				node.createChildNodes();
 				LibraryTreePanel.removeHTMLPaneNode(node);
-				getSelectedTreePanel().scrollToPath(((LibraryTreeNode) node.getLastChild()).getTreePath(), false);
-				getSelectedTreePanel().showInfo(node, "LibraryBrowser.processTargetCollection");
+				if (node.getChildCount() == 0) {
+					System.out.println("LibraryBrowser - node has no children");
+				} else {
+					getSelectedTreePanel().scrollToPath(((LibraryTreeNode) node.getLastChild()).getTreePath(), false);
+					getSelectedTreePanel().showInfo(node, "LibraryBrowser.processTargetCollection");
+				}
 				setCursor(Cursor.getDefaultCursor());
 			}
 
@@ -2270,23 +2281,7 @@ public class LibraryBrowser extends JPanel {
 				openRecentAction = new AbstractAction() {
 					@Override
 					public void actionPerformed(ActionEvent e) {
-						String path = e.getActionCommand();
-						history.addRecent(path, false);
-						// select tab if path is already loaded
-						int i = getTabIndexFromPath(path);
-						if (i > -1) {
-							tabbedPane.setSelectedIndex(i);
-							return;
-						}
-						if (!loadTabAndListen(path, null, "OpenRecent")) {
-							history.removeRecent(path);
-							refreshRecentMenu();
-							JOptionPane.showMessageDialog(LibraryBrowser.this,
-									ToolsRes.getString("LibraryBrowser.Dialog.FileNotFound.Message") //$NON-NLS-1$
-											+ ": " + path, //$NON-NLS-1$
-									ToolsRes.getString("LibraryBrowser.Dialog.FileNotFound.Title"), //$NON-NLS-1$
-									JOptionPane.WARNING_MESSAGE);
-						}
+						doOpenRecentAction(e.getActionCommand());
 					}
 				};
 			}
@@ -2306,6 +2301,25 @@ public class LibraryBrowser extends JPanel {
 			}
 		}
 		FontSizer.setMenuFonts(recentMenu);
+	}
+
+	protected void doOpenRecentAction(String path) {
+		history.addRecent(path, false);
+		// select tab if path is already loaded
+		int i = getTabIndexFromPath(path);
+		if (i > -1) {
+			tabbedPane.setSelectedIndex(i);
+			return;
+		}
+		if (!loadTabAndListen(path, null, "OpenRecent")) {
+			history.removeRecent(path);
+			refreshRecentMenu();
+			JOptionPane.showMessageDialog(LibraryBrowser.this,
+					ToolsRes.getString("LibraryBrowser.Dialog.FileNotFound.Message") //$NON-NLS-1$
+							+ ": " + path, //$NON-NLS-1$
+					ToolsRes.getString("LibraryBrowser.Dialog.FileNotFound.Title"), //$NON-NLS-1$
+					JOptionPane.WARNING_MESSAGE);
+		}
 	}
 
 	/**
@@ -2776,23 +2790,22 @@ public class LibraryBrowser extends JPanel {
 	/**
 	 * A class to display and handle actions for a ComPADRE tab title.
 	 */
-	class TabTitle extends JPanel {
+	static class TabTitle extends JPanel {
 		protected JLabel titleLabel, iconLabel;
 		protected Icon normalIcon, boldIcon;
+		private LibraryBrowser lbrowser;
 
-		TabTitle(Icon lightIcon, Icon heavyIcon) {
+		TabTitle(LibraryBrowser browser, Icon lightIcon, Icon heavyIcon) {
 			super(new BorderLayout());
+			this.lbrowser = browser;
 			this.setOpaque(false);
 			titleLabel = new JLabel();
 			iconLabel = new JLabel();
 			MouseAdapter selectTab = new MouseAdapter() {
 				@Override
 				public void mousePressed(MouseEvent e) {
-					if (!SwingUtilities.isLeftMouseButton(e))
-						return;
-					int index = tabbedPane.indexOfTabComponent(TabTitle.this);
-					if (index >= 0 && tabbedPane.isEnabled() && tabbedPane.isEnabledAt(index))
-						tabbedPane.setSelectedIndex(index);
+					if (SwingUtilities.isLeftMouseButton(e))
+						doSelectMe();
 				}
 			};
 			addMouseListener(selectTab);
@@ -2819,10 +2832,14 @@ public class LibraryBrowser extends JPanel {
 			setIcons(lightIcon, heavyIcon);
 		}
 
+		protected void doSelectMe() {
+			lbrowser.doSelectTab(this);
+		}
+
 		protected void doMouseClicked() {
-			boolean primaryOnly = (normalIcon == contractIcon);
-			if (processTabIconClicked(titleLabel.getText(), primaryOnly)) {
-				setIcons(primaryOnly ? expandIcon : contractIcon, primaryOnly ? heavyExpandIcon : heavyContractIcon);
+			boolean primaryOnly = (normalIcon == lbrowser.contractIcon);
+			if (lbrowser.processTabIconClicked(titleLabel.getText(), primaryOnly)) {
+				setIcons(primaryOnly ? lbrowser.expandIcon : lbrowser.contractIcon, primaryOnly ? lbrowser.heavyExpandIcon : lbrowser.heavyContractIcon);
 				iconLabel.setToolTipText(primaryOnly ? ToolsRes.getString("LibraryBrowser.Tooltip.Expand") : //$NON-NLS-1$
 						ToolsRes.getString("LibraryBrowser.Tooltip.Contract")); //$NON-NLS-1$
 			}
@@ -2885,6 +2902,12 @@ public class LibraryBrowser extends JPanel {
 			// save web-based tabs for done() method
 			history.setOpenTabPaths(done ? null : unopenedTabs.toArray(new String[unopenedTabs.size()]));
 		}
+	}
+
+	protected void doSelectTab(TabTitle title) {
+		int index = tabbedPane.indexOfTabComponent(title);
+		if (index >= 0 && tabbedPane.isEnabled() && tabbedPane.isEnabledAt(index))
+			tabbedPane.setSelectedIndex(index);
 	}
 
 	public void warnNotLoaded(String path) {
@@ -3196,34 +3219,39 @@ public class LibraryBrowser extends JPanel {
 	 * @author Bob Hanson
 	 *
 	 */
-	private class LibraryWorkerManager {
+	private static class LibraryWorkerManager {
 
+		private LibraryBrowser mbrowser;
+
+		LibraryWorkerManager(LibraryBrowser browser) {
+			this.mbrowser = browser;
+		}
 		private void startLibararyLoader() {
-			new LibraryInitializationWorker().execute();
+			new LibraryInitializationWorker(mbrowser).execute();
 		}
 
 		private void startSearch(String searchTerm) {
-			new LibrarySearchWorker(searchTerm).execute();
+			new LibrarySearchWorker(this, searchTerm).execute();
 		}
 
 		private void startTabLoading(String path, int index, List<String> treePath, PropertyChangeListener listener) {
-			new LibraryTabWorker(path, index, treePath, listener).execute();
+			new LibraryTabWorker(this, path, index, treePath, listener).execute();
 		}
 
 		public void setCommandAsync(LibraryTreeNode node, String path, boolean isCollection,
 				Consumer<Object> setAvailable) {
-			new LibraryWebWorker(node, path, isCollection, setAvailable).execute();
+			new LibraryWebWorker(this, node, path, isCollection, setAvailable).execute();
 		}
 
 		public void processTargetSelectionAsyc(LibraryResource record, Object hint) {
-			new LibraryWebWorker(record, hint).execute();
+			new LibraryWebWorker(this, record, hint).execute();
 		}
 
 		public void loadResourceAsync(String pathToRoot, Consumer<Object> resourceRefresher) {
-			new LibraryWebWorker(pathToRoot, resourceRefresher).execute();
+			new LibraryWebWorker(this, pathToRoot, resourceRefresher).execute();
 		}
 
-		private class LibraryWebWorker extends OSPRuntime.OSPWorker<Void, Void> {
+		private static class LibraryWebWorker extends OSPRuntime.OSPWorker<Void, Void> {
 
 			private String path;
 			private LibraryTreeNode node;
@@ -3233,21 +3261,29 @@ public class LibraryBrowser extends JPanel {
 			private LibraryResource resource;
 			private String type;
 			private Object hint;
+			private LibraryBrowser lbrowser;
+			private LibraryWorkerManager manager;
 
-			public LibraryWebWorker(LibraryResource record, Object hint) {
+			public LibraryWebWorker(LibraryWorkerManager manager, LibraryResource record, Object hint) {
+				this.manager = manager;
+				this.lbrowser = manager.mbrowser;
 				this.type = "openRecord";
 				this.resource = record;
 				this.hint = hint;
 			}
 
-			public LibraryWebWorker(String pathToRoot, Consumer<Object> resourceRefresher) {
+			public LibraryWebWorker(LibraryWorkerManager manager, String pathToRoot, Consumer<Object> resourceRefresher) {
+				this.manager = manager;
+				this.lbrowser = manager.mbrowser;
 				type = "loadResource";
 				this.path = pathToRoot;
 				this.consumer = resourceRefresher;
 			}
 
-			public LibraryWebWorker(LibraryTreeNode node, String path, boolean isCollection,
+			public LibraryWebWorker(LibraryWorkerManager manager, LibraryTreeNode node, String path, boolean isCollection,
 					Consumer<Object> setAvailable) {
+				this.manager = manager;
+				this.lbrowser = manager.mbrowser;
 				type = "isAvailable";
 				this.node = node;
 				this.path = path;
@@ -3264,10 +3300,10 @@ public class LibraryBrowser extends JPanel {
 					break;
 				case "loadResource":
 					// refresh only
-					resource = loadResourcePvt(path);
+					resource = manager.loadResourcePvt(path);
 					break;
 				case "isAvailable":
-					available = checkResourceAvailableAsycWorker(node, path, isCollection);
+					available = manager.checkResourceAvailableAsycWorker(node, path, isCollection);
 					break;
 				}
 				return null;
@@ -3295,7 +3331,7 @@ public class LibraryBrowser extends JPanel {
 				String uriPath = ResourceLoader.getURIPath(target);
 				// check for missing web targets
 				if (ResourceLoader.isHTTP(uriPath) && !ResourceLoader.isURLAvailable(uriPath)) {
-					new AsyncDialog().showMessageDialog(frame,
+					new AsyncDialog().showMessageDialog(lbrowser.frame,
 							ToolsRes.getString("LibraryBrowser.Dialog.NoResources.File") + " \"" + XML.getName(target) + "\" "
 									+ ToolsRes.getString("LibraryBrowser.Dialog.NoResources.Message"),
 							ToolsRes.getString("LibraryBrowser.Dialog.NoResources.Title"), JOptionPane.WARNING_MESSAGE, (e) -> {
@@ -3313,15 +3349,15 @@ public class LibraryBrowser extends JPanel {
 					case "pdf":
 					case "html":
 					case "htm":
-						setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+						lbrowser.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 						OSPDesktop.displayURL(uriPath);
 						if (OSPRuntime.isJS)
-							setVisible(false);
-						setCursor(Cursor.getDefaultCursor());
+							lbrowser.setVisible(false);
+						lbrowser.setCursor(Cursor.getDefaultCursor());
 						return;
 					case "xml":
 						if (record instanceof LibraryCollection)
-							open(target);
+							lbrowser.open(target);
 						break;
 					}
 				}
@@ -3330,14 +3366,14 @@ public class LibraryBrowser extends JPanel {
 				if (rtype.equals(LibraryResource.UNKNOWN_TYPE)) {
 					rtype = LibraryResource.getTypeFromPath(target, null);
 				}
-				if (getPropertyChangeListeners(PROPERTY_LIBRARY_TARGET).length > 0) {
+				if (lbrowser.getPropertyChangeListeners(PROPERTY_LIBRARY_TARGET).length > 0) {
 					switch (rtype) {
 					case LibraryResource.EJS_TYPE:
 					case LibraryResource.URL_TYPE:
 					case LibraryResource.COLLECTION_TYPE:
 						break;
 					default:
-						LibraryBrowser.this.firePropertyChange(PROPERTY_LIBRARY_TARGET, hint, record); // $NON-NLS-1$
+						lbrowser.firePropertyChange(PROPERTY_LIBRARY_TARGET, hint, record); // $NON-NLS-1$
 						break;
 					}
 				} else {
@@ -3387,11 +3423,11 @@ public class LibraryBrowser extends JPanel {
 			private void checkLoadLocalResourcePvt(LibraryResource record) {
 				String recentCollectionPath = getOSPPath() + RECENT_COLLECTION_NAME;
 				String lctarget = record.getAbsoluteTarget().toLowerCase();
-				int index = getTabIndexFromPath(recentCollectionPath);
+				int index = lbrowser.getTabIndexFromPath(recentCollectionPath);
 				if (index < 0 || ResourceLoader.isHTTP(lctarget) || !ResourceLoader.isJarZipTrz(lctarget, false))
 					return;
-				LibraryCollection collection = getRecentCollection();
-				LibraryResource child = loadResourcePvt(record.getAbsoluteTarget());
+				LibraryCollection collection = lbrowser.getRecentCollection();
+				LibraryResource child = manager.loadResourcePvt(record.getAbsoluteTarget());
 				if (child == null)
 					return;
 				// does collection already have resource with same target?
@@ -3412,7 +3448,7 @@ public class LibraryBrowser extends JPanel {
 				String prevName = child.getName();
 				List<String> treePath = child.getTreePath(null);
 				child.setName(prevName);
-				getTreePanel(index).loadLocalCollectionMetadata(collection, treePath);
+				lbrowser.getTreePanel(index).loadLocalCollectionMetadata(collection, treePath);
 			}
 
 
@@ -3421,38 +3457,44 @@ public class LibraryBrowser extends JPanel {
 		/**
 		 * A SwingWorker class to load the Library at startup.
 		 */
-		class LibraryInitializationWorker extends OSPRuntime.OSPWorker<Library, Object> {
+		static class LibraryInitializationWorker extends OSPRuntime.OSPWorker<Library, Object> {
+
+			private LibraryBrowser lbrowser;
+
+			public LibraryInitializationWorker(LibraryBrowser browser) {
+				this.lbrowser = browser;
+			}
 
 			@Override
 			public Library doInBackground() {
 				setMyThread(true);
-				if (history.libraryPath == null)
-					return library;
+				if (lbrowser.history.libraryPath == null)
+					return lbrowser.library;
 				Runnable webChecker = new Runnable() {
 					@Override
 					public void run() {
 						boolean[] isDialogShown = new boolean[] { false };
-						if (!isWebConnected(isDialogShown)) {
+						if (!lbrowser.isWebConnected(isDialogShown)) {
 							if (!isDialogShown[0] && ResourceLoader
 									.showWebConnectionDialog() == ResourceLoader.WEB_CONNECTION_RETRY) {
-								checkedWebConnection = false;
+								lbrowser.checkedWebConnection = false;
 								ResourceLoader.clearWebTest();
 								run();
 							}
 						}
 					}
 				};
-				if (!ResourceLoader.isHTTP(history.libraryPath)) {
+				if (!ResourceLoader.isHTTP(lbrowser.history.libraryPath)) {
 					// load library
-					loadMyLocalLibrary();
+					lbrowser.loadMyLocalLibrary();
 					webChecker.run();
 				} else {
 					webChecker.run(); // check web connection first
-					if (isWebConnected(null)) {
-						library.load(history.libraryPath);
+					if (lbrowser.isWebConnected(null)) {
+						lbrowser.library.load(lbrowser.history.libraryPath);
 					}
 				}
-				return library;
+				return lbrowser.library;
 			}
 
 			@Override
@@ -3460,40 +3502,44 @@ public class LibraryBrowser extends JPanel {
 				try {
 					// add previously open tabs not available for loading in doInBackground method
 					// but NOT when refreshing DL search data (non-null metadataLoaderListener)
-					String[] paths = history.getOpenTabPaths();
-					if (!history.haveMetadataLoaderListener && paths != null) {
+					String[] paths = lbrowser.history.getOpenTabPaths();
+					if (!lbrowser.history.haveMetadataLoaderListener && paths != null) {
 						for (String path : paths) {
-							boolean available = isWebConnected(null) && ResourceLoader.isHTTP(path);
+							boolean available = lbrowser.isWebConnected(null) && ResourceLoader.isHTTP(path);
 							if (available) {
-								addTabAndExecute(path, null, null);
+								lbrowser.addTabAndExecute(path, null, null);
 							}
 						}
 					}
 				} catch (Exception ignore) {
 				}
-				refreshCollectionsMenu();
-				refreshRecentMenu();
+				lbrowser.refreshCollectionsMenu();
+				lbrowser.refreshRecentMenu();
 				setMyThread(false);
 			}
 		}
 
-		private class LibrarySearchWorker extends OSPRuntime.OSPWorker<LibraryTreeNode, Object> {
+		private static class LibrarySearchWorker extends OSPRuntime.OSPWorker<LibraryTreeNode, Object> {
 			private String searchTerm;
+			private LibraryBrowser lbrowser;
+			private LibraryWorkerManager manager;
 
-			public LibrarySearchWorker(String searchTerm) {
+			public LibrarySearchWorker(LibraryWorkerManager manager, String searchTerm) {
+				this.manager = manager;
+				this.lbrowser = manager.mbrowser;
 				this.searchTerm = searchTerm;
 			}
 
 			@Override
 			public LibraryTreeNode doInBackground() {
 				setMyThread(true);
-				return searchFor(searchTerm.trim(), getSearchTargets());
+				return searchFor(searchTerm.trim(), lbrowser.getSearchTargets());
 			}
 
 			@Override
 			protected void done() {
 				try {
-					searchDone(searchTerm, get());
+					manager.searchDone(searchTerm, get());
 				} catch (Exception e) {
 					OSPRuntime.beep("LibraryBrowser.Searcher failed " + e.getMessage());
 				}
@@ -3549,7 +3595,7 @@ public class LibraryBrowser extends JPanel {
 				if (found.isEmpty())
 					return null;
 				TreeSet<LibraryResource> ordered = new TreeSet<>(found);
-				LibraryTreePanel treePanel = getSearchResultsTreePanel();
+				LibraryTreePanel treePanel = lbrowser.getSearchResultsTreePanel();
 				treePanel.setShowInfoEnabled(false);
 				LibraryTreeNode resultsNode = treePanel
 						.addOrReplaceCollectionByName("'" + searchPhrase.toLowerCase() + "' (" + found.size() + ")");
@@ -3991,9 +4037,9 @@ public class LibraryBrowser extends JPanel {
 			/** @j2sIgnore */
 			{
 				List<File> cacheFiles = ResourceLoader.getSearchFileList();
-				for (String nextPath : searchPathMap.values()) {
+				for (String nextPath : mbrowser.searchPathMap.values()) {
 					File cacheFile = ResourceLoader.getSearchCacheFile(nextPath);
-					if (cacheFiles.contains(cacheFile) && !library.getNoSearchSet().contains(nextPath)
+					if (cacheFiles.contains(cacheFile) && !mbrowser.library.getNoSearchSet().contains(nextPath)
 							&& (searchResourceMap == null || !searchResourceMap.keySet().contains(nextPath))) {
 						// cache file should be included in searchResourceMap but is not
 						XMLControl control = new XMLControlElement(cacheFile);
@@ -4007,9 +4053,9 @@ public class LibraryBrowser extends JPanel {
 				}
 			}
 			// add searchable web files for both Java and JS
-			TreeSet<String> paths = library.getAllPaths();
+			TreeSet<String> paths = mbrowser.library.getAllPaths();
 			XMLControl control;
-			Set<String> set = library.getNoSearchSet();
+			Set<String> set = mbrowser.library.getNoSearchSet();
 			for (String path : paths) {
 				if (!ResourceLoader.isHTTP(path) || set.contains(path))
 					continue;
@@ -4082,18 +4128,18 @@ public class LibraryBrowser extends JPanel {
 
 			List<File> temp = (OSPRuntime.isJS ? null : new ArrayList<File>());
 
-			if (searchPathMap == null)
-				searchPathMap = new TreeMap<>();
-			searchPathMap.clear();
-			TreeSet<String> paths = library.getAllPaths();
+			if (mbrowser.searchPathMap == null)
+				mbrowser.searchPathMap = new TreeMap<>();
+			mbrowser.searchPathMap.clear();
+			TreeSet<String> paths = mbrowser.library.getAllPaths();
 			for (String path : paths) {
 				if (path.contains("EJS") || !ResourceLoader.isHTTP(path))
 					continue;
 
-				String name = library.getAllPathsToNameMap().get(path);
+				String name = mbrowser.library.getAllPathsToNameMap().get(path);
 				if (LibraryComPADRE.isComPADREPath(path))
 					name = "ComPADRE " + name;
-				searchPathMap.put(name, path);
+				mbrowser.searchPathMap.put(name, path);
 				if (temp != null)
 					temp.add(ResourceLoader.getSearchCacheFile(path));
 			}
@@ -4108,25 +4154,12 @@ public class LibraryBrowser extends JPanel {
 						String name = control.getString("name");
 						if (name != null) {
 							String realPath = control.getString("real_path");
-							searchPathMap.put(name, realPath == null ? next.getPath() : realPath);
+							mbrowser.searchPathMap.put(name, realPath == null ? next.getPath() : realPath);
 						}
 					}
 				}
 			}
-
-			searchTargetPaths = new ArrayList<>();
-			searchTargetNames = new ArrayList<>();
-			for (String name : searchPathMap.keySet()) {
-				String path = searchPathMap.get(name);
-				searchTargetNames.add(name);
-				searchTargetPaths.add(path);
-				if (OSPRuntime.isJS) {
-					// search current tabs and ComPADRE targets by default
-					if (getTabIndexFromPath(path) > -1 || name.startsWith("ComPADRE")) {
-						library.getNoSearchSet().remove(path);
-					}
-				}
-			}
+			mbrowser.setSearchMap();
 		}
 
 		protected void searchDone(String searchTerm, LibraryTreeNode resultsTreeNode) {
@@ -4135,48 +4168,48 @@ public class LibraryBrowser extends JPanel {
 				setShowInfoEnabled(true);
 				return;
 			}
-			LibraryTreePanel treePanel = getSearchResultsTreePanel();
+			LibraryTreePanel treePanel = mbrowser.getSearchResultsTreePanel();
 			String title = treePanel.getCollection().getName();
-			int i = getTabIndexFromTitle(title);
-			synchronized (tabbedPane) {
+			int i = mbrowser.getTabIndexFromTitle(title);
+			synchronized (mbrowser.tabbedPane) {
 				if (i == -1)
-					tabbedPane.addTab(title, treePanel);
-				tabbedPane.setSelectedComponent(treePanel);
+					mbrowser.tabbedPane.addTab(title, treePanel);
+				mbrowser.tabbedPane.setSelectedComponent(treePanel);
 			}
 			LibraryTreePanel.removeHTMLPaneNode(resultsTreeNode);
-			refreshGUI();
+			mbrowser.refreshGUI();
 			setShowInfoEnabled(true);
 			treePanel.refreshModel(resultsTreeNode);
 		}
 
 		private void setShowInfoEnabled(boolean b) {
-			if (searchResultsTreePanel != null)
-				searchResultsTreePanel.setShowInfoEnabled(b);
+			if (mbrowser.searchResultsTreePanel != null)
+				mbrowser.searchResultsTreePanel.setShowInfoEnabled(b);
 		}
 
 		protected void notifySearchNotFound(String searchTerm) {
 			OSPRuntime.beep("LibraryBrowser " + searchTerm + " not found");
 			// give visual cue, too
 			setSearchText(ToolsRes.getString("LibraryBrowser.Search.NotFound"), "notifySearchNotFound"); //$NON-NLS-1$
-			JTextField f = searchField;
+			JTextField f = mbrowser.searchField;
 			Color color = f.getForeground();
 			f.setForeground(Color.RED);
 			f.setBackground(Color.white);
-			if (searchTimer == null) {
-				searchTimer = OSPRuntime.trigger(1000, (e) -> {
+			if (mbrowser.searchTimer == null) {
+				mbrowser.searchTimer = OSPRuntime.trigger(1000, (e) -> {
 					setSearchText(searchTerm, "timerTrigger");
 					f.setForeground(color);
 					f.selectAll();
 					f.setBackground(Color.white);
 				});
 			} else {
-				searchTimer.restart();
+				mbrowser.searchTimer.restart();
 			}
 
 		}
 
 		protected void setSearchText(String search, String by) {
-			searchField.setText(search);
+			mbrowser.searchField.setText(search);
 		}
 
 		/////////////////////////////// loader
@@ -4191,8 +4224,10 @@ public class LibraryBrowser extends JPanel {
 			int index;
 			List<String> treePath;
 			String path;
+			private LibraryBrowser lbrowser;
 
-			LibraryTabWorker(String pathToAdd, int tabIndex, List<String> treePath, PropertyChangeListener listener) {
+			LibraryTabWorker(LibraryWorkerManager manager, String pathToAdd, int tabIndex, List<String> treePath, PropertyChangeListener listener) {
+				this.lbrowser = manager.mbrowser;
 				path = pathToAdd;
 				index = tabIndex;
 				this.treePath = treePath;
@@ -4203,12 +4238,12 @@ public class LibraryBrowser extends JPanel {
 			@Override
 			public LibraryTreePanel doInBackground() {
 				setMyThread(true);
-				setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+				lbrowser.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
 				String realPath = path;
 				File cachedFile = ResourceLoader.getSearchCacheFile(path);
 				// ALWAYS open web collections if metadataLoaderListener is non-null
 				// since it is non-null only when refreshing metadata for JS
-				if (history.webMetadataLoaderListener == null && cachedFile.exists() && ResourceLoader.isHTTP(path)) {
+				if (lbrowser.history.webMetadataLoaderListener == null && cachedFile.exists() && ResourceLoader.isHTTP(path)) {
 					realPath = cachedFile.getAbsolutePath();
 				}
 				// BH 2020.04.14 added to speed up zip file checking
@@ -4254,7 +4289,7 @@ public class LibraryBrowser extends JPanel {
 							// open local files in the recentCollection instead of in their own tab
 							String recentCollectionPath = getOSPPath() + RECENT_COLLECTION_NAME;
 							path = recentCollectionPath;
-							LibraryCollection collection = getRecentCollection();
+							LibraryCollection collection = lbrowser.getRecentCollection();
 							// does collection already have resource with same target?
 							LibraryResource duplicate = null;
 							for (LibraryResource next : collection.getResources()) {
@@ -4275,11 +4310,11 @@ public class LibraryBrowser extends JPanel {
 								resource.collectionPath = recentCollectionPath;
 							}
 							treePath = resource.getTreePath(null);
-							index = getTabIndexFromPath(recentCollectionPath);
+							index = lbrowser.getTabIndexFromPath(recentCollectionPath);
 							resource = collection;
 						}
 					}
-					treePanel = index < 0 ? createLibraryTreePanel() : getTreePanel(index);
+					treePanel = index < 0 ? lbrowser.createLibraryTreePanel() : lbrowser.getTreePanel(index);
 					if (isLocal && isTRZ) {
 						// tab is non-editable XML
 						treePanel.setRootResource(resource, path, false, true);
@@ -4296,7 +4331,7 @@ public class LibraryBrowser extends JPanel {
 							if (ResourceLoader.isSearchPath(path))
 								editable = false;
 						}
-						treePanel.setRootResource(resource, path, editable, isResourcePathXML);
+						treePanel.setRootResource(resource, path, editable, lbrowser.isResourcePathXML);
 					}
 					return treePanel;
 				}
@@ -4311,22 +4346,22 @@ public class LibraryBrowser extends JPanel {
 						treePanel.setFontLevel(FontSizer.getLevel());
 
 						if (index < 0) {
-							tabbedPane.addTab("", treePanel); //$NON-NLS-1$
-							index = tabbedPane.getTabCount() - 1;
+							lbrowser.tabbedPane.addTab("", treePanel); //$NON-NLS-1$
+							index = lbrowser.tabbedPane.getTabCount() - 1;
 						}
-						refreshTabTitle(path, treePanel.rootResource);
-						tabbedPane.setToolTipTextAt(index, path);
+						lbrowser.refreshTabTitle(path, treePanel.rootResource);
+						lbrowser.tabbedPane.setToolTipTextAt(index, path);
 						treePanel.updateTree(treePath);
 						setProgress(index);
 					} else {
-						warnNotLoaded(path);
-						history.removeRecent(path);
-						refreshRecentMenu();
+						lbrowser.warnNotLoaded(path);
+						lbrowser.history.removeRecent(path);
+						lbrowser.refreshRecentMenu();
 						setProgress(-1);
 					}
 				} catch (Exception ignore) {
 				}
-				setCursor(Cursor.getDefaultCursor());
+				lbrowser.setCursor(Cursor.getDefaultCursor());
 				setMyThread(false);
 			}
 		}
@@ -4338,7 +4373,7 @@ public class LibraryBrowser extends JPanel {
 		 * @return the resource, or null if failed
 		 */
 		private LibraryResource loadResourcePvt(String path) {
-			isResourcePathXML = false;
+			mbrowser.isResourcePathXML = false;
 
 			// BH moving this forward; Java was looking at an "https://..." file
 			// path to check if it was a directory?? SwingJS was allowing it to be a
@@ -4357,19 +4392,19 @@ public class LibraryBrowser extends JPanel {
 
 			targetFile = new File(path);
 			if (targetFile.isDirectory()) {
-				return createCollectionFromDirectory(targetFile, targetFile, TRACKER_FILTER);
+				return mbrowser.createCollectionFromDirectory(targetFile, targetFile, TRACKER_FILTER);
 			}
 
 			if (!TRACKER_FILTER.accept(targetFile)) {
 				XMLControlElement control = (isHTTP ? new XMLControlElement(path) : new XMLControlElement(targetFile));
 				if (!control.failedToRead() && control.getObjectClass() != null
 						&& LibraryResource.class.isAssignableFrom(control.getObjectClass())) {
-					isResourcePathXML = true;
+					mbrowser.isResourcePathXML = true;
 					return (LibraryResource) control.loadObject(null);
 				}
 			}
 
-			return createResource(targetFile, targetFile.getParentFile(), TRACKER_FILTER);
+			return mbrowser.createResource(targetFile, targetFile.getParentFile(), TRACKER_FILTER);
 		}
 
 
@@ -4396,6 +4431,22 @@ public class LibraryBrowser extends JPanel {
 		int y = (dim.height - browser.getBounds().height) / 2;
 		browser.setLocation(x, y);
 		browser.setVisible(true);
+	}
+
+	public void setSearchMap() {
+		searchTargetPaths = new ArrayList<>();
+		searchTargetNames = new ArrayList<>();
+		for (String name : searchPathMap.keySet()) {
+			String path = searchPathMap.get(name);
+			searchTargetNames.add(name);
+			searchTargetPaths.add(path);
+			if (OSPRuntime.isJS) {
+				// search current tabs and ComPADRE targets by default
+				if (getTabIndexFromPath(path) > -1 || name.startsWith("ComPADRE")) {
+					library.getNoSearchSet().remove(path);
+				}
+			}
+		}
 	}
 
 //	/**

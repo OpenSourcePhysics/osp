@@ -231,7 +231,7 @@ public class FunctionPanel extends JPanel implements PropertyChangeListener {
 	 *
 	 * @return the table
 	 */
-	public FunctionEditor.Table getFunctionTable() {
+	public FunctionEditor.FTable getFunctionTable() {
 		return functionEditor.getTable();
 	}
 
@@ -240,7 +240,7 @@ public class FunctionPanel extends JPanel implements PropertyChangeListener {
 	 *
 	 * @return the table
 	 */
-	public FunctionEditor.Table getParamTable() {
+	public FunctionEditor.FTable getParamTable() {
 		return paramEditor.getTable();
 	}
 
