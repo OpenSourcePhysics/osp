@@ -104,8 +104,8 @@ import javajs.async.SwingJSUtils.Timeout;
  */
 public class OSPRuntime {
 
-	public static final String VERSION = "6.9.9-261228"; //$NON-NLS-1$
-	public static final String RELEASE_DATE = "28 Dec 2026"; //$NON-NLS-1$
+	public static final String VERSION = "6.9.9-270101"; //$NON-NLS-1$
+	public static final String RELEASE_DATE = "1 Jan 2027"; //$NON-NLS-1$
 	public static final String OSP_PROPERTY_LOCALE = "locale";
 
 	private static final String TRACKER_ONLINE = "https://opensourcephysics.github.io/tracker-online";
