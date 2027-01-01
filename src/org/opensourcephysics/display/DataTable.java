@@ -77,11 +77,6 @@ import org.opensourcephysics.tools.FunctionEditor;
  */
 public class DataTable extends JTable {
 
-//	public void paint(Graphics g) {
-	//		System.out.println("DataTable.paint clip=" + g.getClipBounds(new Rectangle()));
-	//		super.paint(g);
-	//	}
-
 	public static abstract class DataModel {
 
 		public abstract int getRowCount();

@@ -66,19 +66,18 @@ import org.opensourcephysics.tools.DataToolTable.WorkingDataset;
  * @version 2.0
  */
 @SuppressWarnings("serial")
-final public class DataToolPropsTable extends JTable {
+public class DataToolPropsTable extends JTable {
 	// static fields
-	
+
 	public static final String PROPERTY_PROPTABLE_DISPLAY = "display";
-	
-	
+
 	final static Color LIGHT_RED = new Color(255, 153, 153);
 	// instance fields
 	DataToolTable dataTable;
 	PropsTableModel propsModel;
 	DataToolTable.LabelRenderer labelRenderer;
 	// BH 2020.02.15 PropsRenderer propsRenderer;
-	MarkerEditor markerEditor = new MarkerEditor();
+	final MarkerEditor markerEditor;
 	JDialog styleDialog;
 	Dataset markerDataset = new Dataset();
 	Dataset lineDataset = new Dataset();
@@ -103,28 +102,33 @@ final public class DataToolPropsTable extends JTable {
 	public DataToolPropsTable(DataToolTable table) {
 		super();
 		dataTable = table;
-		propsModel = new PropsTableModel();
+		markerEditor = new MarkerEditor(this);
+		propsModel = new PropsTableModel(this);
 		addMouseMotionListener(new MouseInputAdapter() {
 			@Override
 			public void mouseMoved(MouseEvent e) {
-				int col = columnAtPoint(e.getPoint());
-				int labelCol = convertColumnIndexToView(0);
-				int xCol = (labelCol == 0) ? 1 : 0;
-				int row = rowAtPoint(e.getPoint());
-				if (col == labelCol || col == xCol || row == axisRow) {
-					setToolTipText(null);
-				} else {
-					if (row == markerRow) {
-						setToolTipText(ToolsRes.getString("DataToolPropsTable.Markers.Tooltip")); //$NON-NLS-1$
-					} else if (row == lineRow) {
-						setToolTipText(ToolsRes.getString("DataToolPropsTable.Lines.Tooltip")); //$NON-NLS-1$
-					} else if (row == styleRow) {
-						setToolTipText(ToolsRes.getString("DataToolPropsTable.Style.Tooltip")); //$NON-NLS-1$
-					}
-				}
+				doMouseMoved(e);
 			}
 		});
 		init();
+	}
+
+	protected void doMouseMoved(MouseEvent e) {
+		int col = columnAtPoint(e.getPoint());
+		int labelCol = convertColumnIndexToView(0);
+		int xCol = (labelCol == 0) ? 1 : 0;
+		int row = rowAtPoint(e.getPoint());
+		if (col == labelCol || col == xCol || row == axisRow) {
+			setToolTipText(null);
+		} else {
+			if (row == markerRow) {
+				setToolTipText(ToolsRes.getString("DataToolPropsTable.Markers.Tooltip")); //$NON-NLS-1$
+			} else if (row == lineRow) {
+				setToolTipText(ToolsRes.getString("DataToolPropsTable.Lines.Tooltip")); //$NON-NLS-1$
+			} else if (row == styleRow) {
+				setToolTipText(ToolsRes.getString("DataToolPropsTable.Style.Tooltip")); //$NON-NLS-1$
+			}
+		}
 	}
 
 	/**
@@ -259,6 +263,7 @@ final public class DataToolPropsTable extends JTable {
 	 */
 	@Override
 	public TableCellRenderer getCellRenderer(int row, int column) {
+
 		int i = dataTable.convertColumnIndexToModel(column);
 		if (i == 0) {
 			return labelRenderer;
@@ -267,7 +272,7 @@ final public class DataToolPropsTable extends JTable {
 		String name = row + " " + c.getHeaderValue().toString();
 		PropsRenderer pr = htCellRenderers.get(name);
 		if (pr == null || pr.width != c.getWidth())
-			htCellRenderers.put(name, pr = new PropsRenderer());
+			htCellRenderers.put(name, pr = new PropsRenderer(this));
 		return (row < 2 && column > 1 ? getDefaultRenderer(Boolean.class) : pr);
 	}
 
@@ -334,18 +339,8 @@ final public class DataToolPropsTable extends JTable {
 		shapeSpinner.addChangeListener(new ChangeListener() {
 			@Override
 			public void stateChanged(ChangeEvent e) {
-				String shape = shapeSpinner.getValue().toString();
-				for (int i = 0; i < shapeNames.length; i++) {
-					if (shapeNames[i].equals(shape)) {
-						WorkingDataset working = dataTable.workingMap.get(styleDialog.getName());
-						if (working != null) {
-							dataTable.dataToolTab.tabChanged = true;
-							working.setMarkerShape(shapeNumbers[i]);
-							markerDataset.setMarkerShape(shapeNumbers[i]);
-							styleDialog.repaint();
-							frame.repaint();
-						}
-					}
+				if (doShapeSpinnerChange()) {
+					frame.repaint();
 				}
 			}
 
@@ -362,13 +357,7 @@ final public class DataToolPropsTable extends JTable {
 		sizeSpinner.addChangeListener(new ChangeListener() {
 			@Override
 			public void stateChanged(ChangeEvent e) {
-				int size = ((Integer) sizeSpinner.getValue()).intValue();
-				WorkingDataset working = dataTable.workingMap.get(styleDialog.getName());
-				if (working != null) {
-					dataTable.dataToolTab.tabChanged = true;
-					working.setMarkerSize(size);
-					markerDataset.setMarkerSize(size);
-					styleDialog.repaint();
+				if (doSizeSpinnerChange()) { 
 					frame.repaint();
 				}
 			}
@@ -380,11 +369,7 @@ final public class DataToolPropsTable extends JTable {
 		markerVisCheckbox.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				WorkingDataset working = dataTable.workingMap.get(styleDialog.getName());
-				if (working != null) {
-					dataTable.dataToolTab.tabChanged(true);
-					working.setMarkersVisible(markerVisCheckbox.isSelected());
-					styleDialog.repaint();
+				if (doMarkerChecked()) {
 					frame.repaint();
 				}
 				repaint();
@@ -396,11 +381,7 @@ final public class DataToolPropsTable extends JTable {
 		lineVisCheckbox.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				WorkingDataset working = dataTable.workingMap.get(styleDialog.getName());
-				if (working != null) {
-					dataTable.dataToolTab.tabChanged(true);
-					working.setConnected(lineVisCheckbox.isSelected());
-					styleDialog.repaint();
+				if (doLineVisChecked()) {
 					frame.repaint();
 				}
 				repaint();
@@ -421,7 +402,7 @@ final public class DataToolPropsTable extends JTable {
 		markerPlot.setBorder(BorderFactory.createEtchedBorder());
 		markerPlot.setBackground(Color.white);
 		markerPlot.setAntialiasShapeOn(true);
-		
+
 		markerDataset.append(0, 0);
 		// BH don't know why this was (0,1); (0,0) centers the square
 		markerDataset.setName("marker");
@@ -451,19 +432,7 @@ final public class DataToolPropsTable extends JTable {
 		cc.getSelectionModel().addChangeListener(new ChangeListener() {
 			@Override
 			public void stateChanged(ChangeEvent e) {
-				Color color = cc.getColor();
-				WorkingDataset working = dataTable.workingMap.get(styleDialog.getName());
-				if (working != null) {
-					dataTable.dataToolTab.tabChanged = true;
-					if (colorPopup.getName().equals("marker")) { //$NON-NLS-1$
-						working.setColor(color, working.getLineColor());
-					} else {
-						working.setColor(working.getEdgeColor(), color);
-					}
-					markerDataset.setMarkerColor(working.getFillColor(), working.getEdgeColor());
-					lineDataset.setLineColor(working.getLineColor());
-					colorPopup.setVisible(false);
-					styleDialog.repaint();
+				if (doColorChosen(cc)) {
 					frame.repaint();
 				}
 			}
@@ -478,11 +447,7 @@ final public class DataToolPropsTable extends JTable {
 		ActionListener colorAction = new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				JButton b = (JButton) e.getSource();
-				colorPopup.setName((b == markerColorButton) ? "marker" : "line"); //$NON-NLS-1$ //$NON-NLS-2$
-				Point loc = b.getLocationOnScreen();
-				colorPopup.setLocation(loc.x, loc.y + b.getSize().height);
-				colorPopup.setVisible(true);
+				doColorPopup((JButton) e.getSource());
 			}
 
 		};
@@ -549,13 +514,95 @@ final public class DataToolPropsTable extends JTable {
 		return styleDialog;
 	}
 
+	protected boolean doLineVisChecked() {
+		WorkingDataset working = dataTable.workingMap.get(styleDialog.getName());
+		if (working == null)
+			return false;
+		dataTable.dataToolTab.tabChanged(true);
+		working.setConnected(lineVisCheckbox.isSelected());
+		styleDialog.repaint();
+		return true;
+	}
+
+	protected boolean doMarkerChecked() {
+		WorkingDataset working = dataTable.workingMap.get(styleDialog.getName());
+		if (working == null)
+			return false;
+		dataTable.dataToolTab.tabChanged(true);
+		working.setMarkersVisible(markerVisCheckbox.isSelected());
+		styleDialog.repaint();
+		return true;
+	}
+
+	protected boolean doSizeSpinnerChange() {
+		int size = ((Integer) sizeSpinner.getValue()).intValue();
+		WorkingDataset working = dataTable.workingMap.get(styleDialog.getName());
+		if (working == null)
+			return false;
+		dataTable.dataToolTab.tabChanged = true;
+		working.setMarkerSize(size);
+		markerDataset.setMarkerSize(size);
+		styleDialog.repaint();
+		return true;
+	}
+
+	protected void doColorPopup(JButton b) {
+		colorPopup.setName((b == markerColorButton) ? "marker" : "line"); //$NON-NLS-1$ //$NON-NLS-2$
+		Point loc = b.getLocationOnScreen();
+		colorPopup.setLocation(loc.x, loc.y + b.getSize().height);
+		colorPopup.setVisible(true);
+	}
+
+	protected boolean doColorChosen(JColorChooser cc) {
+		Color color = cc.getColor();
+		WorkingDataset working = dataTable.workingMap.get(styleDialog.getName());
+		if (working == null)
+			return false;
+		dataTable.dataToolTab.tabChanged = true;
+		if (colorPopup.getName().equals("marker")) { //$NON-NLS-1$
+			working.setColor(color, working.getLineColor());
+		} else {
+			working.setColor(working.getEdgeColor(), color);
+		}
+		markerDataset.setMarkerColor(working.getFillColor(), working.getEdgeColor());
+		lineDataset.setLineColor(working.getLineColor());
+		colorPopup.setVisible(false);
+		styleDialog.repaint();
+		return true;
+	}
+
+	protected boolean doShapeSpinnerChange() {
+		String shape = shapeSpinner.getValue().toString();
+		boolean doRepaint = false;
+		for (int i = 0; i < shapeNames.length; i++) {
+			if (shapeNames[i].equals(shape)) {
+				WorkingDataset working = dataTable.workingMap.get(styleDialog.getName());
+				if (working != null) {
+					dataTable.dataToolTab.tabChanged = true;
+					working.setMarkerShape(shapeNumbers[i]);
+					markerDataset.setMarkerShape(shapeNumbers[i]);
+					styleDialog.repaint();
+					doRepaint = true;
+				}
+			}
+		}
+		return doRepaint;
+	}
+
 	/**
 	 * A class to provide model data for this table.
 	 */
-	class PropsTableModel extends AbstractTableModel {
+	static class PropsTableModel extends AbstractTableModel {
+
+		private DataToolPropsTable table;
+
+		PropsTableModel(DataToolPropsTable table) {
+			this.table = table;
+		}
+
 		@Override
 		public String getColumnName(int col) {
-			return DataTable.unshiftName(dataTable.getColumnName(col));
+			return DataTable.unshiftName(table.dataTable.getColumnName(col));
 		}
 
 		@Override
@@ -565,29 +612,29 @@ final public class DataToolPropsTable extends JTable {
 
 		@Override
 		public int getColumnCount() {
-			return dataTable.getModel().getColumnCount();
+			return table.dataTable.getModel().getColumnCount();
 		}
 
 		@Override
 		public Object getValueAt(int row, int col) {
-			int labelCol = dataTable.convertColumnIndexToView(0);
+			int labelCol = table.dataTable.convertColumnIndexToView(0);
 			if (col == labelCol) {
-				return getPropLabels()[row];
+				return table.getPropLabels()[row];
 			}
 			int xCol = (labelCol == 0) ? 1 : 0;
 			int yCol = (labelCol < 2) ? 2 : 1;
-			if (row == axisRow) {
+			if (row == table.axisRow) {
 				if (col == xCol) {
 					return ToolsRes.getString("DataToolPropsTable.Axis.Horizontal"); //$NON-NLS-1$
 				}
 				return ToolsRes.getString("DataToolPropsTable.Axis.Vertical"); //$NON-NLS-1$
 			}
 			String name = getColumnName(col);
-			WorkingDataset data = dataTable.workingMap.get(name);
+			WorkingDataset data = table.dataTable.workingMap.get(name);
 			if (data == null) {
-				data = dataTable.getWorkingData(name);
+				data = table.dataTable.getWorkingData(name);
 			}
-			if (row == markerRow) {
+			if (row == table.markerRow) {
 				if ((col == yCol) && (data != null)) {
 					return Boolean.TRUE;
 				}
@@ -596,7 +643,7 @@ final public class DataToolPropsTable extends JTable {
 				}
 				return Boolean.valueOf(data != null && data.isMarkersVisible());
 			}
-			if (row == lineRow) {
+			if (row == table.lineRow) {
 				if (col == 0) {
 					return Boolean.FALSE;
 				}
@@ -611,16 +658,16 @@ final public class DataToolPropsTable extends JTable {
 
 		@Override
 		public boolean isCellEditable(int row, int col) {
-			if (row == axisRow) {
+			if (row == table.axisRow) {
 				return false;
 			}
-			int labelCol = dataTable.convertColumnIndexToView(0);
+			int labelCol = table.dataTable.convertColumnIndexToView(0);
 			int xCol = (labelCol == 0) ? 1 : 0;
 			int yCol = (labelCol < 2) ? 2 : 1;
 			if ((col == labelCol) || (col == xCol)) {
 				return false;
 			}
-			if ((col == yCol) && (row == markerRow)) {
+			if ((col == yCol) && (row == table.markerRow)) {
 				return false;
 			}
 			return true;
@@ -635,23 +682,23 @@ final public class DataToolPropsTable extends JTable {
 		@Override
 		public void setValueAt(Object value, int row, int col) {
 			if (value instanceof Boolean) {
-				dataTable.dataToolTab.tabChanged(true);
+				table.dataTable.dataToolTab.tabChanged(true);
 				boolean selected = ((Boolean) value).booleanValue();
 				String name = getColumnName(col);
-				WorkingDataset working = dataTable.workingMap.get(name);
-				if (row == markerRow) {
+				WorkingDataset working = table.dataTable.workingMap.get(name);
+				if (row == table.markerRow) {
 					working.setMarkersVisible(selected);
-				} else if (row == lineRow) {
+				} else if (row == table.lineRow) {
 					working.setConnected(selected);
 				}
-				int labelCol = dataTable.convertColumnIndexToView(0);
+				int labelCol = table.dataTable.convertColumnIndexToView(0);
 				int xCol = (labelCol == 0) ? 1 : 0;
 				String xName = getColumnName(xCol);
 				if ((working.getXSource() == null) || !working.getXSource().getYColumnName().equals(xName)) {
-					working.setXSource((dataTable.workingMap.get(xName)).getYSource());
+					working.setXSource((table.dataTable.workingMap.get(xName)).getYSource());
 				}
-				repaint();
-				firePropertyChange(PROPERTY_PROPTABLE_DISPLAY, null, name); //$NON-NLS-1$
+				table.repaint();
+				table.firePropertyChange(PROPERTY_PROPTABLE_DISPLAY, null, name); // $NON-NLS-1$
 			}
 		}
 
@@ -660,25 +707,27 @@ final public class DataToolPropsTable extends JTable {
 	/**
 	 * A class to render checkboxes and dataset markers.
 	 */
-	class PropsRenderer implements TableCellRenderer {
+	static class PropsRenderer implements TableCellRenderer {
 
 		public int width;
 		private JPanel panel;
 		private DrawingPanel plot;
 		private Dataset markerset;
 		private Dataset lineset;
+		private DataToolPropsTable table;
 
 		/**
 		 * Constructor PropsRenderer
 		 */
-		public PropsRenderer() {
+		public PropsRenderer(DataToolPropsTable table) {
+			this.table = table;
 		}
 
 		// Returns a component for the specified cell.
 		@Override
-		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus,
-				int row, int col) {
-			int labelCol = dataTable.convertColumnIndexToView(0);
+		public Component getTableCellRendererComponent(JTable jtable, Object value, boolean isSelected,
+				boolean hasFocus, int row, int col) {
+			int labelCol = table.dataTable.convertColumnIndexToView(0);
 			int xCol = (labelCol == 0) ? 1 : 0;
 			int yCol = (labelCol < 2) ? 2 : 1;
 			Color color = (col == xCol) ? DataToolTable.xAxisColor
@@ -687,8 +736,8 @@ final public class DataToolPropsTable extends JTable {
 				return null;
 			}
 			if (value instanceof String) {
-				Component c = getDefaultRenderer(String.class).getTableCellRendererComponent(DataToolPropsTable.this,
-						value, false, false, 0, 0);
+				Component c = table.getDefaultRenderer(String.class).getTableCellRendererComponent(table, value, false,
+						false, 0, 0);
 				JLabel label = (JLabel) c;
 				label.setHorizontalAlignment(SwingConstants.CENTER);
 				label.setBackground(color);
@@ -697,16 +746,16 @@ final public class DataToolPropsTable extends JTable {
 			}
 			if (value instanceof WorkingDataset) {
 				if (panel == null) {
-					width = getColumnModel().getColumn(col).getWidth();
+					width = table.getColumnModel().getColumn(col).getWidth();
 					panel = new JPanel(new GridLayout());
 					panel.setBorder(new CellBorder(new Color(240, 240, 240)));
-					panel.setBackground((row != axisRow) ? Color.white : color);
+					panel.setBackground((row != table.axisRow) ? Color.white : color);
 
 					plot = new DrawingPanel().dref(this);
 					plot.setBackground(Color.white);
 					plot.setAntialiasShapeOn(true);
 					// BH ensure dimension same w/ and w/o line
-					plot.setPreferredMinMax(-1, 1, 0, 2); 
+					plot.setPreferredMinMax(-1, 1, 0, 2);
 					markerset = new Dataset();
 					markerset.append(0, 1);
 
@@ -715,7 +764,7 @@ final public class DataToolPropsTable extends JTable {
 					lineset.setConnected(true);
 					lineset.append(-1, 2);
 					lineset.append(1, 0);
-					
+
 					plot.addDrawable(markerset);
 					plot.addDrawable(lineset);
 					panel.add(plot);
@@ -726,8 +775,8 @@ final public class DataToolPropsTable extends JTable {
 				markerset.setMarkerShape(working.markerType);
 //				markerset.setValueAt(Double.valueOf(working.markerType == Dataset.POST ? 1 : 0.5), 0, 0);
 				lineset.setLineColor(working.getLineColor());
-				Boolean markerVis = (Boolean) propsModel.getValueAt(markerRow, col);
-				Boolean lineVis = (Boolean) propsModel.getValueAt(lineRow, col);
+				Boolean markerVis = (Boolean) table.propsModel.getValueAt(table.markerRow, col);
+				Boolean lineVis = (Boolean) table.propsModel.getValueAt(table.lineRow, col);
 				plot.clear();
 				if (markerVis.booleanValue()) {
 					plot.addDrawable(markerset);
@@ -768,68 +817,19 @@ final public class DataToolPropsTable extends JTable {
 	/**
 	 * A class to edit dataset markers.
 	 */
-	class MarkerEditor extends AbstractCellEditor implements TableCellEditor {
+	static class MarkerEditor extends AbstractCellEditor implements TableCellEditor {
+
+		private DataToolPropsTable table;
+
+		MarkerEditor(DataToolPropsTable table) {
+			this.table = table;
+		}
+
 		// Gets the component to be displayed while editing.
 		@Override
-		public Component getTableCellEditorComponent(JTable table, Object value, boolean isSelected, int row, int col) {
-			JDialog dialog = getStyleDialog();
-			String name = getColumnName(col);
-			WorkingDataset working = dataTable.workingMap.get(name);
-			markerDataset.setMarkerColor(working.getFillColor(), working.getEdgeColor());
-			markerDataset.setMarkerSize(working.getMarkerSize());
-			markerDataset.setMarkerShape(working.markerType);
-			lineDataset.setLineColor(working.getLineColor());
-			closeButton.setText(ToolsRes.getString("Button.OK")); //$NON-NLS-1$
-			dialog.setName(null); // set to null to prevent changes when setting
-			sizeSpinner.setToolTipText(ToolsRes.getString("Spinner.MarkerSize.ToolTip")); //$NON-NLS-1$
-			sizeSpinner.setValue(Integer.valueOf(working.getMarkerSize()));
-			shapeSpinner.setToolTipText(ToolsRes.getString("Spinner.MarkerShape.ToolTip")); //$NON-NLS-1$
-			shapeNames = new String[] { ToolsRes.getString("Shape.Circle"), //$NON-NLS-1$
-					ToolsRes.getString("Shape.Square"), //$NON-NLS-1$
-					ToolsRes.getString("Shape.Pixel"), //$NON-NLS-1$
-					ToolsRes.getString("Shape.Bar"), //$NON-NLS-1$
-					ToolsRes.getString("Shape.Post") //$NON-NLS-1$
-			};
-			SpinnerModel model = new SpinnerListModel(shapeNames) {
-				@Override
-				public Object getNextValue() {
-					Object value = super.getNextValue();
-					if ((value == null) && (getList().size() > 0)) {
-						value = getList().get(0);
-					}
-					return value;
-				}
-
-				@Override
-				public Object getPreviousValue() {
-					Object value = super.getPreviousValue();
-					int n = getList().size();
-					if ((value == null) && (n > 0)) {
-						value = getList().get(n - 1);
-					}
-					return value;
-				}
-
-			};
-			shapeSpinner.setModel(model);
-			for (int i = 0; i < shapeNumbers.length; i++) {
-				if (shapeNumbers[i] == working.markerType) {
-					shapeSpinner.setValue(shapeNames[i]);
-				}
-			}
-			markerVisCheckbox.setSelected(working.isMarkersVisible());
-			markerVisCheckbox.setEnabled(!working.isWorkingYColumn());
-			lineVisCheckbox.setSelected(working.isConnected());
-			dialog.setName(name);
-			String var = TeXParser.removeSubscripting(name);
-			String title = ToolsRes.getString("DataToolPropsTable.Dialog.Title"); //$NON-NLS-1$
-			dialog.setTitle(title + " \"" + var + "\""); //$NON-NLS-1$ //$NON-NLS-2$
-			dialog.pack();
-			// a hack to make sure spinners are displayed correctly...
-			Dimension dim = dialog.getSize();
-			dim.width += 6;
-			dialog.setSize(dim);
-			dialog.setVisible(true);
+		public Component getTableCellEditorComponent(JTable jtable, Object value, boolean isSelected, int row,
+				int col) {
+			table.openCellEditDialog(col);
 			return null;
 		}
 
@@ -846,6 +846,67 @@ final public class DataToolPropsTable extends JTable {
 			if (r != null)
 				r.dispose();
 		}
+	}
+
+	public void openCellEditDialog(int col) {
+		JDialog dialog = getStyleDialog();
+		String name = getColumnName(col);
+		WorkingDataset working = dataTable.workingMap.get(name);
+		markerDataset.setMarkerColor(working.getFillColor(), working.getEdgeColor());
+		markerDataset.setMarkerSize(working.getMarkerSize());
+		markerDataset.setMarkerShape(working.markerType);
+		lineDataset.setLineColor(working.getLineColor());
+		closeButton.setText(ToolsRes.getString("Button.OK")); //$NON-NLS-1$
+		dialog.setName(null); // set to null to prevent changes when setting
+		sizeSpinner.setToolTipText(ToolsRes.getString("Spinner.MarkerSize.ToolTip")); //$NON-NLS-1$
+		sizeSpinner.setValue(Integer.valueOf(working.getMarkerSize()));
+		shapeSpinner.setToolTipText(ToolsRes.getString("Spinner.MarkerShape.ToolTip")); //$NON-NLS-1$
+		shapeNames = new String[] { ToolsRes.getString("Shape.Circle"), //$NON-NLS-1$
+				ToolsRes.getString("Shape.Square"), //$NON-NLS-1$
+				ToolsRes.getString("Shape.Pixel"), //$NON-NLS-1$
+				ToolsRes.getString("Shape.Bar"), //$NON-NLS-1$
+				ToolsRes.getString("Shape.Post") //$NON-NLS-1$
+		};
+		SpinnerModel model = new SpinnerListModel(shapeNames) {
+			@Override
+			public Object getNextValue() {
+				Object value = super.getNextValue();
+				if ((value == null) && (getList().size() > 0)) {
+					value = getList().get(0);
+				}
+				return value;
+			}
+
+			@Override
+			public Object getPreviousValue() {
+				Object value = super.getPreviousValue();
+				int n = getList().size();
+				if ((value == null) && (n > 0)) {
+					value = getList().get(n - 1);
+				}
+				return value;
+			}
+
+		};
+		shapeSpinner.setModel(model);
+		for (int i = 0; i < shapeNumbers.length; i++) {
+			if (shapeNumbers[i] == working.markerType) {
+				shapeSpinner.setValue(shapeNames[i]);
+			}
+		}
+		markerVisCheckbox.setSelected(working.isMarkersVisible());
+		markerVisCheckbox.setEnabled(!working.isWorkingYColumn());
+		lineVisCheckbox.setSelected(working.isConnected());
+		dialog.setName(name);
+		String var = TeXParser.removeSubscripting(name);
+		String title = ToolsRes.getString("DataToolPropsTable.Dialog.Title"); //$NON-NLS-1$
+		dialog.setTitle(title + " \"" + var + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+		dialog.pack();
+		// a hack to make sure spinners are displayed correctly...
+		Dimension dim = dialog.getSize();
+		dim.width += 6;
+		dialog.setSize(dim);
+		dialog.setVisible(true);
 	}
 }
 

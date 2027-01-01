@@ -375,18 +375,7 @@ public class VideoGrabber extends VideoCaptureTool {
 		recorderFrame.addWindowListener(new WindowAdapter() {
 			@Override
 			public void windowClosing(WindowEvent e) {
-				if (recorder instanceof ScratchVideoRecorder) {
-					ScratchVideoRecorder svr = (ScratchVideoRecorder) recorder;
-					if (svr.scratchFile != null) {
-						try {
-							svr.saveScratch();
-							svr.scratchFile.delete();
-						} catch (IOException ex) {
-
-							/** empty block */
-						}
-					}
-				}
+				doRecorderClosing();
 			}
 
 		});
@@ -434,6 +423,21 @@ public class VideoGrabber extends VideoCaptureTool {
 		recorderFrame.setLocation(x, 0);
 	}
 
+	protected void doRecorderClosing() {
+		if (recorder instanceof ScratchVideoRecorder) {
+			ScratchVideoRecorder svr = (ScratchVideoRecorder) recorder;
+			if (svr.scratchFile != null) {
+				try {
+					svr.saveScratch();
+					svr.scratchFile.delete();
+				} catch (IOException ex) {
+
+					/** empty block */
+				}
+			}
+		}
+	}
+
 	/**
 	 * Creates the actions.
 	 */
@@ -441,59 +445,14 @@ public class VideoGrabber extends VideoCaptureTool {
 		clearAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				recorderPanel.setVideo(null);
-				recorderPanel.getPlayer().getVideoClip().setStepCount(1);
-				if (recorder != null) {
-					String item = (String) fpsDropDown.getSelectedItem();
-					double dt = 1000.0 / Double.parseDouble(item);
-					recorder.setFrameDuration(dt);
-					try {
-						recorder.createVideo();
-						frameCount = 0;
-						saved = false;
-						recorderPanel.setVideo(null);
-						recorderPanel.getPlayer().setReadoutTypes("frame", null); //$NON-NLS-1$
-						recorderPanel.getPlayer().getVideoClip().setStepCount(1);
-						refreshGUI();
-					} catch (IOException ex) {
-						ex.printStackTrace();
-					}
-				}
-				System.gc(); // recover resources used by previous ImageVideo
+				doClearAction();
 			}
 
 		};
 		saveAsAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				if (recorder != null) {
-					try {
-						// not JavaScript ready
-						String name = recorder.saveVideoAs();
-						if (name != null) {
-							Video video = videoType.getVideo(name);
-							if (playerPanel == null) {
-								playerPanel = new FixedSizeVideoPanel();
-								playerFrame = new VideoFrame(playerPanel);
-								int w = imageSize.width + 4;
-								int h = imageSize.height + recorderPanel.getPlayer().height + 4;
-								playerPanel.setPreferredSize(new Dimension(w, h));
-								playerFrame.pack();
-							}
-							playerPanel.setVideo(video);
-							if (loopCheckBox.isVisible() && loopCheckBox.isSelected()) {
-								playerPanel.getPlayer().setLooping(true);
-								playerPanel.getPlayer().play();
-							}
-							playerFrame.setVisible(true);
-							saved = true;
-							playerFileName = name;
-							clearAction.actionPerformed(null);
-						}
-					} catch (IOException ex) {
-						ex.printStackTrace();
-					}
-				}
+				doSaveAction();
 			}
 
 		};
@@ -523,6 +482,59 @@ public class VideoGrabber extends VideoCaptureTool {
 			}
 
 		};
+	}
+
+	protected void doClearAction() {
+		recorderPanel.setVideo(null);
+		recorderPanel.getPlayer().getVideoClip().setStepCount(1);
+		if (recorder != null) {
+			String item = (String) fpsDropDown.getSelectedItem();
+			double dt = 1000.0 / Double.parseDouble(item);
+			recorder.setFrameDuration(dt);
+			try {
+				recorder.createVideo();
+				frameCount = 0;
+				saved = false;
+				recorderPanel.setVideo(null);
+				recorderPanel.getPlayer().setReadoutTypes("frame", null); //$NON-NLS-1$
+				recorderPanel.getPlayer().getVideoClip().setStepCount(1);
+				refreshGUI();
+			} catch (IOException ex) {
+				ex.printStackTrace();
+			}
+		}
+		System.gc(); // recover resources used by previous ImageVideo
+	}
+
+	protected void doSaveAction() {
+		if (recorder != null) {
+			try {
+				// not JavaScript ready
+				String name = recorder.saveVideoAs();
+				if (name != null) {
+					Video video = videoType.getVideo(name);
+					if (playerPanel == null) {
+						playerPanel = new FixedSizeVideoPanel();
+						playerFrame = new VideoFrame(playerPanel);
+						int w = imageSize.width + 4;
+						int h = imageSize.height + recorderPanel.getPlayer().height + 4;
+						playerPanel.setPreferredSize(new Dimension(w, h));
+						playerFrame.pack();
+					}
+					playerPanel.setVideo(video);
+					if (loopCheckBox.isVisible() && loopCheckBox.isSelected()) {
+						playerPanel.getPlayer().setLooping(true);
+						playerPanel.getPlayer().play();
+					}
+					playerFrame.setVisible(true);
+					saved = true;
+					playerFileName = name;
+					clearAction.actionPerformed(null);
+				}
+			} catch (IOException ex) {
+				ex.printStackTrace();
+			}
+		}
 	}
 
 	/**
@@ -558,10 +570,11 @@ public class VideoGrabber extends VideoCaptureTool {
 	}
 
 	private class FixedSizeVideoPanel extends VideoPanel {
+
 		FixedSizeVideoPanel() {
-			setBackground(Color.black);
-			setDrawingInImageSpace(true);
-			setShowCoordinates(false);
+			super.setBackground(Color.black);
+			super.setDrawingInImageSpace(true);
+			super.setShowCoordinates(false);
 		}
 
 		@Override

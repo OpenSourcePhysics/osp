@@ -80,6 +80,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JSlider;
 import javax.swing.JSpinner;
+import javax.swing.JSpinner.DefaultEditor;
 import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.JToolBar;
@@ -621,8 +622,7 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 	 */
 	@Override
 	public void propertyChange(PropertyChangeEvent e) {
-		switch (e.getPropertyName()) {
-		
+		switch (e.getPropertyName()) {		
 		case ClipControl.PROPERTY_CLIPCONTROL_STEPNUMBER:
 			updateValueAndPlayButtons();
 			firePropertyChange(PROPERTY_VIDEOPLAYER_STEPNUMBER, null, e.getNewValue());
@@ -852,26 +852,7 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 			@Override
 			public void keyPressed(KeyEvent e) {
 				if (e.getKeyCode() == KeyEvent.VK_ENTER) {
-					double prev = ((Double) rateSpinner.getValue()).doubleValue();
-					try {
-						// remove trailing %, if any
-						String s = editor.getTextField().getText();
-						if (s.endsWith("%")) //$NON-NLS-1$
-							s = s.substring(0, s.length() - 1);
-						int i = Integer.parseInt(s);
-						double rate = Math.max(i / 100.0, minRate);
-						rate = Math.min(rate, maxRate);
-						if (rate != prev)
-							rateSpinner.setValue(Double.valueOf(rate));
-						else {
-							int r = (int) (prev * 100);
-							editor.getTextField().setText(String.valueOf(r) + "%"); //$NON-NLS-1$
-						}
-					} catch (NumberFormatException ex) {
-						int r = (int) (prev * 100);
-						editor.getTextField().setText(String.valueOf(r) + "%"); //$NON-NLS-1$
-					}
-					editor.getTextField().selectAll();
+					doEditEvent(editor, minRate, maxRate);
 				}
 			}
 
@@ -925,27 +906,7 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 		timeSetListener = new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				VideoClip clip = getVideoClip();
-				String time = " (" + vidPanel.getTimeUnit() + "):";
-				String response = GUIUtils.showInputDialog(vidPanel,
-						MediaRes.getString("VideoPlayer.Dialog.SetTime.Message")+time, //$NON-NLS-1$
-						MediaRes.getString("VideoPlayer.Dialog.SetTime.Title") + " " + getFrameNumber(), //$NON-NLS-1$ //$NON-NLS-2$
-						JOptionPane.PLAIN_MESSAGE, "" + (getTime() / 1000));
-				if (response != null) {
-					if (response.equals("")) //$NON-NLS-1$
-						clip.setStartTime(Double.NaN);
-					else
-						try {
-							double t = Double.parseDouble(response);
-							double t0 = t * 1000 - clipControl.getTime();
-							clip.setStartTime(t0);
-						} catch (NumberFormatException ex) {
-						}
-				}
-				ClipInspector inspector = clip.inspector;
-				if (inspector != null && inspector.isVisible()) {
-					inspector.t0Field.setValue(clip.getStartTime() / 1000);
-				}
+				doTimeSetAction();
 			}
 		};
 
@@ -984,8 +945,8 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 		MouseInputAdapter inOutSetter = new MouseInputAdapter() {
 
 			@Override
-			public void mouseMoved(MouseEvent e) {
-				sliderMovedAction(e);
+			public void mouseMoved(MouseEvent e) { 
+				doSliderMovedAction(e);
 			}
 
 			@Override
@@ -1101,6 +1062,53 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 	}
 	
 	
+
+	protected void doTimeSetAction() {
+		VideoClip clip = getVideoClip();
+		String time = " (" + vidPanel.getTimeUnit() + "):";
+		String response = GUIUtils.showInputDialog(vidPanel,
+				MediaRes.getString("VideoPlayer.Dialog.SetTime.Message")+time, //$NON-NLS-1$
+				MediaRes.getString("VideoPlayer.Dialog.SetTime.Title") + " " + getFrameNumber(), //$NON-NLS-1$ //$NON-NLS-2$
+				JOptionPane.PLAIN_MESSAGE, "" + (getTime() / 1000));
+		if (response != null) {
+			if (response.equals("")) //$NON-NLS-1$
+				clip.setStartTime(Double.NaN);
+			else
+				try {
+					double t = Double.parseDouble(response);
+					double t0 = t * 1000 - clipControl.getTime();
+					clip.setStartTime(t0);
+				} catch (NumberFormatException ex) {
+				}
+		}
+		ClipInspector inspector = clip.inspector;
+		if (inspector != null && inspector.isVisible()) {
+			inspector.t0Field.setValue(clip.getStartTime() / 1000);
+		}
+	}
+
+	protected void doEditEvent(DefaultEditor editor, double minRate, double maxRate) {
+		double prev = ((Double) rateSpinner.getValue()).doubleValue();
+		try {
+			// remove trailing %, if any
+			String s = editor.getTextField().getText();
+			if (s.endsWith("%")) //$NON-NLS-1$
+				s = s.substring(0, s.length() - 1);
+			int i = Integer.parseInt(s);
+			double rate = Math.max(i / 100.0, minRate);
+			rate = Math.min(rate, maxRate);
+			if (rate != prev)
+				rateSpinner.setValue(Double.valueOf(rate));
+			else {
+				int r = (int) (prev * 100);
+				editor.getTextField().setText(String.valueOf(r) + "%"); //$NON-NLS-1$
+			}
+		} catch (NumberFormatException ex) {
+			int r = (int) (prev * 100);
+			editor.getTextField().setText(String.valueOf(r) + "%"); //$NON-NLS-1$
+		}
+		editor.getTextField().selectAll();
+	}
 
 	protected void doSliderKey(int keyCode) {
 		if (disabled)
@@ -1332,7 +1340,7 @@ public class VideoPlayer extends JPanel implements PropertyChangeListener {
 			}
 	};
 
-	protected void sliderMovedAction(MouseEvent e) {
+	protected void doSliderMovedAction(MouseEvent e) {
 		sliderCaret = null;
 		if (disabled)
 			return;

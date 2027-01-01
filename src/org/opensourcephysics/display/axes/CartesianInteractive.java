@@ -21,6 +21,7 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
@@ -83,34 +84,36 @@ public class CartesianInteractive extends CartesianType1 implements Selectable {
 		panel.addMouseMotionListener(axisListener);
 		keyListener = new KeyAdapter() {
 			@Override
-			public void keyPressed(java.awt.event.KeyEvent e) {
-				if (!enabled)
-					return;
-				if ((mouseRegion == INSIDE) && !drawingPanel.isFixedScale()
-						&& (e.getKeyCode() == java.awt.event.KeyEvent.VK_ALT)) {
-					altDown = true;
-					plot.setMouseCursor(getPreferredCursor());
-				}
+			public void keyPressed(KeyEvent e) {
+				doKeyPressed(e);
 			}
 
 			@Override
-			public void keyReleased(java.awt.event.KeyEvent e) {
-				if (!enabled)
-					return;
-				if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ALT) {
-					altDown = false;
-					plot.setMouseCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
-				}
+			public void keyReleased(KeyEvent e) {
+				doKeyReleased(e);
 			}
 
 		};
 		panel.addKeyListener(keyListener);
-//		scaleSetter = new ScaleSetter();
-//		// create transparent scaleSetterPanel with no LayoutManager
-//		scaleSetterPanel = new JPanel(null);
-//		scaleSetterPanel.setOpaque(false);
-//		scaleSetterPanel.add(scaleSetter);
+	}
 
+	protected void doKeyReleased(KeyEvent e) {
+		if (!enabled)
+			return;
+		if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ALT) {
+			altDown = false;
+			plot.setMouseCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+		}
+	}
+
+	protected void doKeyPressed(KeyEvent e) {
+		if (!enabled)
+			return;
+		if ((mouseRegion == INSIDE) && !drawingPanel.isFixedScale()
+				&& (e.getKeyCode() == java.awt.event.KeyEvent.VK_ALT)) {
+			altDown = true;
+			plot.setMouseCursor(getPreferredCursor());
+		}
 	}
 
 	/**
@@ -686,8 +689,6 @@ public class CartesianInteractive extends CartesianType1 implements Selectable {
 
 		public void set(int offset, String constraint, int region) {
 			String text = scaleField.getText();
-//			if (this.loc == region && this.constraint == constraint && text.equals(this.text))
-//				return;
 			boolean doValidate = false;
 			if (this.constraint != constraint) {
 				add(autoscaleCheckbox, constraint);
@@ -742,9 +743,6 @@ public class CartesianInteractive extends CartesianType1 implements Selectable {
 				}
 				region = mouseRegion;
 				pinned = false;
-//				updateValues();
-//				scaleField.select(20, 20); // clears selection and places caret at end
-//				scaleField.requestFocusInWindow();
 			}
 		}
 		
@@ -756,128 +754,17 @@ public class CartesianInteractive extends CartesianType1 implements Selectable {
 	class AxisMouseListener extends javax.swing.event.MouseInputAdapter {
 		@Override
 		public void mouseMoved(MouseEvent e) {
-			if (!enabled)
-				return; // Paco
-			altDown = e.isAltDown();
-			Point p = e.getPoint();
-			drawHitRect = false;
-			mouseRegion = findRegion(p, false);
-			switch (mouseRegion) {
-			case HORZ_MIN:
-			case HORZ_MAX:
-			case VERT_MIN:
-			case VERT_MAX:
-				if (!drawingPanel.isFixedScale() && scaleSetter != null) {
-					getScaleSetter().setRegion(mouseRegion);
-					scaleSetter.setVisible(true);
-				}
-				return;
-			case HORZ_VAR:
-			case VERT_VAR:
-				drawHitRect = true;
-				break;
-			default:
-				break;
-			}
-			if (scaleSetter != null)
-				scaleSetter.hideIfInactive();
+			doAxisMouseMoved(e);
 		}
 
 		@Override
 		public void mouseDragged(MouseEvent e) {
-			if (!enabled)
-				return; // Paco
-			double dx = 0, dy = 0, min = 0, max = 0;
-			switch (mouseRegion) {
-			case INSIDE:
-				if (!altDown || drawingPanel.isFixedScale()) {
-					return;
-				}
-				dx = (mouseLoc.x - e.getX()) / plot.getXPixPerUnit();
-				min = plot.getXMin() + dx;
-				max = plot.getXMax() + dx;
-				dx = 0;
-				plot.setPreferredMinMaxX(min, max);
-				dy = (e.getY() - mouseLoc.y) / plot.getYPixPerUnit();
-				min = plot.getYMin() + dy;
-				max = plot.getYMax() + dy;
-				break;
-			case HORZ_AXIS:
-				dx = (mouseLoc.x - e.getX()) / plot.getXPixPerUnit();
-				min = plot.getXMin() + dx;
-				max = plot.getXMax() + dx;
-				break;
-			case HORZ_AXIS_MIN:
-				dx = 2 * (mouseLoc.x - e.getX()) / plot.getXPixPerUnit();
-				min = plot.getXMin() + dx;
-				max = plot.isAutoscaleXMax() ? Double.NaN : plot.getXMax();
-				break;
-			case HORZ_AXIS_MAX:
-				dx = 2 * (mouseLoc.x - e.getX()) / plot.getXPixPerUnit();
-				min = plot.isAutoscaleXMin() ? Double.NaN : plot.getXMin();
-				max = plot.getXMax() + dx;
-				break;
-			case VERT_AXIS:
-				dy = (e.getY() - mouseLoc.y) / plot.getYPixPerUnit();
-				min = plot.getYMin() + dy;
-				max = plot.getYMax() + dy;
-				break;
-			case VERT_AXIS_MIN:
-				dy = 2 * (e.getY() - mouseLoc.y) / plot.getYPixPerUnit();
-				min = plot.getYMin() + dy;
-				max = plot.isAutoscaleYMax() ? Double.NaN : plot.getYMax();
-				break;
-			case VERT_AXIS_MAX:
-				dy = 2 * (e.getY() - mouseLoc.y) / plot.getYPixPerUnit();
-				min = plot.isAutoscaleYMin() ? Double.NaN : plot.getYMin();
-				max = plot.getYMax() + dy;
-				break;
-			}
-			if (dx != 0) {
-				plot.setPreferredMinMaxX(min, max);
-			} else if (dy != 0) {
-				plot.setPreferredMinMaxY(min, max);
-			}
-			// Call any registered listener: Paco
-			for (ActionListener listener : axisListeners)
-				listener.actionPerformed(new ActionEvent(CartesianInteractive.this, e.getID(), "axis dragged")); //$NON-NLS-1$
-
-			plot.invalidateImage();
-			plot.repaint();
-			mouseLoc = e.getPoint();
+			doAxisMouseDragged(e);
 		}
 
 		@Override
 		public void mousePressed(MouseEvent e) {
-			if (!enabled)
-				return; // Paco
-			plot.requestFocusInWindow();
-			altDown = e.isAltDown();
-			mouseLoc = e.getPoint();
-			mouseX = plot.pixToX(plot.getMouseIntX());
-			mouseY = plot.pixToY(plot.getMouseIntY());
-			mouseRegion = findRegion(mouseLoc, true);
-			switch (mouseRegion) {
-			case HORZ_MIN:
-			case HORZ_MAX:
-			case VERT_MIN:
-			case VERT_MAX:
-				if (scaleSetter != null && !drawingPanel.isFixedScale()) {
-					scaleSetter.setVisible(true);
-				}
-				return;
-			case HORZ_VAR:
-				drawHitRect = false;
-				getHorzVariablesPopup().show(plot, mouseLoc.x - 20, mouseLoc.y - 12);
-				break;
-			case VERT_VAR:
-				drawHitRect = false;
-				getVertVariablesPopup().show(plot, mouseLoc.x - 20, mouseLoc.y - 12);
-				break;
-			default:
-				break;
-			}
-			plot.repaint();
+			doAxisMousePressed(e);
 		}
 
 		@Override
@@ -890,17 +777,144 @@ public class CartesianInteractive extends CartesianType1 implements Selectable {
 
 		@Override
 		public void mouseExited(MouseEvent e) {
-			if (!enabled)
-				return; // Paco
-			Point p = e.getPoint();
-			// BH should not be necessary to convert modifiers to text.
-			Rectangle rect = new Rectangle(plot.getSize());
-			if (!rect.contains(p) && (scaleSetter != null)
-					&& "".equals(InputEvent.getModifiersExText(e.getModifiersEx()))) { //$NON-NLS-1$
-				hideScaleSetter();
-			}
+			doAxisMouseExited(e);
 		}
 
+	}
+
+	public void doAxisMouseMoved(MouseEvent e) {
+		if (!enabled)
+			return; // Paco
+		altDown = e.isAltDown();
+		Point p = e.getPoint();
+		drawHitRect = false;
+		mouseRegion = findRegion(p, false);
+		switch (mouseRegion) {
+		case HORZ_MIN:
+		case HORZ_MAX:
+		case VERT_MIN:
+		case VERT_MAX:
+			if (!drawingPanel.isFixedScale() && scaleSetter != null) {
+				getScaleSetter().setRegion(mouseRegion);
+				scaleSetter.setVisible(true);
+			}
+			return;
+		case HORZ_VAR:
+		case VERT_VAR:
+			drawHitRect = true;
+			break;
+		default:
+			break;
+		}
+		if (scaleSetter != null)
+			scaleSetter.hideIfInactive();
+	}
+
+	public void doAxisMouseDragged(MouseEvent e) {
+		if (!enabled)
+			return; // Paco
+		double dx = 0, dy = 0, min = 0, max = 0;
+		switch (mouseRegion) {
+		case INSIDE:
+			if (!altDown || drawingPanel.isFixedScale()) {
+				return;
+			}
+			dx = (mouseLoc.x - e.getX()) / plot.getXPixPerUnit();
+			min = plot.getXMin() + dx;
+			max = plot.getXMax() + dx;
+			dx = 0;
+			plot.setPreferredMinMaxX(min, max);
+			dy = (e.getY() - mouseLoc.y) / plot.getYPixPerUnit();
+			min = plot.getYMin() + dy;
+			max = plot.getYMax() + dy;
+			break;
+		case HORZ_AXIS:
+			dx = (mouseLoc.x - e.getX()) / plot.getXPixPerUnit();
+			min = plot.getXMin() + dx;
+			max = plot.getXMax() + dx;
+			break;
+		case HORZ_AXIS_MIN:
+			dx = 2 * (mouseLoc.x - e.getX()) / plot.getXPixPerUnit();
+			min = plot.getXMin() + dx;
+			max = plot.isAutoscaleXMax() ? Double.NaN : plot.getXMax();
+			break;
+		case HORZ_AXIS_MAX:
+			dx = 2 * (mouseLoc.x - e.getX()) / plot.getXPixPerUnit();
+			min = plot.isAutoscaleXMin() ? Double.NaN : plot.getXMin();
+			max = plot.getXMax() + dx;
+			break;
+		case VERT_AXIS:
+			dy = (e.getY() - mouseLoc.y) / plot.getYPixPerUnit();
+			min = plot.getYMin() + dy;
+			max = plot.getYMax() + dy;
+			break;
+		case VERT_AXIS_MIN:
+			dy = 2 * (e.getY() - mouseLoc.y) / plot.getYPixPerUnit();
+			min = plot.getYMin() + dy;
+			max = plot.isAutoscaleYMax() ? Double.NaN : plot.getYMax();
+			break;
+		case VERT_AXIS_MAX:
+			dy = 2 * (e.getY() - mouseLoc.y) / plot.getYPixPerUnit();
+			min = plot.isAutoscaleYMin() ? Double.NaN : plot.getYMin();
+			max = plot.getYMax() + dy;
+			break;
+		}
+		if (dx != 0) {
+			plot.setPreferredMinMaxX(min, max);
+		} else if (dy != 0) {
+			plot.setPreferredMinMaxY(min, max);
+		}
+		// Call any registered listener: Paco
+		for (ActionListener listener : axisListeners)
+			listener.actionPerformed(new ActionEvent(CartesianInteractive.this, e.getID(), "axis dragged")); //$NON-NLS-1$
+
+		plot.invalidateImage();
+		plot.repaint();
+		mouseLoc = e.getPoint();
+	}
+
+	public void doAxisMousePressed(MouseEvent e) {
+		if (!enabled)
+			return; // Paco
+		plot.requestFocusInWindow();
+		altDown = e.isAltDown();
+		mouseLoc = e.getPoint();
+		mouseX = plot.pixToX(plot.getMouseIntX());
+		mouseY = plot.pixToY(plot.getMouseIntY());
+		mouseRegion = findRegion(mouseLoc, true);
+		switch (mouseRegion) {
+		case HORZ_MIN:
+		case HORZ_MAX:
+		case VERT_MIN:
+		case VERT_MAX:
+			if (scaleSetter != null && !drawingPanel.isFixedScale()) {
+				scaleSetter.setVisible(true);
+			}
+			return;
+		case HORZ_VAR:
+			drawHitRect = false;
+			getHorzVariablesPopup().show(plot, mouseLoc.x - 20, mouseLoc.y - 12);
+			break;
+		case VERT_VAR:
+			drawHitRect = false;
+			getVertVariablesPopup().show(plot, mouseLoc.x - 20, mouseLoc.y - 12);
+			break;
+		default:
+			break;
+		}
+		plot.repaint();
+	}
+
+	public void doAxisMouseExited(MouseEvent e) {
+		if (!enabled)
+			return; // Paco
+		Point p = e.getPoint();
+		// BH should not be necessary to convert modifiers to text.
+		Rectangle rect = new Rectangle(plot.getSize());
+		if (!rect.contains(p) && (scaleSetter != null)
+				&& "".equals(InputEvent.getModifiersExText(e.getModifiersEx()))) { //$NON-NLS-1$
+			hideScaleSetter();
+		}
 	}
 
 }

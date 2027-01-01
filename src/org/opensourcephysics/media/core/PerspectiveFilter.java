@@ -34,6 +34,7 @@ import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -118,7 +119,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	 * Constructs a PerspectiveFilter object.
 	 */
 	public PerspectiveFilter() {
-		quad = new Quadrilateral();
+		quad = new Quadrilateral(this);
 		refresh();
 		hasInspector = true;
 	}
@@ -141,7 +142,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	public boolean isEnabled() {
 		boolean disabled = !superIsEnabled();
 		boolean editingInput = inspector != null && inspector.isVisible()
-				&& inspector.tabbedPane.getSelectedComponent() == inputEditor;
+				&& tabbedPane.getSelectedComponent() == inputEditor;
 		if (disabled || editingInput)
 			return false;
 		return true;
@@ -177,11 +178,11 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 			return;
 		super.refresh();
 		inspector.setTitle(MediaRes.getString("Filter.Perspective.Title")); //$NON-NLS-1$
-		inspector.tabbedPane.setTitleAt(0, MediaRes.getString("PerspectiveFilter.Tab.Input")); //$NON-NLS-1$
-		inspector.tabbedPane.setTitleAt(1, MediaRes.getString("PerspectiveFilter.Tab.Output")); //$NON-NLS-1$
+		tabbedPane.setTitleAt(0, MediaRes.getString("PerspectiveFilter.Tab.Input")); //$NON-NLS-1$
+		tabbedPane.setTitleAt(1, MediaRes.getString("PerspectiveFilter.Tab.Output")); //$NON-NLS-1$
 
-		inspector.helpButton.setText(MediaRes.getString("PerspectiveFilter.Button.Help")); //$NON-NLS-1$
-		inspector.colorButton.setText(MediaRes.getString("PerspectiveFilter.Button.Color")); //$NON-NLS-1$
+		helpButton.setText(MediaRes.getString("PerspectiveFilter.Button.Help")); //$NON-NLS-1$
+		colorButton.setText(MediaRes.getString("PerspectiveFilter.Button.Color")); //$NON-NLS-1$
 		ableButton.setText(super.isEnabled() ? MediaRes.getString("Filter.Button.Disable") : //$NON-NLS-1$
 				MediaRes.getString("Filter.Button.Enable")); //$NON-NLS-1$
 		inputEditor.refreshGUI();
@@ -337,7 +338,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	public void setInputEnabled(boolean enable) {
 		if (inspector == null)
 			return;
-		inspector.tabbedPane.setSelectedComponent(enable ? inputEditor : outputEditor);
+		tabbedPane.setSelectedComponent(enable ? inputEditor : outputEditor);
 	}
 
 	/**
@@ -348,7 +349,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	public boolean isInputEnabled() {
 		if (inspector == null)
 			return false;
-		return inspector.tabbedPane.getSelectedComponent() == inputEditor;
+		return tabbedPane.getSelectedComponent() == inputEditor;
 	}
 
 	/**
@@ -359,7 +360,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	public boolean isActive() {
 		if (inspector == null)
 			return false;
-		return inspector.tabbedPane.isEnabled();
+		return tabbedPane.isEnabled();
 	}
 
 	/**
@@ -727,10 +728,6 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	 */
 	private class Inspector extends InspectorDlg {
 
-		JButton helpButton, colorButton;
-		JTabbedPane tabbedPane;
-		JPanel contentPane;
-
 		/**
 		 * Constructs the Inspector.
 		 */
@@ -743,80 +740,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		 */
 		@Override
 		void createGUI() {
-			tabbedPane = new JTabbedPane();
-			inputEditor = new QuadEditor(true);
-			outputEditor = new QuadEditor(false);
-			outputEditor.selectedShapeIndex = 1;
-			tabbedPane.addTab("", inputEditor); //$NON-NLS-1$
-			tabbedPane.addTab("", outputEditor); //$NON-NLS-1$
-			tabbedPane.setSelectedComponent(inputEditor);
-			// add change listener after adding tabs to prevent start-up event firing
-			tabbedPane.addChangeListener(new ChangeListener() {
-				@Override
-				public void stateChanged(ChangeEvent e) {
-					if (disposing)
-						return;
-					refresh();
-					Filter filter = PerspectiveFilter.this;
-					filter.firePropertyChange(PROPERTY_FILTER_IMAGE, null, null); // $NON-NLS-1$
-					filter.firePropertyChange(PROPERTY_FILTER_TAB, null, null); // $NON-NLS-1$
-				}
-			});
-			helpButton = new JButton();
-			helpButton.addActionListener(new ActionListener() {
-				@Override
-				public void actionPerformed(ActionEvent e) {
-					String s = MediaRes.getString("PerspectiveFilter.Help.Message1") //$NON-NLS-1$
-							+ "\n" + MediaRes.getString("PerspectiveFilter.Help.Message2") //$NON-NLS-1$ //$NON-NLS-2$
-							+ "\n" + MediaRes.getString("PerspectiveFilter.Help.Message3") //$NON-NLS-1$ //$NON-NLS-2$
-							+ "\n" + MediaRes.getString("PerspectiveFilter.Help.Message4") //$NON-NLS-1$ //$NON-NLS-2$
-							+ "\n\n" + MediaRes.getString("PerspectiveFilter.Help.Message5") //$NON-NLS-1$ //$NON-NLS-2$
-							+ "\n  " + MediaRes.getString("PerspectiveFilter.Help.Message6") //$NON-NLS-1$ //$NON-NLS-2$
-							+ "\n  " + MediaRes.getString("PerspectiveFilter.Help.Message7") //$NON-NLS-1$ //$NON-NLS-2$
-							+ "\n  " + MediaRes.getString("PerspectiveFilter.Help.Message8") //$NON-NLS-1$ //$NON-NLS-2$
-							+ "\n      " + MediaRes.getString("PerspectiveFilter.Help.Message9"); //$NON-NLS-1$ //$NON-NLS-2$
-					JOptionPane.showMessageDialog(GUIUtils.getFrameForComponent(vidPanel), s,
-							MediaRes.getString("PerspectiveFilter.Help.Title"), //$NON-NLS-1$
-							JOptionPane.INFORMATION_MESSAGE);
-				}
-			});
-			colorButton = new JButton();
-			colorButton.addActionListener(new ActionListener() {
-				@Override
-				public void actionPerformed(ActionEvent e) {
-					// show color chooser dialog with color of this filter's quad
-					OSPRuntime.chooseColor(quad.color, MediaRes.getString("PerspectiveFilter.Dialog.Color.Title"), //$NON-NLS-1$
-							(newColor) -> {
-								if (newColor != null) {
-									quad.color = newColor;
-									firePropertyChange(PROPERTY_FILTER_COLOR, null, newColor);
-								}
-							});
-				}
-			});
-			// ableButton already has action listener to enable/disable this filter
-			ableButton.addActionListener(new ActionListener() {
-				@Override
-				public void actionPerformed(ActionEvent e) {
-					// refresh button state
-					boolean enable = !superIsEnabled();
-					colorButton.setEnabled(enable);
-					tabbedPane.setEnabled(enable);
-					inputEditor.setEnabled(enable);
-					outputEditor.setEnabled(enable);
-				}
-			});
-
-			// add components to content pane
-			contentPane = new JPanel(new BorderLayout());
-			setContentPane(contentPane);
-			JPanel buttonbar = new JPanel(new FlowLayout());
-			buttonbar.add(helpButton);
-			buttonbar.add(colorButton);
-			buttonbar.add(ableButton);
-			buttonbar.add(closeButton);
-			contentPane.add(buttonbar, BorderLayout.SOUTH);
-			contentPane.add(tabbedPane, BorderLayout.CENTER);
+			setContentPane(doCreateGUI());
 		}
 
 		/**
@@ -830,11 +754,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		@Override
 		public void dispose() {
 			disposing = true;
-			if (tabbedPane != null) {
-				tabbedPane.removeAll();
-				if (contentPane != null)
-					contentPane.remove(tabbedPane);				
-			}
+			doDisposeInspector();
 			super.dispose();
 			disposing = false;
 		}
@@ -844,37 +764,17 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 			if (vis == isVisible())
 				return;
 			super.setVisible(vis);
-
-			if (vidPanel != null) {
-				Filter filter = PerspectiveFilter.this;
-				if (vis) {
-					vidPanel.addDrawable(quad);
-					filter.firePropertyChange(PROPERTY_FILTER_VISIBLE, null, null);
-					filter.removePropertyChangeListener(PROPERTY_FILTER_VISIBLE, vidPanel);
-					filter.addPropertyChangeListener(PROPERTY_FILTER_VISIBLE, vidPanel);
-					vidPanel.removePropertyChangeListener("selectedpoint", quad); //$NON-NLS-1$
-					vidPanel.addPropertyChangeListener("selectedpoint", quad); //$NON-NLS-1$
-				} else {
-					filter.firePropertyChange(PROPERTY_FILTER_VISIBLE, null, null);
-					filter.removePropertyChangeListener(PROPERTY_FILTER_VISIBLE, vidPanel);
-					vidPanel.removePropertyChangeListener("selectedpoint", quad); //$NON-NLS-1$
-					vidPanel.removeDrawable(quad);
-					// fire MOUSE_RELEASED event to ensure full deselection in Tracker
-					java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new MouseEvent(vidPanel,
-							MouseEvent.MOUSE_RELEASED, 0, MouseEvent.BUTTON1_MASK, -100, -100, 1, false));
-				}
-			}
-			boolean enable = superIsEnabled();
-			colorButton.setEnabled(enable);
-			tabbedPane.setEnabled(enable);
-			inputEditor.setEnabled(enable);
-			outputEditor.setEnabled(enable);
-			firePropertyChange("image", null, null); //$NON-NLS-1$
+			doSetVisible(vis);
 		}
 	}
 
-	public class Corner extends TPoint {
+	public static class Corner extends TPoint {
 
+		
+		private PerspectiveFilter filter;
+		Corner(PerspectiveFilter filter) {
+			this.filter = filter;
+		}
 		/**
 		 * Overrides TPoint setXY method.
 		 *
@@ -884,9 +784,9 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		@Override
 		public void setXY(double x, double y) {
 			super.setXY(x, y);
-			boolean in = !PerspectiveFilter.this.isEnabled();
-			Corner[] corners = in ? quad.inCorners : quad.outCorners;
-			QuadEditor editor = in ? inputEditor : outputEditor;
+			boolean in = !filter.isEnabled();
+			Corner[] corners = in ? filter.quad.inCorners : filter.quad.outCorners;
+			QuadEditor editor = in ? filter.inputEditor : filter.outputEditor;
 			if (editor.shapes[editor.selectedShapeIndex].equals("Rectangle")) { //$NON-NLS-1$
 				if (this == corners[0]) {
 					corners[3].x = x;
@@ -902,17 +802,17 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 					corners[2].y = y;
 				}
 			}
-			saveCorners(vidPanel == null ? 0 : vidPanel.getFrameNumber(), in);
+			filter.saveCorners(filter.vidPanel == null ? 0 : filter.vidPanel.getFrameNumber(), in);
 			editor.refreshFields();
-			if (editor == outputEditor) {
-				PerspectiveFilter.this.firePropertyChange("image", null, null); //$NON-NLS-1$
+			if (editor == filter.outputEditor) {
+				filter.firePropertyChange("image", null, null); //$NON-NLS-1$
 			}
 
 			// fire cornerlocation event
-			PerspectiveFilter.this.firePropertyChange(PROPERTY_PERSPECTIVEFILTER_CORNERLOCATION, null, this); //$NON-NLS-1$
+			filter.firePropertyChange(PROPERTY_PERSPECTIVEFILTER_CORNERLOCATION, null, this); //$NON-NLS-1$
 
-			if (vidPanel != null)
-				vidPanel.repaint();
+			if (filter.vidPanel != null)
+				filter.vidPanel.repaint();
 		}
 
 	}
@@ -921,7 +821,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 	 * Inner Quadrilateral class draws and provides interactive control of input and
 	 * output quadrilateral shapes.
 	 */
-	private class Quadrilateral implements Trackable, Interactive, PropertyChangeListener {
+	private static class Quadrilateral implements Trackable, Interactive, PropertyChangeListener {
 
 		private Corner[] inCorners = new Corner[4]; // input image corner positions (image units)
 		private Corner[] outCorners = new Corner[4]; // output image corner positions
@@ -939,11 +839,13 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		private Font font = new JTextField().getFont();
 		private Point p = new Point();
 		private Color color = defaultColor;
+		private PerspectiveFilter filter;
 
-		public Quadrilateral() {
+		public Quadrilateral(PerspectiveFilter filter) {
+			this.filter = filter;
 			for (int i = 0; i < inCorners.length; i++) {
-				inCorners[i] = new Corner();
-				outCorners[i] = new Corner();
+				inCorners[i] = new Corner(filter);
+				outCorners[i] = new Corner(filter);
 				textLayouts[i] = new TextLayout(String.valueOf(i), font);
 				screenPts[i] = new Point2D.Double();
 			}
@@ -964,16 +866,16 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 				else if (e.getNewValue() == outCorners[i])
 					selectedCorner = outCorners[i];
 			}
-			if (selectedCorner != prev && vidPanel != null)
-				vidPanel.repaint();
+			if (selectedCorner != prev && filter.vidPanel != null)
+				filter.vidPanel.repaint();
 		}
 
 		@Override
 		public void draw(DrawingPanel panel, Graphics g) {
-			if (!superIsEnabled())
+			if (!filter.superIsEnabled())
 				return;
 			VideoPanel vidPanel = (VideoPanel) panel;
-			Corner[] corners = PerspectiveFilter.this.isEnabled() ? outCorners : inCorners;
+			Corner[] corners = filter.isEnabled() ? outCorners : inCorners;
 			for (int i = 0; i < 4; i++) {
 				Point pt = corners[i].getScreenPosition(vidPanel);
 				screenPts[i].setLocation(pt.x, pt.y);
@@ -1019,13 +921,13 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		 */
 		@Override
 		public Interactive findInteractive(DrawingPanel panel, int xpix, int ypix) {
-			if (!superIsEnabled())
+			if (!filter.superIsEnabled())
 				return null;
 			if (!(panel instanceof VideoPanel) || !isEnabled())
 				return null;
 			for (int i = 0; i < hitShapes.length; i++) {
 				if (hitShapes[i] != null && hitShapes[i].contains(xpix, ypix)) {
-					if (!PerspectiveFilter.this.isEnabled())
+					if (!filter.isEnabled())
 						return inCorners[i];
 					return outCorners[i];
 				}
@@ -1152,7 +1054,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 
 	}
 
-	private class QuadEditor extends JPanel {
+	private static class QuadEditor extends JPanel {
 
 		DecimalField[][] fields = new DecimalField[4][2];
 		boolean isInput;
@@ -1164,21 +1066,16 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 		boolean refreshing;
 		Box[] boxes = new Box[4];
 		TitledBorder cornersBorder = BorderFactory.createTitledBorder(""); //$NON-NLS-1$
+		private PerspectiveFilter filter;
 
-		QuadEditor(boolean input) {
+		QuadEditor(PerspectiveFilter filter, boolean input) {
 			super(new BorderLayout());
+			this.filter = filter;
 			isInput = input;
 			ActionListener cornerSetter = new AbstractAction() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					TPoint[] corners = isInput ? quad.inCorners : quad.outCorners;
-					for (int i = 0; i < fields.length; i++) {
-						if (e.getSource() == fields[i][0] || e.getSource() == fields[i][1]) {
-							corners[i].setXY(fields[i][0].getValue(), fields[i][1].getValue());
-						}
-					}
-					refreshFields();
-					PerspectiveFilter.this.firePropertyChange("image", null, null); //$NON-NLS-1$
+					doQuadAction(e.getSource());
 				}
 			};
 			JPanel fieldPanel = new JPanel(new GridLayout(2, 2));
@@ -1209,17 +1106,7 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 			shapeDropdown.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					if (refreshing)
-						return;
-					selectedShapeIndex = shapeDropdown.getSelectedIndex();
-					if (shapes[selectedShapeIndex].equals("Rectangle")) { //$NON-NLS-1$
-						TPoint[] corners = isInput ? quad.inCorners : quad.outCorners;
-						for (int i = 0; i < 4; i++) {
-							corners[i].setXY(corners[i].x, corners[i].y);
-						}
-						if (vidPanel != null)
-							vidPanel.repaint();
-					}
+					doShapeAction();
 				}
 			});
 
@@ -1228,9 +1115,9 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 			fixedCheckbox.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					if (refreshing || isFixed(isInput) == fixedCheckbox.isSelected())
+					if (refreshing || filter.isFixed(isInput) == fixedCheckbox.isSelected())
 						return;
-					setFixed(fixedCheckbox.isSelected(), isInput);
+					filter.setFixed(fixedCheckbox.isSelected(), isInput);
 				}
 			});
 			// assemble editor
@@ -1244,13 +1131,38 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 			refreshFields();
 		}
 
+		protected void doQuadAction(Object src) {
+			TPoint[] corners = isInput ? filter.quad.inCorners : filter.quad.outCorners;
+			for (int i = 0; i < fields.length; i++) {
+				if (src == fields[i][0] || src == fields[i][1]) {
+					corners[i].setXY(fields[i][0].getValue(), fields[i][1].getValue());
+				}
+			}
+			refreshFields();
+			filter.firePropertyChange("image", null, null); //$NON-NLS-1$
+		}
+
+		protected void doShapeAction() {
+			if (refreshing)
+				return;
+			selectedShapeIndex = shapeDropdown.getSelectedIndex();
+			if (shapes[selectedShapeIndex].equals("Rectangle")) { //$NON-NLS-1$
+				TPoint[] corners = isInput ? filter.quad.inCorners : filter.quad.outCorners;
+				for (int i = 0; i < 4; i++) {
+					corners[i].setXY(corners[i].x, corners[i].y);
+				}
+				if (filter.vidPanel != null)
+					filter.vidPanel.repaint();
+			}
+		}
+
 		void refreshGUI() {
 			refreshing = true;
 			shapeLabel.setText(MediaRes.getString("PerspectiveFilter.Label.Shape")); //$NON-NLS-1$
 			cornersBorder.setTitle(MediaRes.getString("PerspectiveFilter.Corners.Title")); //$NON-NLS-1$
 			fixedCheckbox.setText(MediaRes.getString("PerspectiveFilter.Checkbox.Fixed")); //$NON-NLS-1$
 			shapeDropdown.removeAllItems();
-			if (this == inputEditor) {
+			if (this == filter.inputEditor) {
 				shapeDropdown.addItem(MediaRes.getString("PerspectiveFilter.Shape.Any")); //$NON-NLS-1$
 			} else {
 				for (int i = 0; i < shapes.length; i++) {
@@ -1258,12 +1170,12 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 				}
 			}
 			shapeDropdown.setSelectedIndex(selectedShapeIndex);
-			fixedCheckbox.setSelected(isFixed(isInput));
+			fixedCheckbox.setSelected(filter.isFixed(isInput));
 			refreshing = false;
 		}
 
 		void refreshFields() {
-			Corner[] corners = this == outputEditor ? quad.outCorners : quad.inCorners;
+			Corner[] corners = this == filter.outputEditor ? filter.quad.outCorners : filter.quad.inCorners;
 			for (int i = 0; i < 4; i++) {
 				fields[i][0].setValue(corners[i].x);
 				fields[i][1].setValue(corners[i].y);
@@ -1282,6 +1194,127 @@ public class PerspectiveFilter extends Filter implements PropertyChangeListener 
 			}
 			cornersBorder.setTitleColor(b ? shapeLabel.getForeground() : GUIUtils.getDisabledTextColor());
 		}
+	}
+
+	public void doSetVisible(boolean vis) {
+		if (vidPanel != null) {
+			Filter filter = PerspectiveFilter.this;
+			if (vis) {
+				vidPanel.addDrawable(quad);
+				filter.firePropertyChange(PROPERTY_FILTER_VISIBLE, null, null);
+				filter.removePropertyChangeListener(PROPERTY_FILTER_VISIBLE, vidPanel);
+				filter.addPropertyChangeListener(PROPERTY_FILTER_VISIBLE, vidPanel);
+				vidPanel.removePropertyChangeListener("selectedpoint", quad); //$NON-NLS-1$
+				vidPanel.addPropertyChangeListener("selectedpoint", quad); //$NON-NLS-1$
+			} else {
+				filter.firePropertyChange(PROPERTY_FILTER_VISIBLE, null, null);
+				filter.removePropertyChangeListener(PROPERTY_FILTER_VISIBLE, vidPanel);
+				vidPanel.removePropertyChangeListener("selectedpoint", quad); //$NON-NLS-1$
+				vidPanel.removeDrawable(quad);
+				// fire MOUSE_RELEASED event to ensure full deselection in Tracker
+				java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new MouseEvent(vidPanel,
+						MouseEvent.MOUSE_RELEASED, 0, MouseEvent.BUTTON1_MASK, -100, -100, 1, false));
+			}
+		}
+		boolean enable = superIsEnabled();
+		colorButton.setEnabled(enable);
+		tabbedPane.setEnabled(enable);
+		inputEditor.setEnabled(enable);
+		outputEditor.setEnabled(enable);
+		firePropertyChange("image", null, null); //$NON-NLS-1$
+	}
+
+	public void doDisposeInspector() {
+		if (tabbedPane != null) {
+			tabbedPane.removeAll();
+			if (contentPane != null)
+				contentPane.remove(tabbedPane);				
+		}
+	}
+
+	JButton helpButton, colorButton;
+	JTabbedPane tabbedPane;
+	JPanel contentPane;
+
+	public Container doCreateGUI() {
+		tabbedPane = new JTabbedPane();
+		inputEditor = new QuadEditor(this, true);
+		outputEditor = new QuadEditor(this, false);
+		outputEditor.selectedShapeIndex = 1;
+		tabbedPane.addTab("", inputEditor); //$NON-NLS-1$
+		tabbedPane.addTab("", outputEditor); //$NON-NLS-1$
+		tabbedPane.setSelectedComponent(inputEditor);
+		// add change listener after adding tabs to prevent start-up event firing
+		tabbedPane.addChangeListener(new ChangeListener() {
+			@Override
+			public void stateChanged(ChangeEvent e) {
+				if (disposing)
+					return;
+				refresh();
+				Filter filter = PerspectiveFilter.this;
+				filter.firePropertyChange(PROPERTY_FILTER_IMAGE, null, null); // $NON-NLS-1$
+				filter.firePropertyChange(PROPERTY_FILTER_TAB, null, null); // $NON-NLS-1$
+			}
+		});
+		helpButton = new JButton();
+		helpButton.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				String s = MediaRes.getString("PerspectiveFilter.Help.Message1") //$NON-NLS-1$
+						+ "\n" + MediaRes.getString("PerspectiveFilter.Help.Message2") //$NON-NLS-1$ //$NON-NLS-2$
+						+ "\n" + MediaRes.getString("PerspectiveFilter.Help.Message3") //$NON-NLS-1$ //$NON-NLS-2$
+						+ "\n" + MediaRes.getString("PerspectiveFilter.Help.Message4") //$NON-NLS-1$ //$NON-NLS-2$
+						+ "\n\n" + MediaRes.getString("PerspectiveFilter.Help.Message5") //$NON-NLS-1$ //$NON-NLS-2$
+						+ "\n  " + MediaRes.getString("PerspectiveFilter.Help.Message6") //$NON-NLS-1$ //$NON-NLS-2$
+						+ "\n  " + MediaRes.getString("PerspectiveFilter.Help.Message7") //$NON-NLS-1$ //$NON-NLS-2$
+						+ "\n  " + MediaRes.getString("PerspectiveFilter.Help.Message8") //$NON-NLS-1$ //$NON-NLS-2$
+						+ "\n      " + MediaRes.getString("PerspectiveFilter.Help.Message9"); //$NON-NLS-1$ //$NON-NLS-2$
+				JOptionPane.showMessageDialog(GUIUtils.getFrameForComponent(vidPanel), s,
+						MediaRes.getString("PerspectiveFilter.Help.Title"), //$NON-NLS-1$
+						JOptionPane.INFORMATION_MESSAGE);
+			}
+		});
+		colorButton = new JButton();
+		colorButton.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				// show color chooser dialog with color of this filter's quad
+				OSPRuntime.chooseColor(quad.color, MediaRes.getString("PerspectiveFilter.Dialog.Color.Title"), //$NON-NLS-1$
+						(newColor) -> {
+							if (newColor != null) {
+								quad.color = newColor;
+								firePropertyChange(PROPERTY_FILTER_COLOR, null, newColor);
+							}
+						});
+			}
+		});
+		// ableButton already has action listener to enable/disable this filter
+		ableButton.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				doAbleAction();
+			}
+		});
+
+		// add components to content pane
+		contentPane = new JPanel(new BorderLayout());
+		JPanel buttonbar = new JPanel(new FlowLayout());
+		buttonbar.add(helpButton);
+		buttonbar.add(colorButton);
+		buttonbar.add(ableButton);
+		buttonbar.add(closeButton);
+		contentPane.add(buttonbar, BorderLayout.SOUTH);
+		contentPane.add(tabbedPane, BorderLayout.CENTER);
+		return contentPane;
+	}
+
+	protected void doAbleAction() {
+		// refresh button state
+		boolean enable = !superIsEnabled();
+		colorButton.setEnabled(enable);
+		tabbedPane.setEnabled(enable);
+		inputEditor.setEnabled(enable);
+		outputEditor.setEnabled(enable);
 	}
 
 	/**

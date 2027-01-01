@@ -117,7 +117,8 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	protected static final int defaultButtonHeight = 28;
 	protected static int buttonHeight = defaultButtonHeight;
 	private static final String SPACE = " ";
-	private static final String[] delimiters = new String[] { "\t", ",", ";", SPACE }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
+	private static final String[] delimiters = new String[] { "\t", ",", ";", SPACE }; //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+																						// //$NON-NLS-4$
 	private static TextFrame helpFrame;
 //  private static String helpName = "data_tool_help.html";                                 //$NON-NLS-1$
 	private static final String helpName = "datatool/datatool_help.html"; //$NON-NLS-1$
@@ -187,19 +188,18 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	private JMenuItem aboutItem;
 	private JMenuItem editDataItem;
 
-
 	private boolean standAlone; // true when running as application
 	private boolean useChooser = true;
 	private boolean controlContainsData;
 	private boolean saveChangesOnClose;
 	private boolean exitOnClose;
 
-	///protected PropertyChangeSupport support;
-	
+	/// protected PropertyChangeSupport support;
+
 	/**
 	 * The shared DatTool instance. Creates one if it does not already exist.
 	 */
-	private static DataTool tool;
+	private static DataTool toolInstance;
 
 	public static DataTool getTool() {
 		return getTool(true);
@@ -211,7 +211,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	 * @return shared DataTool or null
 	 */
 	public static DataTool getToolIfExists() {
-		return tool;
+		return toolInstance;
 	}
 
 	/**
@@ -221,7 +221,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	 * @return the shared DataTool or null if not forced and it has not been created
 	 */
 	public static DataTool getTool(boolean forceNew) {
-		return (tool == null && forceNew ? (tool = new DataTool()) : tool);
+		return (toolInstance == null && forceNew ? (toolInstance = new DataTool()) : toolInstance);
 	}
 
 	private MenuListener editMenuChecker = new MenuListener() {
@@ -265,7 +265,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			addTab(tab);
 		}
 	}
-	
+
 	/**
 	 * Constructs a DataTool and opens the specified xml file.
 	 * 
@@ -301,13 +301,13 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	public void loadDatasetURL(String path) {
 		if (getTabCount() > 0)
 			removeAllTabs();
-		File f= new File(path);
+		File f = new File(path);
 		open(f);
-		
+
 	}
-	
+
 	public static String NEW_LINE = System.getProperty("line.separator", "\n"); //$NON-NLS-1$ //$NON-NLS-2$
-	
+
 	/**
 	 * Replace any open tabs with a single tab loaded with the given path.
 	 * JavaScript only?
@@ -345,7 +345,6 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			e.printStackTrace();
 		}
 	}
-
 
 	/**
 	 * Gets the main OSPFrame when DataTool is a stand alone application.
@@ -479,7 +478,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			getFitBuilder().curveFitters.remove(tab.getCurveFitter());
 			tab.getCurveFitter().notifyTabRemoved();
 //			String title = tabbedPane.getTitleAt(index);
-			//OSPLog.finer("removing tab " + title); //$NON-NLS-1$
+			// OSPLog.finer("removing tab " + title); //$NON-NLS-1$
 			tabbedPane.removeTabAt(index);
 			refreshTabTitles();
 			refreshMenubar();
@@ -645,7 +644,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 				DataToolTab first = null;
 				for (int i = 0; i < data.length; i++) {
 					DataToolTab tab = createTab(data[i]);
-					first = first == null? tab: first;
+					first = first == null ? tab : first;
 					addTab(tab);
 					if (data.length == 1)
 						tab.fileName = file.getAbsolutePath();
@@ -658,7 +657,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		}
 		OSPLog.finest("no data found"); //$NON-NLS-1$
 	}
-	
+
 	/**
 	 * Loads content into DataDataTool.
 	 *
@@ -695,7 +694,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			DataToolTab first = null;
 			for (int i = 0; i < data.length; i++) {
 				DataToolTab tab = createTab(data[i]);
-				first = first == null? tab: first;
+				first = first == null ? tab : first;
 				addTab(tab);
 				if (data.length == 1)
 					tab.fileName = title;
@@ -873,7 +872,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 							doubles[i] = Double.parseDouble(s.replace(",", "."));
 						} catch (NumberFormatException e1) {
 						}
-					} 
+					}
 				}
 			}
 		}
@@ -1014,7 +1013,8 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	 * Parses a String into doubles separated by specified row and column
 	 * delimiters.
 	 * 
-	 * NOTE: This method is not set to parse European comma decimal points (but could be)
+	 * NOTE: This method is not set to parse European comma decimal points (but
+	 * could be)
 	 *
 	 * @param text         the text to parse
 	 * @param rowDelimiter the column delimiter
@@ -1029,7 +1029,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		}
 		return doubles;
 	}
-	
+
 	/**
 	 * Parses character-delimited data from a string. This attempts to extract the
 	 * following information from the string:
@@ -1190,15 +1190,13 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 						// ignore blank lines (NaN data) that precede real data
 						// unless both title and column names are non-null
 						// and number of columns is 1
-						if (!singleColumn && emptyData && title == null
-								&& rows.isEmpty()) {
+						if (!singleColumn && emptyData && title == null && rows.isEmpty()) {
 							validData = false;
 						}
 						// ignore if column count is 1 and string contains comma
 						// which may be a delimiter interpreted as decimal separator
 						// unless a single column name is non-null
-						if (rowData.length == 1 && strings[0].contains(",")
-								&& !singleColumn) {
+						if (rowData.length == 1 && strings[0].contains(",") && !singleColumn) {
 							validData = false;
 						}
 						// add valid data
@@ -1219,7 +1217,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 				} // end while loop
 
 				// BH: Note that at this point, columns can be > 0 and columnNames can be null
-				
+
 				// create datasets if data found
 				if (columns > 0 && columns < Integer.MAX_VALUE) {
 					input.close();
@@ -1262,7 +1260,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 							dataset.append(rowColumn, dataArray[j]);
 						}
 					} else {
-						// must be multi && !loadMultipleTracksInSingleTab 
+						// must be multi && !loadMultipleTracksInSingleTab
 						// BH: Eclipse is complaining that columnNames might be null here
 						data = new DatasetManager[titles.size()];
 						for (int tab = 0; tab < titles.size(); tab++) {
@@ -1270,8 +1268,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 							data[tab].setName(titles.get(tab));
 							// add t column first to every datasetManager
 							Dataset dataset = data[tab].getDataset(0);
-							String yColName = columnNames != null && columnNames.length > 0 ? 
-									columnNames[0]: "?"; //$NON-NLS-1$							
+							String yColName = columnNames != null && columnNames.length > 0 ? columnNames[0] : "?"; //$NON-NLS-1$
 							dataset.setXYColumnNames("row", yColName); //$NON-NLS-1$
 							dataset.setXColumnVisible(false);
 
@@ -1299,8 +1296,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 							for (int j = 0; j < columnStride; j++) {
 								int index = 1 + (tab * columnStride) + j;
 								dataset = data[tab].getDataset(1 + j);
-								yColName = columnNames != null && columnNames.length > index ? 
-										columnNames[index]: "?"; //$NON-NLS-1$	
+								yColName = columnNames != null && columnNames.length > index ? columnNames[index] : "?"; //$NON-NLS-1$
 								dataset.setXYColumnNames("row", yColName); //$NON-NLS-1$
 								dataset.setXColumnVisible(false);
 								values = Arrays.copyOfRange(dataArray[index], startIndex, endIndex + 1);
@@ -1329,7 +1325,6 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 
 	// ______________________________ private methods ________________________
 
-	
 	/**
 	 * Creates a tab for the specified Data object. The tab name will be that of the
 	 * Data object if it defines a getName() method.
@@ -1445,7 +1440,6 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		}
 	}
 
-
 	/**
 	 * Gets a unique name.
 	 *
@@ -1520,7 +1514,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 								dataList.add(nextData);
 								// remove any previously added Datasets within DatasetManagers
 								if (nextData instanceof DatasetManager) {
-									for (Dataset dataset : ((DatasetManager)nextData).getDatasetsRaw()) {
+									for (Dataset dataset : ((DatasetManager) nextData).getDatasetsRaw()) {
 										dataList.remove(dataset);
 										id = Integer.valueOf(dataset.getID());
 										IDs.add(id);
@@ -1623,8 +1617,8 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	 */
 	public static ArrayList<Dataset> getDatasets(Data source) {
 		// if the source supplies datasets, return them
-		ArrayList<Dataset> datasets = (source instanceof DatasetManager ? 
-				((DatasetManager)source).getDatasetsRaw() : source.getDatasets());
+		ArrayList<Dataset> datasets = (source instanceof DatasetManager ? ((DatasetManager) source).getDatasetsRaw()
+				: source.getDatasets());
 		if (datasets != null) {
 			return datasets;
 		}
@@ -1704,8 +1698,8 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		}
 		ArrayList<DataColumn> columns = new ArrayList<DataColumn>();
 		// look for datasets in Data
-		ArrayList<Dataset> datasetList = (source instanceof DatasetManager ? 
-				((DatasetManager)source).getDatasetsRaw() : source.getDatasets());
+		ArrayList<Dataset> datasetList = (source instanceof DatasetManager ? ((DatasetManager) source).getDatasetsRaw()
+				: source.getDatasets());
 		if (datasetList != null) {
 			for (Dataset next : datasetList) {
 				// get new columns from next dataset
@@ -2061,7 +2055,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		tab.dataTool = this;
 		// assign a unique name (also traps for null name)
 		tab.setName(getUniqueTabName(tab.getName()));
-		//OSPLog.finer("adding tab " + tab.getName()); //$NON-NLS-1$
+		// OSPLog.finer("adding tab " + tab.getName()); //$NON-NLS-1$
 		tabbedPane.addTab("", tab); //$NON-NLS-1$
 		tab.setFontLevel(FontSizer.getLevel());
 		tabbedPane.setSelectedComponent(tab);
@@ -2456,14 +2450,14 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		setName(name);
 		createGUI();
 		Toolbox.addTool(name, this);
-		ToolsRes.addPropertyChangeListener(ToolsRes.OSP_PROPERTY_LOCALE, new PropertyChangeListener() { //$NON-NLS-1$
+		ToolsRes.addPropertyChangeListener(ToolsRes.OSP_PROPERTY_LOCALE, new PropertyChangeListener() { // $NON-NLS-1$
 			@Override
 			public void propertyChange(PropertyChangeEvent e) {
 				refreshGUI();
 			}
 
 		});
-		FileDropHandler fileDropHandler = new FileDropHandler();
+		FileDropHandler fileDropHandler = new FileDropHandler(this);
 		tabbedPane.setTransferHandler(fileDropHandler);
 		setTransferHandler(fileDropHandler);
 	}
@@ -2483,7 +2477,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 				return false;
 			}
 //			String title = tabbedPane.getTitleAt(i);
-			//OSPLog.finer("removing tab " + title); //$NON-NLS-1$
+			// OSPLog.finer("removing tab " + title); //$NON-NLS-1$
 			DataToolTab tab = getTab(i);
 			getFitBuilder().curveFitters.remove(tab.getCurveFitter());
 			tab.getCurveFitter().notifyTabRemoved();
@@ -2505,7 +2499,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 				return false;
 			}
 //			String title = tabbedPane.getTitleAt(i);
-			//OSPLog.finer("removing tab " + title); //$NON-NLS-1$
+			// OSPLog.finer("removing tab " + title); //$NON-NLS-1$
 			DataToolTab tab = getTab(i);
 			getFitBuilder().curveFitters.remove(tab.getCurveFitter());
 			tab.getCurveFitter().notifyTabRemoved();
@@ -2676,97 +2670,10 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		tabbedPane.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mousePressed(MouseEvent e) {
-				if (OSPRuntime.isPopupTrigger(e)) {
-					final int index = tabbedPane.getSelectedIndex();
-					// make popup with name change, clone and close items
-					JPopupMenu popup = new JPopupMenu();
-					JMenuItem item = new JMenuItem(ToolsRes.getString("DataTool.MenuItem.Name")); //$NON-NLS-1$
-					popup.add(item);
-					item.addActionListener(new ActionListener() {
-						@Override
-						public void actionPerformed(ActionEvent e) {
-							DataToolTab tab = getTab(index);
-							String name = tab.getName();
-							String input = GUIUtils.showInputDialog(DataTool.this, 
-									ToolsRes.getString("DataTool.Dialog.Name.Message"), //$NON-NLS-1$
-									ToolsRes.getString("DataTool.Dialog.Name.Title"), //$NON-NLS-1$
-									JOptionPane.QUESTION_MESSAGE, name);
-							if (input == null) {
-								return;
-							}
-							// hide tab name so getUniqueTabName() not confused
-							tab.setName(""); //$NON-NLS-1$
-							tab.setName(getUniqueTabName(input.toString()));
-							tab.tabChanged(true);
-							refreshTabTitles();
-							refreshDataBuilder();
-						}
-
-					});
-					if (!getTab(index).dataManager.getDatasetsRaw().isEmpty()) {
-						popup.addSeparator();
-						item = new JMenuItem(ToolsRes.getString("DataTool.MenuItem.NewTab")); //$NON-NLS-1$
-						item.addActionListener(new ActionListener() {
-							@Override
-							public void actionPerformed(ActionEvent e) {
-								newTabItem.doClick(0);
-							}
-
-						});
-						popup.add(item);
-						JMenu cloneMenu = new JMenu(ToolsRes.getString("DataTool.Menu.Clone")); //$NON-NLS-1$
-						popup.add(cloneMenu);
-						final JMenuItem cloneTabItem = new JMenuItem(ToolsRes.getString("DataTool.MenuItem.Editable")); //$NON-NLS-1$
-						cloneMenu.add(cloneTabItem);
-						cloneTabItem.addActionListener(new ActionListener() {
-							@Override
-							public void actionPerformed(ActionEvent e) {
-								cloneTab(index, true);
-							}
-						});
-						item = new JMenuItem(ToolsRes.getString("DataTool.MenuItem.Noneditable")); //$NON-NLS-1$
-						cloneMenu.add(item);
-						item.addActionListener(new ActionListener() {
-							@Override
-							public void actionPerformed(ActionEvent e) {
-								cloneTab(index, false);
-							}
-
-						});
-					}
-					popup.addSeparator();
-					item = new JMenuItem(ToolsRes.getString("MenuItem.Close")); //$NON-NLS-1$
-					popup.add(item);
-					item.addActionListener(new ActionListener() {
-						@Override
-						public void actionPerformed(ActionEvent e) {
-							removeTab(index, true);
-						}
-
-					});
-					item = new JMenuItem(ToolsRes.getString("MenuItem.CloseOthers")); //$NON-NLS-1$
-					popup.add(item);
-					item.addActionListener(new ActionListener() {
-						@Override
-						public void actionPerformed(ActionEvent e) {
-							removeAllButTab(index);
-						}
-
-					});
-					item = new JMenuItem(ToolsRes.getString("MenuItem.CloseAll")); //$NON-NLS-1$
-					popup.add(item);
-					item.addActionListener(new ActionListener() {
-						@Override
-						public void actionPerformed(ActionEvent e) {
-							removeAllTabs();
-						}
-
-					});
-					FontSizer.setFonts(popup);
-					popup.show(tabbedPane, e.getX(), e.getY() + 8);
-				}
+				if (!OSPRuntime.isPopupTrigger(e)) 
+					return;
+				doTabMousePressed(e.getX(), e.getY());
 			}
-
 		});
 		int keyMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask();
 		// create regular menubar
@@ -3034,7 +2941,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		});
 		pasteMenu.add(pasteColumnsItem);
 		editMenu.addSeparator();
-		editDataItem = new JMenuItem(ToolsRes.getString("DataToolTab.Button.EditData.Text")+"..."); //$NON-NLS-1$
+		editDataItem = new JMenuItem(ToolsRes.getString("DataToolTab.Button.EditData.Text") + "..."); //$NON-NLS-1$
 		editDataItem.addActionListener((e) -> {
 			editDataAction();
 		});
@@ -3048,14 +2955,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		Action languageAction = new AbstractAction() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				String language = e.getActionCommand();
-				//OSPLog.finest("setting language to " + language); //$NON-NLS-1$
-				for (int i = 0; i < locales.length; i++) {
-					if (language.equals(locales[i].toString())) {
-						ToolsRes.setLocale(locales[i]);
-						return;
-					}
-				}
+				doLanguage(e.getActionCommand(), locales);
 			}
 
 		};
@@ -3077,7 +2977,6 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			public void actionPerformed(ActionEvent e) {
 				int i = Integer.parseInt(e.getActionCommand());
 				FontSizer.setLevel(i);
-//        setFontLevel(i);
 			}
 
 		};
@@ -3113,13 +3012,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		logItem.addActionListener(new ActionListener() {
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				Point p0 = new JFrame().getLocation();
-				JFrame frame = OSPLog.getFrame();
-				if ((frame.getLocation().x == p0.x) && (frame.getLocation().y == p0.y)) {
-					Point p = getLocation();
-					frame.setLocation(p.x + 28, p.y + 28);
-				}
-				frame.setVisible(true);
+				doLogItem();
 			}
 
 		});
@@ -3171,11 +3064,9 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			public void actionPerformed(ActionEvent e) {
 				if (exitOnClose) {
 					System.exit(0);
-				} else {
-					setVisible(false);
 				}
+				setVisible(false);
 			}
-
 		});
 		emptyFileMenu.add(emptyExitItem);
 		emptyEditMenu = new JMenu();
@@ -3203,6 +3094,120 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		int y = (dim.height - getBounds().height) / 2;
 		if (!standAlone)
 			setLocation(x, y); // don't set location if running stand alone
+	}
+
+	protected void doLogItem() {
+		Point p0 = new JFrame().getLocation();
+		JFrame frame = OSPLog.getFrame();
+		if ((frame.getLocation().x == p0.x) && (frame.getLocation().y == p0.y)) {
+			Point p = getLocation();
+			frame.setLocation(p.x + 28, p.y + 28);
+		}
+		frame.setVisible(true);
+	}
+
+	protected void doLanguage(String language, Locale[] locales) {
+		// OSPLog.finest("setting language to " + language); //$NON-NLS-1$
+		for (int i = 0; i < locales.length; i++) {
+			if (language.equals(locales[i].toString())) {
+				ToolsRes.setLocale(locales[i]);
+				return;
+			}
+		}
+	}
+
+	protected void doTabMousePressed(int x, int y) {
+		final int index = tabbedPane.getSelectedIndex();
+		// make popup with name change, clone and close items
+		JPopupMenu popup = new JPopupMenu();
+		JMenuItem item = new JMenuItem(ToolsRes.getString("DataTool.MenuItem.Name")); //$NON-NLS-1$
+		popup.add(item);
+		item.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				doTabItemAction(index);
+			}
+
+		});
+		if (!getTab(index).dataManager.getDatasetsRaw().isEmpty()) {
+			popup.addSeparator();
+			item = new JMenuItem(ToolsRes.getString("DataTool.MenuItem.NewTab")); //$NON-NLS-1$
+			item.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					newTabItem.doClick(0);
+				}
+
+			});
+			popup.add(item);
+			JMenu cloneMenu = new JMenu(ToolsRes.getString("DataTool.Menu.Clone")); //$NON-NLS-1$
+			popup.add(cloneMenu);
+			final JMenuItem cloneTabItem = new JMenuItem(ToolsRes.getString("DataTool.MenuItem.Editable")); //$NON-NLS-1$
+			cloneMenu.add(cloneTabItem);
+			cloneTabItem.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					cloneTab(index, true);
+				}
+			});
+			item = new JMenuItem(ToolsRes.getString("DataTool.MenuItem.Noneditable")); //$NON-NLS-1$
+			cloneMenu.add(item);
+			item.addActionListener(new ActionListener() {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					cloneTab(index, false);
+				}
+
+			});
+		}
+		popup.addSeparator();
+		item = new JMenuItem(ToolsRes.getString("MenuItem.Close")); //$NON-NLS-1$
+		popup.add(item);
+		item.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				removeTab(index, true);
+			}
+
+		});
+		item = new JMenuItem(ToolsRes.getString("MenuItem.CloseOthers")); //$NON-NLS-1$
+		popup.add(item);
+		item.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				removeAllButTab(index);
+			}
+
+		});
+		item = new JMenuItem(ToolsRes.getString("MenuItem.CloseAll")); //$NON-NLS-1$
+		popup.add(item);
+		item.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				removeAllTabs();
+			}
+
+		});
+		FontSizer.setFonts(popup);
+		popup.show(tabbedPane, x, y + 8);
+	}
+
+	protected void doTabItemAction(int index) {
+		DataToolTab tab = getTab(index);
+		String name = tab.getName();
+		String input = GUIUtils.showInputDialog(DataTool.this,
+				ToolsRes.getString("DataTool.Dialog.Name.Message"), //$NON-NLS-1$
+				ToolsRes.getString("DataTool.Dialog.Name.Title"), //$NON-NLS-1$
+				JOptionPane.QUESTION_MESSAGE, name);
+		if (input == null) {
+			return;
+		}
+		// hide tab name so getUniqueTabName() not confused
+		tab.setName(""); //$NON-NLS-1$
+		tab.setName(getUniqueTabName(input.toString()));
+		tab.tabChanged(true);
+		refreshTabTitles();
+		refreshDataBuilder();
 	}
 
 	protected void doPasteColumnAction() {
@@ -3272,14 +3277,14 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		}
 		DataToolTab tab = getTab(getTabCount() - 1);
 		tab.setName(getUniqueTabName(name + postfix));
-	    if (!editable) {
+		if (!editable) {
 			tab.setUserEditable(false);
 			for (Dataset next : tab.dataManager.getDatasetsRaw()) {
 				if (next instanceof DataColumn) {
 					((DataColumn) next).deletable = false;
 				}
-			}	    	
-		}		
+			}
+		}
 		refreshTabTitles();
 	}
 
@@ -3364,16 +3369,15 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	private void addColumnsFromPaste() {
 		if (addableData != null) {
 			DataToolTab tab = getSelectedTab();
-			//OSPLog.finest("pasting columns into " + tab.getName()); //$NON-NLS-1$
+			// OSPLog.finest("pasting columns into " + tab.getName()); //$NON-NLS-1$
 			tab.addColumns(addableData, true, true, true);
 		}
 	}
 
 	@SuppressWarnings("unused")
 	void editDataAction() {
-		new EditDataDialog();
+		new EditDataDialog(this);
 	}
-
 
 	/**
 	 * Refreshes the GUI.
@@ -3412,7 +3416,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		languageMenu.setText(ToolsRes.getString("Tool.Menu.Language")); //$NON-NLS-1$
 		fontSizeMenu.setText(ToolsRes.getString("Tool.Menu.FontSize")); //$NON-NLS-1$
 		defaultFontSizeItem.setText(ToolsRes.getString("Tool.MenuItem.DefaultFontSize")); //$NON-NLS-1$
-		editDataItem.setText(ToolsRes.getString("DataToolTab.Button.EditData.Text")+"..."); //$NON-NLS-1$
+		editDataItem.setText(ToolsRes.getString("DataToolTab.Button.EditData.Text") + "..."); //$NON-NLS-1$
 		editDataItem.setEnabled(getSelectedTab() != null && getSelectedTab().isUserEditable());
 		helpMenu.setText(ToolsRes.getString("Menu.Help")); //$NON-NLS-1$
 		helpItem.setText(ToolsRes.getString("DataTool.MenuItem.Help")); //$NON-NLS-1$
@@ -3450,7 +3454,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			return false;
 		if (!dataString.startsWith("<?xml")) { //$NON-NLS-1$
 			Data[] temp = parseData(dataString, null);
-			addableData = temp == null? null: temp[0];
+			addableData = temp == null ? null : temp[0];
 			return (addableData != null);
 		}
 		control = new XMLControlElement();
@@ -3497,16 +3501,15 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		if ("".equals(date))
 			date = OSPRuntime.RELEASE_DATE;
 		String toolname = ToolsRes.getString("DataTool.Frame.Title");
-		String aboutString = ToolsRes.getString("LibraryBrowser.Version")+ " " + OSPRuntime.VERSION + "\nRelease date " + date + "\n" //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
-				+ "Open Source Physics\n" //$NON-NLS-1$
+		String aboutString = ToolsRes.getString("LibraryBrowser.Version") + " " + OSPRuntime.VERSION + "\nRelease date " //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+				+ date + "\n" + "Open Source Physics\n" //$NON-NLS-2$
 				+ "www.opensourcephysics.org"; //$NON-NLS-1$
 		JOptionPane.showMessageDialog(this, aboutString, ToolsRes.getString("Dialog.About.Title") + " " + toolname, //$NON-NLS-1$ //$NON-NLS-2$
 				JOptionPane.INFORMATION_MESSAGE);
 	}
-	
+
 	private void setMultipleTabPolicy(String dataString) {
-		if (askToLoadMultipleTracksInSingleTab &&
-				dataString.startsWith("#multi:")) {
+		if (askToLoadMultipleTracksInSingleTab && dataString.startsWith("#multi:")) {
 			JPanel panel = new JPanel(new BorderLayout());
 			JLabel label1 = new JLabel(ToolsRes.getString("DataTool.Dialog.Multitab.Message1"));
 			JLabel label2 = new JLabel(ToolsRes.getString("DataTool.Dialog.Multitab.Message2"));
@@ -3517,12 +3520,9 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			box.add(label2);
 			panel.add(box, BorderLayout.NORTH);
 			panel.add(checkbox, BorderLayout.SOUTH);
-			boolean[] multipleTabs = new boolean[] {true};
-			new AsyncDialog().showConfirmDialog(null, 
-					panel,
-					ToolsRes.getString("DataTool.Dialog.Multitab.Title"), 
-					JOptionPane.YES_NO_OPTION, 
-					(ev) -> {
+			boolean[] multipleTabs = new boolean[] { true };
+			new AsyncDialog().showConfirmDialog(null, panel, ToolsRes.getString("DataTool.Dialog.Multitab.Title"),
+					JOptionPane.YES_NO_OPTION, (ev) -> {
 						if (ev.getID() == JOptionPane.NO_OPTION)
 							multipleTabs[0] = false;
 					});
@@ -3540,7 +3540,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	protected static JButton createButton(String text) {
 		return createButton(text, true);
 	}
-	
+
 	protected static JButton createButton(String text, boolean allowBorder) {
 
 		JButton button = new JButton(text) {
@@ -3554,19 +3554,20 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			@Override
 			public void setBorder(Border b) {
 				if (allowBorder || b instanceof EmptyBorder)
-				super.setBorder(b);
+					super.setBorder(b);
 				// don't do this - color button will not be painted
 			}
 		};
 		return button;
 	}
 
-	public class FileDropHandler extends TransferHandler {
+	private static class FileDropHandler extends TransferHandler {
 
-		public FileDropHandler() {
+		private DataTool dtool;
+
+		public FileDropHandler(DataTool dataTool) {
+			this.dtool = dataTool;
 		}
-
-		Boolean isDropOK = null;
 
 		/**
 		 * Check to see that we can import this file. It if is NOT a video-type file
@@ -3581,7 +3582,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		@Override
 		public boolean importData(TransferHandler.TransferSupport support) {
 			for (File f : getFileList(support.getTransferable())) {
-				open(f);
+				dtool.open(f);
 			}
 			return true;
 		}
@@ -3596,43 +3597,48 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		}
 
 	}
-	
-	/**
-	 * A class to find an exponential moving average (weighting for
-	 * previous values fall off by factor exp(-alpha)).
-	 */
-	public static class ExpMovingAvg {
-    private double alpha;
-    private Double oldValue;
-    
-  	/**
-  	 * Constructor. 
-  	 * @param alpha exponential constant 
-  	 */
-    public ExpMovingAvg(double alpha) {
-      this.alpha = alpha;
-    }
 
-  	/**
-  	 * Returns the moving average 
-  	 * @param value the raw value 
-  	 */
-    public double average(double value) {
-      if (oldValue == null) {
-          oldValue = value;
-          return value;
-      }
-      double newValue = oldValue + alpha * (value - oldValue);
-      oldValue = newValue;
-      return newValue;
-    }
-    
- }
-
+//	/**
+//	 * A class to find an exponential moving average (weighting for previous values
+//	 * fall off by factor exp(-alpha)).
+//	 */
+//	private static class ExpMovingAvg {
+//
+//		private double alpha;
+//		private Double oldValue;
+//		private DataTool tool;
+//
+//		/**
+//		 * Constructor.
+//		 * 
+//		 * @param alpha exponential constant
+//		 */
+//		public ExpMovingAvg(DataTool tool, double alpha) {
+//			this.tool = tool;
+//			this.alpha = alpha;
+//		}
+//
+//		/**
+//		 * Returns the moving average
+//		 * 
+//		 * @param value the raw value
+//		 */
+//		public double average(double value) {
+//			if (oldValue == null) {
+//				oldValue = value;
+//				return value;
+//			}
+//			double newValue = oldValue + alpha * (value - oldValue);
+//			oldValue = newValue;
+//			return newValue;
+//		}
+//
+//	}
+//
 	/**
 	 * A dialog to edit table data using delimited text.
 	 */
-	public class EditDataDialog extends JDialog {
+	public static class EditDataDialog extends JDialog {
 		JButton okButton, cancelButton, applyButton;
 		JTextArea dataArea;
 		JTextArea helpArea;
@@ -3641,9 +3647,12 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		private JButton undoButton, redoButton;
 		private String defaultColumnNameText = "x, y\n";
 		private int undoCount = 0;
+		private DataTool tool;
 
-		protected EditDataDialog() {
-			super(DataTool.this, true);
+		protected EditDataDialog(DataTool tool) {
+			super(tool, true);
+			this.tool = tool;
+
 			setLayout(new BorderLayout());
 			setTitle(ToolsRes.getString("DataToolTab.Button.EditData.Text")); //$NON-NLS-1$
 			// create buttons
@@ -3660,13 +3669,13 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 				public void actionPerformed(ActionEvent e) {
 					setData(null);
 					refreshUndoButtons();
- 				}
+				}
 			});
 			undoButton = new JButton(ToolsRes.getString("DataTool.MenuItem.Undo")); //$NON-NLS-1$
 			undoButton.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					undoItem.doClick(0);
+					tool.undoItem.doClick(0);
 					refreshUndoButtons();
 					undoCount--;
 					refreshDataTextFromTable(false);
@@ -3676,11 +3685,11 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			redoButton.addActionListener(new ActionListener() {
 				@Override
 				public void actionPerformed(ActionEvent e) {
-					redoItem.doClick(0);
+					tool.redoItem.doClick(0);
 					refreshUndoButtons();
 					undoCount++;
 					refreshDataTextFromTable(false);
- 				}
+				}
 			});
 			cancelButton = new JButton(DisplayRes.getString("GUIUtils.Cancel")); //$NON-NLS-1$
 			cancelButton.addActionListener(new ActionListener() {
@@ -3690,9 +3699,9 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 					setVisible(false);
 				}
 			});
-			dataArea = new JTextArea(20,30);
+			dataArea = new JTextArea(20, 30);
 			dataArea.setCaretColor(Color.red);
-			dataArea.setMargin(new Insets(1,1,1,1));
+			dataArea.setMargin(new Insets(1, 1, 1, 1));
 			add(new JScrollPane(dataArea), BorderLayout.CENTER);
 			JPanel buttonPanel = new JPanel();
 			buttonPanel.add(applyButton);
@@ -3701,7 +3710,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			buttonPanel.add(okButton);
 			buttonPanel.add(cancelButton);
 			add(buttonPanel, BorderLayout.SOUTH);
-			helpArea = new JTextArea(2,30);
+			helpArea = new JTextArea(2, 30);
 			helpArea.setEditable(false);
 			helpArea.setLineWrap(true);
 			helpArea.setForeground(Color.green.darker());
@@ -3718,10 +3727,10 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			pack();
 			setVisible(true);
 		}
-		
+
 		private void refreshUndoButtons() {
-			undoButton.setEnabled(getSelectedTab().undoManager.canUndo());
-			redoButton.setEnabled(getSelectedTab().undoManager.canRedo());			
+			undoButton.setEnabled(tool.getSelectedTab().undoManager.canUndo());
+			redoButton.setEnabled(tool.getSelectedTab().undoManager.canRedo());
 		}
 
 		@Override
@@ -3736,7 +3745,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 					if (!dataArea.getText().equals(defaultColumnNameText))
 						setData(null); // sets data to dataArea text
 				}
-				getSelectedTab().dataTable.refreshTable();
+				tool.getSelectedTab().dataTable.refreshTable();
 			}
 			super.setVisible(vis);
 		}
@@ -3747,46 +3756,48 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 		 * @param init true to initialize data0 for the cancel action
 		 */
 		void refreshDataTextFromTable(boolean init) {
-			getSelectedTab().dataTable.selectAll();
-			String data = getSelectedTab().getSelectedTableData(false, VideoIO.COMMA); // always show raw data
-			getSelectedTab().dataTable.clearSelection();
-			data = data.substring(data.indexOf("\n") + 1); // eliminates tab name			
+			tool.getSelectedTab().dataTable.selectAll();
+			String data = tool.getSelectedTab().getSelectedTableData(false, VideoIO.COMMA); // always show raw data
+			tool.getSelectedTab().dataTable.clearSelection();
+			data = data.substring(data.indexOf("\n") + 1); // eliminates tab name
 			if (data.length() == 0) { // no data
 				currentData = "";
-				dataArea.setText(init? defaultColumnNameText: "");
+				dataArea.setText(init ? defaultColumnNameText : "");
 			} else {
 				data = data.replace('\t', ',');
-				currentData = cleanData(data); // adds space after each comma for readability 
+				currentData = cleanData(data); // adds space after each comma for readability
 				dataArea.setText(currentData);
 			}
 		}
-		
+
 		/**
-		 * Cleans delimited text data by trimming individual entries and separating by ", ".
+		 * Cleans delimited text data by trimming individual entries and separating by
+		 * ", ".
 		 * 
 		 * @param data the delimited text.
 		 */
 		private String cleanData(String data) {
-			String newData="";
-			if (data==null || data.trim().equals("")) return("");
-			String[] lines=data.trim().split("\\r?\\n");
+			String newData = "";
+			if (data == null || data.trim().equals(""))
+				return ("");
+			String[] lines = data.trim().split("\\r?\\n");
 			String[] colNames = lines[0].split(",");
-			int j=0;
-			for (j=0; j<colNames.length; j++) { 
-				newData+=colNames[j].trim()+", ";
+			int j = 0;
+			for (j = 0; j < colNames.length; j++) {
+				newData += colNames[j].trim() + ", ";
 			}
-			newData=newData.substring(0, newData.lastIndexOf(','))+'\n';
-			 
-			for (int i=1; i<lines.length; i++)  { 
+			newData = newData.substring(0, newData.lastIndexOf(',')) + '\n';
+
+			for (int i = 1; i < lines.length; i++) {
 				String[] line = lines[i].split(",");
-				for (j=0; j<line.length; j++) {
-					newData+=line[j].trim()+", ";
+				for (j = 0; j < line.length; j++) {
+					newData += line[j].trim() + ", ";
 				}
 				// pad missing data with space
-				for (int k=j; k<colNames.length; k++) { 
-					newData+= ", ";
+				for (int k = j; k < colNames.length; k++) {
+					newData += ", ";
 				}
-				newData=newData.substring(0, newData.lastIndexOf(','))+'\n';
+				newData = newData.substring(0, newData.lastIndexOf(',')) + '\n';
 			}
 			return newData;
 		}
@@ -3804,7 +3815,7 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 			dataString = cleanData(dataString);
 			if (dataString.equals(currentData))
 				return;
-			DataToolTab tab = getSelectedTab();
+			DataToolTab tab = tool.getSelectedTab();
 			try {
 				// set new currentData to dataString using existing currentData if posting edit
 				if (tab.setDelimitedData(dataString, currentData))
@@ -3818,10 +3829,10 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 
 		void resetData() {
 			for (int i = 0; i < undoCount; i++) {
-				undoItem.doClick(0);
+				tool.undoItem.doClick(0);
 			}
 			for (int i = 0; i < -undoCount; i++) {
-				redoItem.doClick(0);
+				tool.redoItem.doClick(0);
 			}
 		}
 	}
@@ -3834,27 +3845,27 @@ public class DataTool extends OSPFrame implements Tool, PropertyChangeListener {
 	public static void main(String[] args) {
 		getTool(true);
 		if (OSPRuntime.isJS)
-			tool.standAlone = true;
-		if (tool.standAlone)
-			tool.setLocation(0, 0);
-		OSPRuntime.setAppClass(tool);
-		tool.exitOnClose = true;
-		tool.saveChangesOnClose = true;
+			toolInstance.standAlone = true;
+		if (toolInstance.standAlone)
+			toolInstance.setLocation(0, 0);
+		OSPRuntime.setAppClass(toolInstance);
+		toolInstance.exitOnClose = true;
+		toolInstance.saveChangesOnClose = true;
 		if ((args != null) && (args.length > 0) && (args[0] != null)) {
-			tool.setVisible(true);
-			tool.open(new File(args[0]));
+			toolInstance.setVisible(true);
+			toolInstance.open(new File(args[0]));
 		} else {
-			tool.addWindowListener(new WindowAdapter() {
+			toolInstance.addWindowListener(new WindowAdapter() {
 				@Override
 				public void windowOpened(WindowEvent e) {
-					if (tool.getTabCount() == 0) {
-						DataToolTab tab = tool.createTab(null);
+					if (toolInstance.getTabCount() == 0) {
+						DataToolTab tab = toolInstance.createTab(null);
 						tab.setUserEditable(true);
-						tool.addTab(tab);
+						toolInstance.addTab(tab);
 					}
 				}
 			});
-			tool.setVisible(true);
+			toolInstance.setVisible(true);
 		}
 
 	}

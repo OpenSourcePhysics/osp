@@ -226,58 +226,8 @@ public class RotateFilter extends Filter {
 		 */
 		@Override
 		void createGUI() {
-			// create and assemble radio buttons
-			int leftBorder = 40; // space to left of buttons
-			rotationPanel = Box.createVerticalBox();
-			buttonGroup = new ButtonGroup();
-			ActionListener selector = new ActionListener() {
-				@Override
-				public void actionPerformed(ActionEvent e) {
-					for (int i = 0; i < buttons.length; i++) {
-						if (buttons[i].isSelected()) {
-							setRotationType(types[i]);
-							break;
-						}
-					}
-				}
-			};
-			for (int i = 0; i < buttons.length; i++) {
-				buttons[i] = new JRadioButtonMenuItem();
-				buttons[i].setSelected(rotationType == types[i]);
-				buttons[i].addActionListener(selector);
-				buttons[i].setBorder(BorderFactory.createEmptyBorder(2, leftBorder, 2, 2));
-				buttons[i].setHorizontalTextPosition(SwingConstants.LEFT);
-				if (types[i] == ROTATE_CW_90)
-					buttons[i].setIcon(cwIcon);
-				else if (types[i] == ROTATE_CCW_90)
-					buttons[i].setIcon(ccwIcon);
-				buttonGroup.add(buttons[i]);
-				rotationPanel.add(buttons[i]);
-			}
-			// create and assemble reverse checkbox
-			reversePanel = Box.createVerticalBox();
-			reverseCheckbox = new JCheckBox();
-			reverseCheckbox.addActionListener(new ActionListener() {
-				@Override
-				public void actionPerformed(ActionEvent e) {
-					reverse = reverseCheckbox.isSelected();
-					// no need to set source = null here since dimensions not changed
-					RotateFilter.this.firePropertyChange("rotate", null, null); //$NON-NLS-1$
-				}
-			});
-			reversePanel.add(reverseCheckbox);
-			reverseCheckbox.setBorder(BorderFactory.createEmptyBorder(2, leftBorder + 7, 2, 2));
-			// add components to content pane
-			JPanel contentPane = new JPanel(new BorderLayout());
-			setContentPane(contentPane);
-			contentPane.add(rotationPanel, BorderLayout.NORTH);
-			contentPane.add(reversePanel, BorderLayout.CENTER);
-			JPanel buttonbar = new JPanel(new FlowLayout());
-			buttonbar.add(ableButton);
-			buttonbar.add(closeButton);
-			contentPane.add(buttonbar, BorderLayout.SOUTH);
+			setContentPane(doCreateGUI());
 		}
-
 		/**
 		 * Initializes this inspector
 		 */
@@ -293,6 +243,65 @@ public class RotateFilter extends Filter {
 		}
 
 	}
+
+	JPanel doCreateGUI() {
+		// create and assemble radio buttons
+		int leftBorder = 40; // space to left of buttons
+		rotationPanel = Box.createVerticalBox();
+		buttonGroup = new ButtonGroup();
+		ActionListener selector = new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				doButtonSelectAction();
+			}
+		};
+		for (int i = 0; i < buttons.length; i++) {
+			buttons[i] = new JRadioButtonMenuItem();
+			buttons[i].setSelected(rotationType == types[i]);
+			buttons[i].addActionListener(selector);
+			buttons[i].setBorder(BorderFactory.createEmptyBorder(2, leftBorder, 2, 2));
+			buttons[i].setHorizontalTextPosition(SwingConstants.LEFT);
+			if (types[i] == ROTATE_CW_90)
+				buttons[i].setIcon(cwIcon);
+			else if (types[i] == ROTATE_CCW_90)
+				buttons[i].setIcon(ccwIcon);
+			buttonGroup.add(buttons[i]);
+			rotationPanel.add(buttons[i]);
+		}
+		// create and assemble reverse checkbox
+		reversePanel = Box.createVerticalBox();
+		reverseCheckbox = new JCheckBox();
+		reverseCheckbox.addActionListener(new ActionListener() {
+			@Override
+			public void actionPerformed(ActionEvent e) {
+				reverse = reverseCheckbox.isSelected();
+				// no need to set source = null here since dimensions not changed
+				RotateFilter.this.firePropertyChange("rotate", null, null); //$NON-NLS-1$
+			}
+		});
+		reversePanel.add(reverseCheckbox);
+		reverseCheckbox.setBorder(BorderFactory.createEmptyBorder(2, leftBorder + 7, 2, 2));
+		// add components to content pane
+		JPanel contentPane = new JPanel(new BorderLayout());
+		contentPane.add(rotationPanel, BorderLayout.NORTH);
+		contentPane.add(reversePanel, BorderLayout.CENTER);
+		JPanel buttonbar = new JPanel(new FlowLayout());
+		buttonbar.add(ableButton);
+		buttonbar.add(closeButton);
+		contentPane.add(buttonbar, BorderLayout.SOUTH);
+		return contentPane;
+	}
+
+	protected void doButtonSelectAction() {
+		for (int i = 0; i < buttons.length; i++) {
+			if (buttons[i].isSelected()) {
+				setRotationType(types[i]);
+				break;
+			}
+		}
+	}
+
+
 
 	/**
 	 * Returns an XML.ObjectLoader to save and load filter data.
