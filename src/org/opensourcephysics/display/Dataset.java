@@ -2060,6 +2060,37 @@ public class Dataset extends DataTable.DataModel implements Measurable, LogMeasu
 		return xpoints[i];
 	}
 
+	/**
+	 * Convert BitSet to int[]
+	 * @param bs
+	 * @return int[]
+	 */
+	public static int[] toArray(BitSet bs) {
+		int[] a = new int[bs.cardinality()];
+		for (int pt = 0, i = bs.nextSetBit(0); i >= 0; i = bs.nextSetBit(i + 1)) {
+			a[pt++] = i;
+		}
+		return a;
+	}
+
+	/**
+	 * Convert int[] to BitSet
+	 * @param a
+	 * @param bs optional target BitSet
+	 * @return BitSet
+	 */
+	public static BitSet toBS(int[] a, BitSet bs) {
+		if (bs == null)
+			bs = new BitSet();
+		else
+			bs.clear();
+		for (int i = a.length; --i >= 0;)
+			bs.set(a[i]);
+		return bs;
+	}
+
+
+
 }
 
 /*

@@ -417,7 +417,7 @@ public class DatasetCurveFitter extends JPanel {
 				bsFixed = (fixed == null ? new BitSet() : (BitSet) fixed.clone());
 				this.uf = uf;
 				params = uf.getDVals();
-				paramCount = params.length;
+				paramCount = uf.getParameterCount();
 				setDim();
 				values = new double[paramCount];
 				for (int i = paramCount; --i >= 0;) {

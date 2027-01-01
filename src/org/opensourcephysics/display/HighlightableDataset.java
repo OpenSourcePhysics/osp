@@ -20,6 +20,10 @@ import org.opensourcephysics.controls.XMLLoader;
 
 /**
  * A Dataset that can highlight selected points.
+ * 
+ * Note that the BitSet bsDataHighlights is data-based, not frame-based.
+ * If a frame does not have a tracked point, TrackView.bsHighlightFrames
+ * will be different.
  *
  * @author Doug Brown
  * @created Dec 14 2005
@@ -83,7 +87,7 @@ public class HighlightableDataset extends Dataset implements Interactive {
 	/**
 	 * Restores previous highlights.
 	 */
-	public void restoreHighlights() {
+	public void restoreDataHighlights() {
 		if (bsPreviousDataHighlights != null && previousLen == xpoints.length) {
 			bsDataHighlights.clear();
 			bsDataHighlights.or(bsPreviousDataHighlights);
@@ -93,28 +97,20 @@ public class HighlightableDataset extends Dataset implements Interactive {
 	/**
 	 * Clears highlights.
 	 */
-	public void clearHighlights() {
+	public void clearDataHighlights() {
 		bsDataHighlights.clear();
 	}
 
 	/**
 	 * Sets the highlighted flag for the specified point.
+	 * 
+	 * From DataToolTab and DataToolTable
 	 *
 	 * @param i         the array index
 	 * @param highlight true to highlight the point
 	 */
-	public void setHighlighted(int i, boolean highlight) {
+	public void setDataHighlighted(int i, boolean highlight) {
 		bsDataHighlights.set(i, highlight);
-	}
-
-	/**
-	 * Gets the highlighted flag for the specified point.
-	 *
-	 * @param n the array index
-	 * @return true if point is highlighted
-	 */
-	public boolean isHighlighted(int n) {
-		return bsDataHighlights.get(n);
 	}
 
 	/**
@@ -388,14 +384,6 @@ public class HighlightableDataset extends Dataset implements Interactive {
 			}
 		}
 		return bsDataHighlights;
-	}
-
-	public BitSet getHighlightedBS() {
-		return bsDataHighlights;
-	}
-
-	public int getHighlightCount() {
-		return bsDataHighlights.cardinality();
 	}
 
 	public int getValidYCount() {

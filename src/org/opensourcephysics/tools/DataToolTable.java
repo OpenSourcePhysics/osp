@@ -478,25 +478,18 @@ public class DataToolTable extends DataTable {
 	}
 
 	protected void doPasteInsertAction(ActionEvent e) {
-		int[] rows = getSelectedModelRows();
-		if (!pasteValues.isEmpty() && ((rows.length == 1) || (pasteH == rows.length))) {
-			int[] pasteRows = new int[pasteH];
-			if (pasteH == rows.length) {
-				pasteRows = rows;
+		BitSet rows = getSelectedModelRows();
+		int size = rows.length();
+		if (!pasteValues.isEmpty() && (size == 1 || pasteH == size)) {
+			BitSet bsPaste;
+			if (pasteH == size) {
+				bsPaste = rows;
 			} else {
-				pasteRows[0] = rows[0];
-				int vRow = getViewRow(rows[0]);
-				for (int i = 1; i < pasteH; i++) {
-					while (vRow + i >= getRowCount()) {
-						int[] row = new int[] { getRowCount() };
-						insertRows(row, null);
-					}
-					pasteRows[i] = getModelRow(vRow + i);
-				}
+				bsPaste = justInsertRows(rows);
 			}
-			insertCells(pasteRows, pasteValues);
+			insertCells(Dataset.toArray(bsPaste), pasteValues);
 			// post edit: target is rows, value is HashMap
-			TableEdit edit = new TableEdit(this, INSERT_CELLS_EDIT, null, pasteRows, pasteValues);
+			TableEdit edit = new TableEdit(this, INSERT_CELLS_EDIT, null, bsPaste, pasteValues);
 			dataToolTab.undoSupport.postEdit(edit);
 			refreshUndoItems();
 		} else {
@@ -504,26 +497,35 @@ public class DataToolTable extends DataTable {
 		}
 	}
 
-	protected void doPasteCell(ActionEvent e) {
-		int[] rows = getSelectedModelRows();
-		if (!pasteValues.isEmpty() && ((rows.length == 1) || (pasteH == rows.length))) {
-			int[] pasteRows = new int[pasteH];
-			if (pasteH == rows.length) {
-				pasteRows = rows;
-			} else {
-				pasteRows[0] = rows[0];
-				int vRow = getViewRow(rows[0]);
-				for (int i = 1; i < pasteH; i++) {
-					while (vRow + i >= getRowCount()) {
-						int[] row = new int[] { getRowCount() };
-						insertRows(row, null);
-					}
-					pasteRows[i] = getModelRow(vRow + i);
-				}
+	private BitSet justInsertRows(BitSet rows) {
+		int[] row = new int[1];
+		BitSet bsPaste = new BitSet(pasteH);
+		int firstRow = rows.nextSetBit(0);
+		bsPaste.set(firstRow);
+		int vRow = getViewRow(firstRow);
+		for (int i = 1; i < pasteH; i++) {
+			while (vRow + i >= getRowCount()) {
+				row[0] = getRowCount();
+				insertRows(row, null);
 			}
-			HashMap<String, double[]> prev = replaceCells(pasteRows, pasteValues);
+			bsPaste.set(vRow + i);
+		}
+		return bsPaste;
+	}
+
+	protected void doPasteCell(ActionEvent e) {
+		BitSet rows = getSelectedModelRows();
+		int size = rows.cardinality();
+		if (!pasteValues.isEmpty() && (size == 1 || pasteH == size)) {
+			BitSet bsPaste;
+			if (pasteH == size) {
+				bsPaste = rows;
+			} else {
+				bsPaste = justInsertRows(rows);
+			}
+			HashMap<String, double[]> prev = replaceCells(bsPaste, pasteValues);
 			// post edit: target is rows, value is HashMap[] {undo, redo}
-			TableEdit edit = new TableEdit(this, REPLACE_CELLS_EDIT, null, pasteRows,
+			TableEdit edit = new TableEdit(this, REPLACE_CELLS_EDIT, null, Dataset.toArray(bsPaste),
 					new HashMap[] { prev, pasteValues });
 			dataToolTab.undoSupport.postEdit(edit);
 			refreshUndoItems();
@@ -541,10 +543,10 @@ public class DataToolTable extends DataTable {
 		while (it.hasNext()) {
 			values.put(it.next(), null);
 		}
-		int[] rows = getSelectedModelRows();
-		HashMap<String, double[]> prev = replaceCells(rows, values);
+		BitSet bsRows = getSelectedModelRows();
+		HashMap<String, double[]> prev = replaceCells(bsRows, values);
 		// post edit: target is rows, value is HashMap[] {undo, redo}
-		TableEdit edit = new TableEdit(this, REPLACE_CELLS_EDIT, null, rows, new HashMap[] { prev, values });
+		TableEdit edit = new TableEdit(this, REPLACE_CELLS_EDIT, null, Dataset.toArray(bsRows), new HashMap[] { prev, values });
 		dataToolTab.undoSupport.postEdit(edit);
 		refreshUndoItems();
 	}
@@ -633,7 +635,6 @@ public class DataToolTable extends DataTable {
 		if (!OSPRuntime.isJS) {
 			getPasteDataAction.actionPerformed(null);
 		}
-		final int[] rows = getSelectedModelRows();
 		// determine if selection is all empty cells
 		boolean isEmptyCells = true;
 		int[] selectedRows = getSelectedRows();
@@ -647,6 +648,8 @@ public class DataToolTable extends DataTable {
 		popup.removeAll();
 		String text;
 		// data cell clicked: show cells popup
+		BitSet bsRows = getSelectedModelRows();
+		int[] rows = Dataset.toArray(bsRows);
 		if (col != labelCol) {
 			int index = convertColumnIndexToModel(col) - 1;
 			final Dataset data = dataManager.getDataset(index);
@@ -855,8 +858,7 @@ public class DataToolTable extends DataTable {
 					@Override
 					public void actionPerformed(ActionEvent e) {
 						copyRowsItem.doClick();
-						int[] rows = getSelectedModelRows();
-						doCutRowsAction(rows);
+						doCutRowsAction(getSelectedModelRows());
 					}
 
 				});
@@ -921,7 +923,8 @@ public class DataToolTable extends DataTable {
 		refreshUndoItems();
 	}
 
-	protected void doCutRowsAction(int[] rows) {
+	protected void doCutRowsAction(BitSet bsRows) {
+		int[] rows = Dataset.toArray(bsRows);
 		HashMap<String, double[]> removed = deleteRows(rows);
 		// post edit: target is rows, value is map
 		TableEdit edit = new TableEdit(this, DELETE_ROWS_EDIT, null, rows, removed);
@@ -993,8 +996,7 @@ public class DataToolTable extends DataTable {
 		// single click label column: refresh selected rows
 		else if (col == labelCol && dataTableModel.getSortedColumn() == col) {
 			if (col != prevSortedColumn) {
-				int[] rows = getSelectedModelRows();
-				selectModelRows(rows);
+				selectModelRows(getSelectedModelRows());
 				prevSortedColumn = col;
 			}
 		}
@@ -1019,8 +1021,7 @@ public class DataToolTable extends DataTable {
 		// single click: refresh selected rows
 		else {
 			if (col != prevSortedColumn) {
-				int[] rows = getSelectedModelRows();
-				selectModelRows(rows);
+				selectModelRows(getSelectedModelRows());
 				prevSortedColumn = col;
 			}
 		}
@@ -1373,7 +1374,7 @@ public class DataToolTable extends DataTable {
 		double[] y = workingData.getYSource().getYPoints();
 		// map working index to row index
 		int workingIndex = 0; // index in working data
-		workingData.clearHighlights();
+		workingData.clearDataHighlights();
 		for (int i = 0; i < x.length; i++) {
 			if (Double.isNaN(x[i])) {
 				continue;
@@ -1389,7 +1390,7 @@ public class DataToolTable extends DataTable {
 		for (int k = 0; k < cols.length; k++) {
 			colSelected = colSelected || (cols[k] == xCol) || (cols[k] == yCol);
 		}
-		BitSet bs = (BitSet) getSelectedModelRowsBS().clone();
+		BitSet bs = (BitSet) getSelectedModelRows().clone();
 		int nsel = bs.cardinality();
 		if (!colSelected || nsel == 0) { // nothing selected
 			xValues = x;
@@ -1410,7 +1411,7 @@ public class DataToolTable extends DataTable {
 				if (ignore) {
 					bsNew.clear(i);
 				} else {
-					workingData.setHighlighted(row, true);
+					dataToolTab.highlightData(workingData, row);
 					if (Double.isNaN(yValues[i]))
 						bsNew.clear(i);
 				}
@@ -1473,7 +1474,7 @@ public class DataToolTable extends DataTable {
 	 */
 	protected void insertColumn(Dataset data, int col) {
 		// save selected rows and columns
-		BitSet rows = getSelectedModelRowsBS();
+		BitSet rows = getSelectedModelRows();
 		ArrayList<String> cols = getSelectedColumnNames();
 		// clear selection
 		clearSelection();
@@ -1531,7 +1532,7 @@ public class DataToolTable extends DataTable {
 		if (rows.cardinality() == 0) {
 			setRowSelectionInterval(0, getRowCount() - 1);
 		} else {
-			setSelectedModelRowsBS(rows);
+			setSelectedModelRows(rows);
 		}
 		// restore selected columns but include inserted column
 		cols.add(data.getYColumnName());
@@ -1562,7 +1563,7 @@ public class DataToolTable extends DataTable {
 			sort(0);
 		}
 		// save selected rows and columns
-		BitSet rows = getSelectedModelRowsBS();
+		BitSet rows = getSelectedModelRows();
 		ArrayList<String> cols = getSelectedColumnNames();
 		// clear selection
 		clearSelection();
@@ -1604,7 +1605,7 @@ public class DataToolTable extends DataTable {
 			updateColumnModel();
 			// restore selection unless deleted column was only one selected
 			if (!((cols.size() == 1) && cols.contains(colName))) {
-				setSelectedModelRowsBS(rows);
+				setSelectedModelRows(rows);
 				setSelectedColumnNames(cols);
 			}
 		}
@@ -1700,6 +1701,10 @@ public class DataToolTable extends DataTable {
 		return deleted;
 	}
 
+	protected HashMap<String, double[]> replaceCells(int[] rows, HashMap<String, double[]> values) {
+		return replaceCells(Dataset.toBS(rows, bsTemp), values);
+	}
+
 	/**
 	 * Replaces cells.
 	 *
@@ -1707,7 +1712,7 @@ public class DataToolTable extends DataTable {
 	 * @param values HashMap of column name to double[] new values
 	 * @return HashMap of column name to double[] old values
 	 */
-	protected HashMap<String, double[]> replaceCells(int[] rows, HashMap<String, double[]> values) {
+	protected HashMap<String, double[]> replaceCells(BitSet rows, HashMap<String, double[]> values) {
 		int[] cols = new int[values.keySet().size()];
 		HashMap<String, double[]> replaced = new HashMap<String, double[]>();
 		Iterator<String> it = values.keySet().iterator();
@@ -1865,16 +1870,19 @@ public class DataToolTable extends DataTable {
 		return (labelCol < 2) ? 2 : 1;
 	}
 
+	private final static BitSet bsTemp = new BitSet();
+	
 	/**
 	 * Replaces points in a dataset.
 	 *
 	 * @param dataset the dataset
-	 * @param rows    the rows to replace in ascending order
+	 * @param rows    the rows to replace as a BitSet
 	 * @param vals    array of new y-values
 	 * @return array of values replaced
 	 */
-	protected double[] replacePoints(Dataset dataset, int[] rows, double[] vals) {
-		double[] replaced = new double[rows.length];
+	protected double[] replacePoints(Dataset dataset, BitSet rows, double[] vals) {
+		int n = rows.cardinality();
+		double[] replaced = new double[n];
 		DataColumn column = null;
 		boolean shifted = false;
 		if (dataset instanceof DataColumn) {
@@ -1883,20 +1891,18 @@ public class DataToolTable extends DataTable {
 			column.setShifted(false);
 		}
 		// determine required row count
-		int count = dataset.getIndex();
-		for (int i = 0; i < rows.length; i++) {
-			count = Math.max(count, rows[i] + 1);
-		}
+		int nd = dataset.getIndex();
+		int count = Math.max(nd, rows.length());
 		// add rows if required
-		for (int len = dataset.getIndex(); count > len; len = dataset.getIndex()) {
+		for (int len = nd; count > len; len = dataset.getIndex()) {
 			int[] row = new int[] { len };
 			insertRows(row, null);
 		}
 		double[] x = dataset.getXPoints();
 		double[] y = dataset.getYPoints();
-		for (int i = 0; i < rows.length; i++) {
-			replaced[i] = y[rows[i]];
-			y[rows[i]] = (vals == null) ? Double.NaN : vals[i];
+		for (int pt = 0, i = rows.nextSetBit(0); i >= 0; i = rows.nextSetBit(i + 1), pt++) {
+			replaced[pt] = y[i];
+			y[i] = (vals == null ? Double.NaN : vals[pt]);
 		}
 		dataset.clear();
 		dataset.append(x, y);
@@ -2086,10 +2092,10 @@ public class DataToolTable extends DataTable {
 		}
 		clearing = true;
 		if (workingData != null) {
-			workingData.clearHighlights();
+			workingData.clearDataHighlights();
 		}
 		if (selectedData != null) {
-			selectedData.clearHighlights();
+			selectedData.clearDataHighlights();
 		}
 		super.clearSelection();
 //		// select only the focus cell so it has focus
@@ -2131,7 +2137,7 @@ public class DataToolTable extends DataTable {
 		// int[] modelColumns = getModelColumnOrder();
 
 		// save selected rows and columns
-		int[] rows = getSelectedModelRows();
+		BitSet rows = (BitSet) getSelectedModelRows().clone();
 		ArrayList<String> cols = getSelectedColumnNames();
 		updateColumnModel();
 		// restore column order--but keep "tabChanged" unchanged
@@ -2147,7 +2153,7 @@ public class DataToolTable extends DataTable {
 		if (!cols.isEmpty()) {
 			setSelectedColumnNames(cols);
 		}
-		if (rows.length > 0) {
+		if (!rows.isEmpty()) {
 			selectModelRows(rows);
 		}
 		super.refreshTable(mode);
@@ -2801,8 +2807,6 @@ public class DataToolTable extends DataTable {
 			columnName = colName;
 			this.target = target;
 			this.value = value;
-//			String name = (colName == null) ? null : ": column \"" + colName + "\""; //$NON-NLS-1$ //$NON-NLS-2$
-			// OSPLog.finer(editTypes[type] + name);
 		}
 
 		// undoes the change
@@ -2987,14 +2991,16 @@ public class DataToolTable extends DataTable {
 			return; // no change
 		}
 		String name = data.getYColumnName();
-		int[] rows = new int[] { row };
+		BitSet bsRows = new BitSet();
+		bsRows.set(row);
 		HashMap<String, double[]> map = new HashMap<String, double[]>();
 		map.put(name, new double[] { val });
-		HashMap<String, double[]> old = replaceCells(rows, map);
+		HashMap<String, double[]> old = replaceCells(bsRows, map);
 		// post edit: target is rows, value is HashMap[] {undo, redo}
-		TableEdit edit = new TableEdit(this, REPLACE_CELLS_EDIT, name, rows, new HashMap[] { old, map });
+		TableEdit edit = new TableEdit(this, REPLACE_CELLS_EDIT, name, Dataset.toArray(bsRows), new HashMap[] { old, map });
 		tab.undoSupport.postEdit(edit);
 	}
+
 }
 
 /*

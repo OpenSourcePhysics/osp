@@ -2183,7 +2183,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					dataTable.getSelectedData(); // updates highlights
 				}
 			} else {
-				dataTable.selectModelRowsBS(rowsInside);
+				dataTable.selectModelRows(rowsInside);
 				int r0 = rowsInside.nextSetBit(0);
 				Rectangle r = dataTable.getCellRect(r0, 0, false);
 				if (r != null) {
@@ -2682,7 +2682,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 //        plot.areaLimits[1].x = Math.max(plot.areaLimits[1].x, workingData.getXMin());
 //        plot.areaLimits[1].x = Math.min(plot.areaLimits[1].x, workingData.getXMax());
 //      }
-			workingData.restoreHighlights();
+			workingData.restoreDataHighlights();
 			// draw curve fit on top of dataset if curve fitter is visible
 			if (isFitterVisible()) {
 				plot.removeDrawable(curveFitter.getDrawer());
@@ -4438,7 +4438,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		}
 		// prefill rowsInside with currently selected rows
 		rowsInside.clear();
-		rowsInside.or(dataTable.getSelectedModelRowsBS());
+		rowsInside.or(dataTable.getSelectedModelRows());
 		recent.clear();
 		readyToFindHits = true;
 		if (timerToFindHits != null)
@@ -4470,12 +4470,12 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				model.addSelectionInterval(i, i);
 				if (col != i)
 					data.setHighlightColor(data.getFillColor());
-				data.setHighlighted(index, true);
+				highlightData(data, index);
 				break;
 			}
 		}
 		if (controlDown || shiftDown) {
-			BitSet rows = dataTable.getSelectedModelRowsBS();
+			BitSet rows = dataTable.getSelectedModelRows();
 			if (shiftDown) {
 				rows.set(index);
 			}
@@ -4485,11 +4485,11 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				rows.set(index);
 			}
 			if (!OSPRuntime.isJS) {
-				dataTable.setSelectedModelRowsBS(rows);
-				dataTable.selectModelRowsBS(rows); // DB needed so table displays multiple selected rows
+				dataTable.setSelectedModelRows(rows);
+				dataTable.selectModelRows(rows); // DB needed so table displays multiple selected rows
 			}
 		} else {
-			dataTable.selectModelRows(new int[] { index });
+			dataTable.selectModelRow(index);
 		}
 		dataTable.getSelectedData();
 		selectionChanged = true;
@@ -5090,6 +5090,10 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	@Override
 	public void finalize() {
 		OSPLog.finalized(this);
+	}
+
+	public void highlightData(HighlightableDataset data, int row) {
+		data.setDataHighlighted(row, true);
 	}
 
 }

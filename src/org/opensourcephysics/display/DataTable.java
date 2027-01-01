@@ -932,7 +932,7 @@ public class DataTable extends JTable {
 
 		public void setSelectedRowsFromJTable() {
 			selectedModelRows.clear();
-			BitSet bs = getSelectedTableRowsBS();
+			BitSet bs = getSelectedTableRows();
 			for (int i = bs.nextSetBit(0); i >= 0; i = bs.nextSetBit(i + 1)) {
 				selectedModelRows.set(getModelRow(i));
 			}
@@ -1497,14 +1497,6 @@ public class DataTable extends JTable {
 //			OSPLog.debug("OSPDataTableModel rebuild " + type);
 		}
 
-		protected int[] getSelectedModelRows() {
-			int[] rows = new int[selectedModelRows.cardinality()];
-			for (int pt = 0, i = selectedModelRows.nextSetBit(0); i >= 0; i = selectedModelRows.nextSetBit(i + 1)) {
-				rows[pt++] = i;
-			}
-			return rows;
-		}
-
 	}
 	
 	public class DataTableColumnModel extends DefaultTableColumnModel {
@@ -1513,11 +1505,6 @@ public class DataTable extends JTable {
 			super();
 		}
 		
-//		public void removeColumn(TableColumn col) {
-//	    	super.removeColumn(col);
-//	    	updateColumnModel();
-//	    }
-//
 		public class DataTableColumn extends TableColumn {
 
 			private boolean isSizeSet;
@@ -2391,8 +2378,8 @@ public class DataTable extends JTable {
 		// always reset the decorator before changing table structure
 		int col = dataTableModel.getSortedColumn();
 		// save selected rows and columns
-		BitSet rows = getSelectedTableRowsBS();
-		BitSet cols = getSelectedTableColumnsBS();
+		BitSet rows = getSelectedTableRows();
+		BitSet cols = getSelectedTableColumns();
 		// refresh table and sort if needed
 		refreshTableNow(mode);
 		if (col >= 0) {
@@ -2405,8 +2392,8 @@ public class DataTable extends JTable {
 				sort(col);
 				// restore selected rows and columns
 				// BitSet method uses block addition
-				selectTableRowsBS(rows, 0);
-				selectTableColsBS(cols);
+				selectTableRows(rows, 0);
+				selectTableColumns(cols);
 				break;
 			}
 		}
@@ -2419,7 +2406,7 @@ public class DataTable extends JTable {
      * @param rows
      * @param nRows
      */
-	public void selectTableRowsBS(BitSet rows, int nRows) {
+	public void selectTableRows(BitSet rows, int nRows) {
 		if (nRows > 0)
 			removeRowSelectionInterval(0, nRows - 1);
 		for (int i = rows.nextSetBit(0), j = 0, n = getRowCount(); 
@@ -2435,7 +2422,7 @@ public class DataTable extends JTable {
 	 * 
 	 * @param cols
 	 */
-	public void selectTableColsBS(BitSet cols) {
+	public void selectTableColumns(BitSet cols) {
 		for (int i = cols.nextSetBit(0), j = 0, n = getColumnCount(); 
 				i >= 0 && i < n; i = cols.nextSetBit(j + 1)) {
 			j = Math.min(n, cols.nextClearBit(i + 1));
@@ -2446,7 +2433,7 @@ public class DataTable extends JTable {
 	/**
 	 * 
 	 */
-	public void setSelectedColumnsFromModelBS() {
+	public void setSelectedColumnsFromModel() {
 		BitSet bs = dataTableModel.selectedModelCols;
 		// we can use i and j to pick up a block of columns at a time
 		for (int i = bs.nextSetBit(0), j = 0; i >= 0; i = bs.nextSetBit(j + 1)) {
@@ -2486,16 +2473,6 @@ public class DataTable extends JTable {
     }
 
 	/**
-	 * Gets the selected model rows in ascending order.
-	 *
-	 * @return the selected rows
-	 */
-	protected int[] getSelectedModelRows() {
-		return dataTableModel.getSelectedModelRows();
-	}
-
-
-	/**
 	 * Converts a model row index (i.e., displayed in the "row" column) to the
 	 * corresponding table row number.
 	 *
@@ -2518,31 +2495,20 @@ public class DataTable extends JTable {
 	 * @param modelRows the model rows to select
 	 */
 	public void selectModelRows(int[] modelRows) {
-		int n = getRowCount();
-		if (n == 0) {
-			return;
-		}
-		if (modelRows.length == n) {
-			addRowSelectionInterval(0, n - 1);
-			return;
-		}
-		BitSet bs = new BitSet();
-		for (int i = 0; i < modelRows.length; i++) {
-			int row =  modelRows[i];
-			// DB edit 4 Dec 2022
-			if (row >= n)
-				break;
-			for (int j = 0; j <= n; j++) {
-				if (row == ((Integer) dataTableModel.getValueAt(convertRowIndexToModel(j),0)).intValue()) {
-					bs.set(j);
-					break;
-				}
-			}
-		}
-		selectTableRowsBS(bs, n);
+		bsTemp.clear();
+		for (int i = modelRows.length; --i >= 0;)
+			bsTemp.set(modelRows[i]);
+		selectModelRows(bsTemp);
 	}
 
-	public void selectModelRowsBS(BitSet rows) {
+	BitSet bsTemp = new BitSet();
+	public void selectModelRow(int index) {
+		bsTemp.clear();
+		bsTemp.set(index);
+		selectModelRows(bsTemp);
+	}
+	
+	public void selectModelRows(BitSet rows) {
 		int n = getRowCount();
 		if (n == 0) {
 			return;
@@ -2560,18 +2526,18 @@ public class DataTable extends JTable {
 				}
 			}
 		}
-		selectTableRowsBS(bs, n);
+		selectTableRows(bs, n);
 	}
 
-	private BitSet getSelectedTableRowsBS() {
-		return getSelectedTableBS(getSelectionModel());
+	private BitSet getSelectedTableRows() {
+		return getSelectedTable(getSelectionModel());
 	}
 
-	private BitSet getSelectedTableColumnsBS() {
-		return getSelectedTableBS(columnModel.getSelectionModel());
+	private BitSet getSelectedTableColumns() {
+		return getSelectedTable(columnModel.getSelectionModel());
 	}
 
-	private static BitSet getSelectedTableBS(ListSelectionModel sm) {
+	private static BitSet getSelectedTable(ListSelectionModel sm) {
 		BitSet bs = new BitSet();
 		int min = sm.getMinSelectionIndex();
 		int max = sm.getMaxSelectionIndex();
@@ -2588,11 +2554,17 @@ public class DataTable extends JTable {
 		return !dataTableModel.selectedModelRows.isEmpty();
 	}
 
-	public BitSet getSelectedModelRowsBS() {
+	/**
+	 * Get the selected rows as a BitSet. 
+	 * Note that this is not a copy -- clone this if you wish to save it.
+	 * 
+	 * @return BitSet of selectedmodel rows
+	 */
+	public BitSet getSelectedModelRows() {
 		return dataTableModel.selectedModelRows;
 	}
 
-	public void setSelectedModelRowsBS(BitSet rows) {
+	public void setSelectedModelRows(BitSet rows) {
 		dataTableModel.selectedModelRows = rows;
 	}
 	
@@ -2618,7 +2590,7 @@ public class DataTable extends JTable {
 	public StringBuffer getData(boolean asFormatted) {
 		StringBuffer buf = new StringBuffer();
 		// get selected data
-		int[] selectedRows = getSelectedRows();
+		int[] selectedRows = super.getSelectedRows();
 		int[] selectedColumns = getSelectedColumns();
 		// if no data is selected, select all
 		int[] restoreRows = null;
@@ -2638,15 +2610,6 @@ public class DataTable extends JTable {
 					continue;
 				String name = getColumnName(selectedColumns[j]);
 				name = TeXParser.removeSubscripting(name);
-	//			if (name.startsWith(FunctionEditor.THETA)) {
-	//				for (int i = 0; i < selectedRows.length; i++) {
-	//					Object val = getFormattedValueAt(selectedRows[i], selectedColumns[j]);
-	//					if (val != null && val.toString().contains(FunctionEditor.DEGREES)) {
-		//						name += "(" + FunctionEditor.DEGREES + ")";
-		//						break;
-		//					}				
-		//				}
-	//			}
 				buf.append(name);
 				if (j < selectedColumns.length - 1)
 					buf.append(VideoIO.getDelimiter()); // add delimiter after each column except the last
