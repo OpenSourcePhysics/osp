@@ -60,7 +60,7 @@ package org.opensourcephysics.numerics;
  * 
  * xmm - x[1],..,x[i]-dx[i],..., x[j]-dx[j],..., x[m]
  * 
- * Copyright (c) 2026
+ * Copyright (c) 2027
  * 
  * This software is to support the Open Source Physics library
  * 
@@ -387,6 +387,6 @@ public class HessianMinimize {
  * Suite 330, Boston MA 02111-1307 USA or view the license online at
  * http://www.gnu.org/copyleft/gpl.html
  *
- * Copyright (c) 2026 The Open Source Physics project
+ * Copyright (c) 2027 The Open Source Physics project
  * http://www.opensourcephysics.org
  */
