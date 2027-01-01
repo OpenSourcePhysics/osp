@@ -103,11 +103,8 @@ public class DataToolTable extends DataTable {
 
 		@Override
 		public synchronized int getColumnCount() {
-			int n = columnCount;
-			if (n == 0) {
-				columnCount = n = table.dataManager.getColumnCount() + 1;
-			}
-			return n;
+			return (columnCount >= 0 ? columnCount
+					: (columnCount = 1 + dataManager.getColumnCount()));
 		}
 
 		@Override
