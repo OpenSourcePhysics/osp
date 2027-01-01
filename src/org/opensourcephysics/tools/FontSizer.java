@@ -58,11 +58,13 @@ public class FontSizer extends OSPRuntime.Supported {
 	/** maximum font level */
 	public static final int MIN_LEVEL = 0;
 	public static final int MAX_LEVEL = 9;
+	public static final int MAX_BOOST = 2;
 
 	// static fields
 	static FontSizer levelObj = new FontSizer();
 	//static PropertyChangeSupport support = new SwingPropertyChangeSupport(levelObj);
 	static int level = MIN_LEVEL, integerFactor = 1;
+	static int boost = 0;
 	static double levelFactor = 1.25; // size ratio per level
 	static double factor = 1;
 	static Map<Font, Font> fontMap = new HashMap<Font, Font>();
@@ -191,6 +193,16 @@ public class FontSizer extends OSPRuntime.Supported {
 
 		levelObj.firePropertyChange(PROPERTY_LEVEL, null, Integer.valueOf(level)); // $NON-NLS-1$
 	}
+	
+	/**
+	 * Sets the boost.
+	 *
+	 * @param n a non-negative integer level
+	 */
+	public static void setBoost(int n) {
+		n = Math.max(0, Math.min(n, MAX_BOOST));
+		boost = n;
+	}
 
 	/**
 	 * Gets the current font level.
@@ -315,7 +327,7 @@ public class FontSizer extends OSPRuntime.Supported {
 	public static double getFactor(int level) {
 		// get font size factor (= levelFactor^level)
 		double factor = 1.0;
-		for (int i = 0; i < level; i++) {
+		for (int i = 0; i < level+boost; i++) {
 			factor *= levelFactor;
 		}
 		return factor;

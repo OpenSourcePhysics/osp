@@ -144,15 +144,15 @@ public class ResizableIcon implements Icon {
 	}
 
 	/**
-	 * Sets a fixed size factor. Factors <= 0 unfixes it.
+	 * Sets a size boost. Increases the size factor unless size factor is fixed.
 	 * 
-	 * @param factor the desired fixed factor
+	 * @param boost the desired boost
 	 */
 	public void setSizeBoost(double boost) {
 		if (boost != sizeBoost) {
 			sizeBoost = boost;
 			w = Math.round(Math.round(baseWidth * sizeFactor * sizeBoost));
-			h = Math.round(Math.round(baseHeight * sizeFactor* sizeBoost));
+			h = Math.round(Math.round(baseHeight * sizeFactor * sizeBoost));
 		}
 	}
 
