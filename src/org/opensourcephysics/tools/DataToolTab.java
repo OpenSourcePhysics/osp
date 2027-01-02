@@ -351,6 +351,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 	/**
 	 * Adds new dataColumns to this tab.
+	 * 
+	 * All parameters are TRUE in Tracker
 	 *
 	 * @param source        the Data source of the columns
 	 * @param deletable     true to allow added columns to be deleted
@@ -358,141 +360,154 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	 * @param postEdit      true to post an undoable edit
 	 */
 	public void addColumns(Data source, boolean deletable, boolean addDuplicates, boolean postEdit) {
+		ArrayList<DataColumn> inputColumns = DataTool.getDataColumns(source);
 		// look for independent variable column and duplicate input column
 		ArrayList<Dataset> datasets = dataManager.getDatasetsRaw();
 		// independent variable column
 		Dataset indepVar = datasets.isEmpty() ? null : datasets.get(0);
 		double[] indepVarPts = (indepVar == null) ? null : indepVar.getYPoints();
 		// remove Double.NaN from end of indepVarPts
-		if (indepVarPts != null) {
-			int n = indepVarPts.length;
-			while (--n >= 0 && Double.isNaN(indepVarPts[n])) {
-				// continue
-			}
-			double[] newVals = new double[++n];
-			System.arraycopy(indepVarPts, 0, newVals, 0, n);
-			indepVarPts = newVals;
-		}
+		indepVarPts = trimTrailingNaN(indepVarPts);
 		// indepVarPts cannot contain duplicates
 		indepVar = (indepVarPts == null || DataTool.containsDuplicateValues(indepVarPts) ? null : indepVar);
-		ArrayList<DataColumn> inputColumns = DataTool.getDataColumns(source);
-		Dataset duplicate = null; // duplicate input column
-		if (indepVar != null && indepVarPts != null) {
+		double[] inputPts = null;
+		DataColumn duplicate = null;
+		while (true) {
+			if (indepVar == null || indepVarPts == null)
+				break;
 			String indepVarName = indepVar.getYColumnName();
 			for (DataColumn next : inputColumns) {
-				if (duplicate == null && next.getYColumnName().equals(indepVarName)) {
+				if (next.getYColumnName().equals(indepVarName)) {
 					// found matching column name, now compare their points
-					double[] inputPts = next.getYPoints();
 					// remove Double.NaN from end of inputPts
-					while ((inputPts.length > 0) && Double.isNaN(inputPts[inputPts.length - 1])) {
-						double[] newVals = new double[inputPts.length - 1];
-						System.arraycopy(inputPts, 0, newVals, 0, newVals.length);
-						inputPts = newVals;
-					}
+					inputPts = trimTrailingNaN(next.getYPoints());
 					// inputPts also can't contain duplicate points
-					if (DataTool.containsDuplicateValues(inputPts)) {
-						continue;
-					}
-					// does at least one point in inputPts match a point in indepVarPts?
-					boolean foundMatchingPoint = false;
-					for (double value : inputPts) {
-						if (DataTool.getIndex(value, indepVarPts, -1) > -1) {
-							foundMatchingPoint = true;
-							break;
-						}
-					}
-					if (!foundMatchingPoint) {
-						continue;
-					}
-					// found a duplicate
-					duplicate = next;
-					// are indepVarPts in ascending or descending order?
-					int trend = 1; // positive trend = ascending order
-					double prev = -Double.MAX_VALUE;
-					for (double d : indepVarPts) {
-						if (d > prev) {
-							prev = d;
-						} else {
-							trend = -1; // negative trend = descending order
-							break;
-						}
-					}
-					if (trend == -1) {
-						prev = Double.MAX_VALUE;
-						for (double d : indepVarPts) {
-							if (d < prev) {
-								prev = d;
-							} else {
-								trend = 0; // neither ascending nor descending
-								break;
-							}
-						}
-					}
-					// add new indepVar rows, if any, to table
-					// first combine inputPts with indepVarPts into newIndepVarPts
-					double[] newIndepVarPts = new double[indepVarPts.length];
-					System.arraycopy(indepVarPts, 0, newIndepVarPts, 0, indepVarPts.length);
-					// keep track of which values are inserted
-					double[] valuesInserted = new double[inputPts.length];
-					int len = 0; // number of inserted values
-					for (int i = 0; i < inputPts.length; i++) {
-						int index = DataTool.getIndex(inputPts[i], indepVarPts, -1);
-						if (index == -1) { // need to insert inputPts[i]
-							valuesInserted[len] = inputPts[i];
-							len++;
-							newIndepVarPts = DataTool.insert(inputPts[i], newIndepVarPts, trend);
-						}
-					}
-					if (len > 0) {
-						// determine where insertions were made
-						double[] rowsInserted = new double[len]; // double[] needed for getIndex()
-						int[] rowsToInsert = new int[len];
-						for (int i = 0; i < len; i++) {
-							double val = valuesInserted[i];
-							int index = DataTool.getIndex(val, newIndepVarPts, -1);
-							rowsInserted[i] = index;
-							rowsToInsert[i] = index;
-						}
-						// arrange rowsToInsert in ascending order
-						Arrays.sort(rowsToInsert);
-						// assemble valuesToInsert array for executing insertRows()
-						double[] valuesToInsert = new double[len];
-						for (int i = 0; i < len; i++) {
-							int row = rowsToInsert[i];
-							int index = DataTool.getIndex(row, rowsInserted, -1);
-							valuesToInsert[i] = valuesInserted[index];
-						}
-						// prepare map of column names to double[] values to insert
-						dataTable.pasteValues.clear();
-						dataTable.pasteValues.put(indepVarName, valuesToInsert);
-						HashMap<String, double[]> prevState = dataTable.insertRows(rowsToInsert, dataTable.pasteValues);
-						// post edit: target is rows, value is map
-						TableEdit edit = new TableEdit(dataTable, DataToolTable.INSERT_ROWS_EDIT, null, rowsToInsert,
-								prevState);
-						undoSupport.postEdit(edit);
-						// rearrange non-duplicate columns
-						for (DataColumn d : inputColumns) {
-							if (d == duplicate) {
-								continue;
-							}
-							double[] prevY = d.getYPoints();
-							double[] rows = DataTool.getRowArray(newIndepVarPts.length);
-							double[] newY = new double[rows.length];
-							Arrays.fill(newY, Double.NaN);
-							int k = Math.min(inputPts.length, prevY.length);
-							for (int i = 0; i < k; i++) {
-								int index = DataTool.getIndex(inputPts[i], newIndepVarPts, -1);
-								newY[index] = prevY[i];
-							}
-							d.set(rows, newY);
-						}
+					if (!DataTool.containsDuplicateValues(inputPts)) {
+						duplicate = next;
+						break;
 					}
 				}
 			}
+			if (duplicate == null || inputPts == null)
+				break;
+			// found a duplicate
+			// are indepVarPts in ascending or descending order?
+			int trend = getTrend(indepVarPts);
+			// add new indepVar rows, if any, to table
+			// first combine inputPts with indepVarPts into newIndepVarPts
+			double[] newIndepVarPts = new double[indepVarPts.length];
+			System.arraycopy(indepVarPts, 0, newIndepVarPts, 0, indepVarPts.length);
+			// keep track of which values are inserted
+			double[] valuesInserted = new double[inputPts.length];
+
+			BitSet bsNew = new BitSet();
+			for (int i = 0; i < inputPts.length; i++) {
+				int index = DataTool.getIndex(inputPts[i], indepVarPts, -1);
+				if (index == -1) { // need to insert inputPts[i]
+					bsNew.set(i);
+					newIndepVarPts = DataTool.insert(inputPts[i], newIndepVarPts, trend);
+				}
+			}
+			if (bsNew.isEmpty())
+				break;
+
+			int len = bsNew.cardinality();
+			// determine where insertions were made
+			double[] rowsInserted = new double[len]; // double[] needed for getIndex()
+			int[] rowsToInsert = new int[len];
+			for (int i = 0; i < len; i++) {
+				double val = valuesInserted[i];
+				int index = DataTool.getIndex(val, newIndepVarPts, -1);
+				rowsInserted[i] = index;
+				rowsToInsert[i] = index;
+			}
+			// arrange rowsToInsert in ascending order
+			Arrays.sort(rowsToInsert);
+			// assemble valuesToInsert array for executing insertRows()
+			double[] valuesToInsert = new double[len];
+			for (int i = 0; i < len; i++) {
+				int row = rowsToInsert[i];
+				int index = DataTool.getIndex(row, rowsInserted, -1);
+				valuesToInsert[i] = valuesInserted[index];
+			}
+			// prepare map of column names to double[] values to insert
+			dataTable.pasteValues.clear();
+			dataTable.pasteValues.put(indepVarName, valuesToInsert);
+			HashMap<String, double[]> prevState = dataTable.insertRows(rowsToInsert, dataTable.pasteValues);
+			// post edit: target is rows, value is map
+			TableEdit edit = new TableEdit(dataTable, DataToolTable.INSERT_ROWS_EDIT, null, rowsToInsert, prevState);
+			undoSupport.postEdit(edit);
+			// rearrange non-duplicate columns
+			for (DataColumn d : inputColumns) {
+				if (d == duplicate) {
+					continue;
+				}
+				double[] prevY = d.getYPoints();
+				double[] rows = DataTool.getRowArray(newIndepVarPts.length);
+				double[] newY = new double[rows.length];
+				Arrays.fill(newY, Double.NaN);
+				int k = Math.min(inputPts.length, prevY.length);
+				for (int i = 0; i < k; i++) {
+					int index = DataTool.getIndex(inputPts[i], newIndepVarPts, -1);
+					newY[index] = prevY[i];
+				}
+				d.set(rows, newY);
+			}
 		}
+		if (duplicate != null)
+			inputColumns.remove(duplicate);
 		// finished processing input--now add input columns to tab
-		inputColumns.remove(duplicate);
 		addColumns(inputColumns, deletable, addDuplicates, postEdit);
+	}
+
+	/**
+	 * Determine whether a set of points is increasing or decreasing.
+	 * 
+	 * @param a
+	 * @return 1 for ascending; -1 for descending; 0 for no change
+	 */
+	private static int getTrend(double[] a) {
+		boolean ascending = true; // positive trend = ascending order
+		double prev = -Double.MAX_VALUE;
+		for (double d : a) {
+			if (d > prev) {
+				// first point for sure
+				prev = d;
+			} else {
+				ascending = false;
+				break;
+			}
+		}
+		if (ascending)
+			return 1;
+		prev = Double.MAX_VALUE;
+		for (double d : a) {
+			if (d == prev)
+				return 0;
+			prev = d;
+		}
+		return -1;
+	}
+
+	/**
+	 * Copy array if not null and length > 0, trimming away any length of trailing
+	 * NaN.
+	 * 
+	 * @param a
+	 * @return
+	 */
+	private static double[] trimTrailingNaN(double[] a) {
+		if (a == null)
+			return null;
+		int n = a.length;
+		while (n > 0 && Double.isNaN(a[n - 1])) {
+			--n;
+		}
+		if (n == a.length)
+			return a;
+		double[] newVals = new double[n];
+		System.arraycopy(a, 0, newVals, 0, n);
+		return newVals;
 	}
 
 	/**
@@ -1595,7 +1610,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		shiftXField.addKeyListener(numberFieldKeyListener);
 		shiftXField.addFocusListener(numberFieldFocusListener);
 
-		shiftXSpinner = new JSpinner(new CrawlerSpinnerModel(this,'x')) {
+		shiftXSpinner = new JSpinner(new CrawlerSpinnerModel(this, 'x')) {
 
 			@Override
 			public Dimension getMaximumSize() {
@@ -1715,7 +1730,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 	protected void doNewColumnAction(ActionEvent e) {
 		DataColumn column = createDataColumn();
-		String newName = dataManager.getUniqueYColumnName(DataToolTab.this, column, ToolsRes.getString("DataToolTab.NewColumn.Name"));
+		String newName = dataManager.getUniqueYColumnName(DataToolTab.this, column,
+				ToolsRes.getString("DataToolTab.NewColumn.Name"));
 		if (newName == null) {
 			return;
 		}
@@ -2541,8 +2557,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	}
 
 	/**
-	 * Sets the table data to the specified delimited text. Posts an undoable
-	 * edit if prevString is given.
+	 * Sets the table data to the specified delimited text. Posts an undoable edit
+	 * if prevString is given.
 	 * 
 	 * @param dataString the delimited text
 	 * @param prevString optional previous delimited text for undoable edit
@@ -2853,13 +2869,9 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	Timer fitTimer;
 
 	@SuppressWarnings("unused")
-	private ActionListener fitTimerAction = new ActionListener() {
+	private ActionListener fitTimerAction=new ActionListener(){
 
-		@Override
-		public void actionPerformed(ActionEvent e) {
-			doFitTimerAction();
-		}
-	};
+	@Override public void actionPerformed(ActionEvent e){doFitTimerAction();}};
 
 	@SuppressWarnings("unused")
 	private static final int fitDelayMS = (OSPRuntime.isJS ? 250 : 2000);
@@ -2962,7 +2974,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 
 		@Override
 		protected JPopupMenu getVertVariablesPopup() {
-			return tab.getVertVariablesPopup(yLine.getText()); 
+			return tab.getVertVariablesPopup(yLine.getText());
 		}
 
 	} // end DataToolAxes class
@@ -2971,7 +2983,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	 * A class to plot datasets, value crossbars, slope lines, areas, and axes.
 	 */
 	protected static class DataToolPlotter extends PlottingPanel {
-		
+
 		protected boolean positionVisible, slopeVisible, areaVisible;
 
 		SelectionBox selectionBox;
@@ -2994,49 +3006,30 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		private int mouseState = STATE_INACTIVE;
 		private Interactive mouseDrawable;
 
-
 		// create mouse listener to manage states/cursors and select data points in plot
-		MouseInputListener mouseSelector = new MouseInputAdapter() {
+		MouseInputListener mouseSelector=new MouseInputAdapter(){
 
-			@Override
-			public void mousePressed(MouseEvent e) {
-				doMouseSelectorPressed(e);
-			}
+		@Override public void mousePressed(MouseEvent e){doMouseSelectorPressed(e);}
 
-			@Override
-			public void mouseDragged(MouseEvent e) {
-				doMouseSelectorDragged(e);
-			}
+		@Override public void mouseDragged(MouseEvent e){doMouseSelectorDragged(e);}
 
-			@Override
-			public void mouseReleased(MouseEvent e) {
-				mouseState = STATE_INACTIVE;
-				mouseReleasedAction(e, e.isControlDown(), e.isShiftDown());
-			}
+		@Override public void mouseReleased(MouseEvent e){mouseState=STATE_INACTIVE;mouseReleasedAction(e,e.isControlDown(),e.isShiftDown());}
 
-			@Override
-			public void mouseMoved(MouseEvent e) {
-				doMouseSelectorMoved(e);
-			}
+		@Override public void mouseMoved(MouseEvent e){doMouseSelectorMoved(e);}
 
-			@Override
-			public void mouseEntered(MouseEvent e) {
-				tab.refreshStatusBar(null);
-			}
+		@Override public void mouseEntered(MouseEvent e){tab.refreshStatusBar(null);}
 
 		};
-		
+
 		private static int getMouseState(MouseEvent e) {
 			boolean button3 = (e.getModifiersEx() & MouseEvent.BUTTON3_DOWN_MASK) == MouseEvent.BUTTON3_DOWN_MASK;
 			boolean shift = e.isShiftDown();
 			boolean ctrl = e.isControlDown();
 			boolean zoom = button3 || OSPRuntime.isPopupTrigger(e);
 			boolean remove = OSPRuntime.isMac ? shift && ctrl : ctrl;
-			return zoom? STATE_ZOOM: 
-				e.isAltDown()? STATE_MOVE: 
-				remove? STATE_SELECT_REMOVE:
-				shift? 	STATE_SELECT_ADD: 
-								STATE_SELECT;
+			return zoom ? STATE_ZOOM
+					: e.isAltDown() ? STATE_MOVE
+							: remove ? STATE_SELECT_REMOVE : shift ? STATE_SELECT_ADD : STATE_SELECT;
 		}
 
 		protected void doMouseSelectorDragged(MouseEvent e) {
@@ -3051,10 +3044,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			case STATE_SELECT:
 			case STATE_SELECT_ADD:
 			case STATE_SELECT_REMOVE:
-				mouseState = remove ? STATE_SELECT_REMOVE: 
-					add? STATE_SELECT_ADD: STATE_SELECT;
-				setMouseCursor(remove ? SELECT_REMOVE_CURSOR : 
-					add? SELECT_ADD_CURSOR: SELECT_CURSOR);
+				mouseState = remove ? STATE_SELECT_REMOVE : add ? STATE_SELECT_ADD : STATE_SELECT;
+				setMouseCursor(remove ? SELECT_REMOVE_CURSOR : add ? SELECT_ADD_CURSOR : SELECT_CURSOR);
 			}
 			mouseDraggedAction(e, e.isControlDown(), add);
 		}
@@ -3152,9 +3143,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			}
 
 			// don't show selection box if adjusting an area limit line or zooming
-			boolean isSelectionBoxActive = mouseState != STATE_ZOOM &&
-					mouseDrawable != areaLimits[0] && 
-					mouseDrawable != areaLimits[1];
+			boolean isSelectionBoxActive = mouseState != STATE_ZOOM && mouseDrawable != areaLimits[0]
+					&& mouseDrawable != areaLimits[1];
 			selectionBox.visible = isSelectionBoxActive;
 
 			int dx = point.x - selectionBox.xstart;
@@ -3187,8 +3177,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					areaLimits[0].isAdjusting = false;
 				else if (mouseDrawable == areaLimits[1])
 					areaLimits[1].isAdjusting = false;
-				setMouseCursor(mouseDrawable instanceof Selectable 
-						? ((Selectable) mouseDrawable).getPreferredCursor()
+				setMouseCursor(mouseDrawable instanceof Selectable ? ((Selectable) mouseDrawable).getPreferredCursor()
 						: Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 				if (mouseDrawable instanceof HighlightableDataset) {
 					HighlightableDataset data = (HighlightableDataset) mouseDrawable;
@@ -3213,8 +3202,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			if (mouseDrawable == areaLimits[0]) {
 				areaLimits[0].setX(areaLimits[0].trueLimit);
 				areaLimits[0].isAdjusting = true;
-			}
-			else if (mouseDrawable == areaLimits[1]) {
+			} else if (mouseDrawable == areaLimits[1]) {
 				areaLimits[1].setX(areaLimits[1].trueLimit);
 				areaLimits[1].isAdjusting = true;
 			}
@@ -3457,8 +3445,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 					return;
 				switch (mouseState) {
 				case STATE_INACTIVE:
-					setMouseCursor(e.isShiftDown() ? SELECT_ADD_CURSOR
-							: Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+					setMouseCursor(
+							e.isShiftDown() ? SELECT_ADD_CURSOR : Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
 					return;
 				case STATE_ZOOM:
 				case STATE_MOVE:
@@ -3503,7 +3491,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			case STATE_SELECT_ADD:
 			case STATE_SELECT_REMOVE:
 				return true;
-		    default:
+			default:
 				return false;
 			}
 		}
@@ -3590,8 +3578,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 		@Override
 		protected void paintDrawableList(Graphics g, ArrayList<Drawable> tempList) {
 			String s = null;
-			if (tab.curveFitter.getDrawer() != null
-					&& tab.curveFitter.getDrawer().isVisible() && tempList.contains(tab.curveFitter.getDrawer())) {
+			if (tab.curveFitter.getDrawer() != null && tab.curveFitter.getDrawer().isVisible()
+					&& tempList.contains(tab.curveFitter.getDrawer())) {
 				double[] ylimits = tab.curveFitter.getDrawer().getYRange();
 				if (ylimits[0] != ylimits[1] && (ylimits[0] >= this.getYMax() || ylimits[1] <= this.getYMin())) {
 					s = ToolsRes.getString("DataToolTab.Plot.Message.FitNotVisible")
@@ -3667,9 +3655,9 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 						slopetemp = (drawer.evaluate(x + dx) - drawer.evaluate(x - dx)) / (2 * dx);
 					}
 
-					positionOrSlopeChanged = positionOrSlopeChanged || (!Double.isNaN(xtemp) && !Double.isNaN(ytemp)
-							&& !Double.isNaN(slopetemp)
-							&& (xtemp != slopeLine.x || ytemp != slopeLine.y || slopetemp != slope));
+					positionOrSlopeChanged = positionOrSlopeChanged
+							|| (!Double.isNaN(xtemp) && !Double.isNaN(ytemp) && !Double.isNaN(slopetemp)
+									&& (xtemp != slopeLine.x || ytemp != slopeLine.y || slopetemp != slope));
 
 					if (positionOrSlopeChanged) {
 						slopeLine.x = xtemp;
@@ -3683,7 +3671,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			}
 
 		}
-		
+
 		protected boolean isMeasuring() {
 			return ((positionVisible || slopeVisible || areaVisible));
 		}
@@ -3941,8 +3929,10 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 				}
 				Color c = g.getColor();
 				g.setColor(color);
-				g.drawLine(plot.getLeftGutter(), plot.yToPix(y), plot.getWidth() - plot.getRightGutter() - 1, plot.yToPix(y));
-				g.drawLine(plot.xToPix(x), plot.getTopGutter(), plot.xToPix(x), plot.getHeight() - plot.getBottomGutter() - 1);
+				g.drawLine(plot.getLeftGutter(), plot.yToPix(y), plot.getWidth() - plot.getRightGutter() - 1,
+						plot.yToPix(y));
+				g.drawLine(plot.xToPix(x), plot.getTopGutter(), plot.xToPix(x),
+						plot.getHeight() - plot.getBottomGutter() - 1);
 				g.setColor(c);
 			}
 
@@ -3961,6 +3951,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			protected SlopeLine(DataToolPlotter plot) {
 				this.plot = plot;
 			}
+
 			/**
 			 * Draws this slope line on the specified Graphics.
 			 * 
@@ -3995,7 +3986,8 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			}
 		} // end SlopeLine class
 
-		//__________________________ static methods and classes ___________________________
+		// __________________________ static methods and classes
+		// ___________________________
 
 		/**
 		 * An inner class that draws a vertical limit line for areas.
@@ -4012,12 +4004,11 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			private DataToolPlotter plot;
 			private DataToolTab tab;
 
-
 			protected LimitLine(DataToolPlotter plot) {
 				this.plot = plot;
 				this.tab = plot.tab;
 			}
-			
+
 			@Override
 			public void draw(DrawingPanel panel, Graphics g) {
 				if (!plot.areaVisible) {
@@ -4195,6 +4186,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			protected XYAxes(DataToolPlotter plot) {
 				this.plot = plot;
 			}
+
 			@Override
 			public void draw(DrawingPanel panel, Graphics g) {
 				Color gcolor = g.getColor();
@@ -4478,8 +4470,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			BitSet rows = dataTable.getSelectedModelRows();
 			if (shiftDown) {
 				rows.set(index);
-			}
-			else if (rows.get(index)) {
+			} else if (rows.get(index)) {
 				rows.clear(index);
 			} else {
 				rows.set(index);
@@ -4513,8 +4504,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 	}
 
 	boolean doMeasureData() {
-		return (!isFitterVisible() || (measureFit && toggleMeasurement)
-		|| (!measureFit && !toggleMeasurement));
+		return (!isFitterVisible() || (measureFit && toggleMeasurement) || (!measureFit && !toggleMeasurement));
 	}
 
 	/**
@@ -4566,7 +4556,7 @@ public class DataToolTab extends JPanel implements Tool, PropertyChangeListener 
 			this.tab = tab;
 			this.type = type;
 		}
-		
+
 		@Override
 		public Object getValue() {
 			return Double.valueOf(val);
